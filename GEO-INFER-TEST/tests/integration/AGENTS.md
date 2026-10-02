@@ -30,6 +30,7 @@
 - `test_h3_space_time_bayes_risk_act_composition.py`
 - `test_module_imports.py`
 - `test_sec_api_app_security.py`
+- `test_space_time_composition_contract.py`
 - `test_space_time_data_integration.py`
 
 ## Validation
