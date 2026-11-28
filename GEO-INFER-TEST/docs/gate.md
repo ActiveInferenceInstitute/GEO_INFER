@@ -155,8 +155,10 @@ The `gnn` arm mirrors the required fleet check, not a new contract:
   every receipt assertion the job used to inline: schema `1.0`, success, both
   exact revisions (GNN against the pin the reader reports, GEO against the
   event's candidate), both clean worktrees, complete execution custody, and
-  each retained artifact digest against its bytes. `--output` is immutable: an
-  existing receipt is refused rather than overwritten.
+  each retained artifact digest against its bytes. Use a fresh `--output`
+  path. The validator refuses an existing receipt or its sibling
+  `<receipt-stem>-artifacts` directory. Choose a new path to retry an
+  interrupted run with artifacts but no receipt.
 - [`.github/GNN.md`](../../.github/GNN.md) records what the job parses and what
   it deliberately does not cover.
 - `.github/companion-releases.json` (schema `geo-infer-companion-releases/v1`)

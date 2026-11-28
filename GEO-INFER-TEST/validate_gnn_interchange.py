@@ -271,7 +271,7 @@ def run_step7_derived_exports(
 def validate_interchange(
     gnn_repo: Path, gnn_python: Path, *, artifact_dir: Path | None = None
 ) -> dict:
-    """Export the tracked gridworld, validate provenance, and verify real replay."""
+    """Export the tracked gridworld and verify replay in a reserved artifact directory."""
     root = gnn_repo.resolve(strict=True)
     if artifact_dir is not None:
         artifact_dir = artifact_dir.absolute()
@@ -294,8 +294,6 @@ def validate_interchange(
             "GNN layout: pre-reorg (fixtures under src/tests/export/)", file=sys.stderr
         )
     source = root / "input/gnn_files/pomdp_gridworld/pomdp_gridworld_3x3.md"
-    if artifact_dir is not None:
-        artifact_dir.mkdir(parents=True, exist_ok=False)
     context = (
         nullcontext(str(artifact_dir))
         if artifact_dir is not None
@@ -620,15 +618,23 @@ def main() -> int:
         help="Write a machine-readable receipt and retain exported source/artifact bytes beside it.",
     )
     args = parser.parse_args()
-    if args.output and args.output.exists():
-        parser.error("--output already exists; choose a new immutable receipt path")
+    artifact_dir = None
+    if args.output:
+        if args.output.exists() or args.output.is_symlink():
+            parser.error("--output already exists; choose a new immutable receipt path")
+        artifact_dir = args.output.parent / f"{args.output.stem}-artifacts"
+        try:
+            artifact_dir.mkdir(parents=True, exist_ok=False)
+        except FileExistsError:
+            parser.error(
+                f"artifact directory already exists: {artifact_dir}. "
+                "Choose a new immutable receipt path."
+            )
+        except OSError as exc:
+            parser.error(f"could not create the artifact directory: {exc}")
     try:
         receipt = validate_interchange(
-            args.gnn_repo,
-            args.gnn_python,
-            artifact_dir=args.output.parent / f"{args.output.stem}-artifacts"
-            if args.output
-            else None,
+            args.gnn_repo, args.gnn_python, artifact_dir=artifact_dir
         )
     except (
         OSError,
@@ -656,18 +662,16 @@ def main() -> int:
         if gnn_lock.is_file()
         else None
     )
-    if args.output:
-        retained_dir = args.output.parent / f"{args.output.stem}-artifacts"
+    if artifact_dir is not None:
         receipt["artifacts"] = {
-            str(path.relative_to(retained_dir)): hashlib.sha256(
+            str(path.relative_to(artifact_dir)): hashlib.sha256(
                 path.read_bytes()
             ).hexdigest()
-            for path in retained_dir.rglob("*")
+            for path in artifact_dir.rglob("*")
             if path.is_file()
         }
     serialized = json.dumps(receipt, indent=2, allow_nan=False) + "\n"
     if args.output:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("x", encoding="utf-8") as output:
             output.write(serialized)
     else:
