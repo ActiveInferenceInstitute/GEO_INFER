@@ -96,6 +96,36 @@ def test_failed_interchange_writes_json_failure_without_stdout_noise(tmp_path) -
     assert duplicate.returncode != 0 and output.read_bytes() == original
 
 
+def test_interchange_refuses_a_preexisting_artifact_directory(tmp_path) -> None:
+    output = tmp_path / "interchange.json"
+    previous = tmp_path / "interchange-artifacts" / "prior-run.txt"
+    previous.parent.mkdir()
+    previous.write_bytes(b"previous interrupted run\n")
+
+    completed = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--gnn-repo",
+            str(tmp_path / "missing-gnn"),
+            "--gnn-python",
+            sys.executable,
+            "--output",
+            str(output),
+        ],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+        timeout=30,
+    )
+
+    assert completed.returncode == 2
+    assert "artifact directory already exists" in completed.stderr
+    assert not output.exists()
+    assert list(previous.parent.iterdir()) == [previous]
+    assert previous.read_bytes() == b"previous interrupted run\n"
+
+
 def step7_receipt(tmp_path):
     output = tmp_path / "output"
     directory = output / "7_export_output"
