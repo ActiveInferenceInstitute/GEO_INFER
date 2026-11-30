@@ -17,7 +17,7 @@ Geo Infer Insurance workspace within `GEO-INFER-INSURANCE`.
 
 - Module: `GEO-INFER-INSURANCE`
 - Package: `geo_infer_insurance`
-- Version: `0.4.0`
+- Version: `0.5.0`
 - Install: `uv sync --package geo-infer-insurance`
 - Tests: `uv run python GEO-INFER-TEST/run_unified_tests.py --module INSURANCE`
 
