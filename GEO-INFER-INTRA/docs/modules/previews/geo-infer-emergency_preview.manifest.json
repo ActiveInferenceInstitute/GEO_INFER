@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6803,
+      "bytes": 6829,
       "name": "geo-infer-emergency_preview.html",
-      "sha256": "ca468edb509325051974f7f2769a5ae95bb7092f45e5319f1bc3fa6d4258d1ce",
+      "sha256": "2c5e6e2b74dec0e6713cae0fabd1d108973a8124279bc6267b19048bcda3ec9c",
       "type": "text/html"
     },
     {
-      "bytes": 2761,
+      "bytes": 2759,
       "name": "geo-infer-emergency_preview.svg",
-      "sha256": "94cb38a3531cfb347fb6d32cf0fc845fd154b808e64de0e19e7f7d7c606fcdb1",
+      "sha256": "42a96a9af650bc59306cb0b4cd70dab8476a7aa9896dc39041bac01441eb7a2d",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 7053,
+      "bytes": 8996,
       "name": "geo-infer-emergency_preview.png",
-      "sha256": "e819932d7b16bd2e9bed81d9523d47e2d7bd6f5994b80558573ef3eab8dae9d0",
+      "sha256": "b4cda34ee06c11f1cf22faf3ba571360102b15dc79487d428110253b9f06d30f",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "676d6ea7de195bead2abe8774c0a075183f87e6e284dea1de0accce5cf45ea33",
+  "input_sha256": "b570b3d3961c557da7d464acd6be1aa346a0e22313870e34d0af699467704e6b",
   "module_id": "GEO-INFER-EMERGENCY",
   "name": "Emergency Management Module",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6745,
+      "bytes": 6758,
       "name": "geo-infer-org_preview.html",
-      "sha256": "6baa4eeb36a23a2fdac292f19c3f2eceae45bc0c1e0a770f235abb463734ccdb",
+      "sha256": "4f77f49b7a478f4ef0d34b34e3d33f0cd78280605c22e1f4f605cd7459e0e83d",
       "type": "text/html"
     },
     {
-      "bytes": 2719,
+      "bytes": 2717,
       "name": "geo-infer-org_preview.svg",
-      "sha256": "dd4bec3072a7077940dbc2061540cb3c7b863d694445d3133305097d8b5b531a",
+      "sha256": "9f7bbd7cd98f7b3dcc1821fcbba565eab625931f73613f199dc7775922e3cf31",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6640,
+      "bytes": 8948,
       "name": "geo-infer-org_preview.png",
-      "sha256": "a8e6046c7a7481f00f9e40e211a87acd56ddb5fe89188d0a6adfc0111dfca763",
+      "sha256": "d3e46f406d3211c4ec38b83d72be6cadec25e956df39ed46f5c7ee9d4907534e",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "889665b86cbe92589b7e57e16257b9a9210d400ae1e67d2375d8a454b9946aca",
+  "input_sha256": "90638e5c619885a2c6333ca9d7c05e5a053fa871e5cb2288f55fb6f5d9c76187",
   "module_id": "GEO-INFER-ORG",
   "name": "Organizational Systems",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

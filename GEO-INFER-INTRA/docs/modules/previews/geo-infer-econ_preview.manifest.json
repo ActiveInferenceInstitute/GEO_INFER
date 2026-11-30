@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6721,
+      "bytes": 6741,
       "name": "geo-infer-econ_preview.html",
-      "sha256": "fe86e74de2d772499bfe601d7036a45e8d567e860fd9816c13b37d79f0f5410d",
+      "sha256": "0ded06896dc597e4077fc0a9d7c05a7383957cc78f6b01044ff5630bf7052e1a",
       "type": "text/html"
     },
     {
-      "bytes": 2711,
+      "bytes": 2709,
       "name": "geo-infer-econ_preview.svg",
-      "sha256": "63078449762ea0226554406e0a4a5568a417b8970c973b52ba064ab80151ee51",
+      "sha256": "7466bfd7767536a22f4ddcb2afb8524c7628ca3b91536d6b3fb4deb1ae30ff15",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6752,
+      "bytes": 8295,
       "name": "geo-infer-econ_preview.png",
-      "sha256": "e4b0139dbb4b7109bf5710eaea6158951526ac104cd645a819229929f44f872d",
+      "sha256": "69f7cb751787fb4392985ffe72ad3c307ba3dbadb9aad589f71931e665d4ccfa",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "3957fb242b8f6012c03ced9c8ffd882d8476064a65d0a42d56140495c2e1c8e2",
+  "input_sha256": "80db2823615de955d55df952f12d3079204229ac961ed718b23dc10429e3e359",
   "module_id": "GEO-INFER-ECON",
   "name": "Economic Analysis",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

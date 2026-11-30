@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6764,
+      "bytes": 6796,
       "name": "geo-infer-climate_preview.html",
-      "sha256": "cd240a0bfb3b38226140db8da1ebbefb2bcc669a00d66be1e83a18fbe9dad8b3",
+      "sha256": "c51c934b889692f8c612efefdfd1f284a6df8954a78c73a11dc9e00c441e2fd9",
       "type": "text/html"
     },
     {
-      "bytes": 2741,
+      "bytes": 2739,
       "name": "geo-infer-climate_preview.svg",
-      "sha256": "a967609f1bc7cb9b7a045d2fea83d952aa62e58da30e156f1855de4937261691",
+      "sha256": "4f8e4057cbaddfecdfe1418e9b9bde73f0951a195220568a1282e4695f9e585a",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 7091,
+      "bytes": 8994,
       "name": "geo-infer-climate_preview.png",
-      "sha256": "5b410b6d21b93bbdeaab1e00a5cacfc055c93d53904e9ea22524b6162f270498",
+      "sha256": "55d1624d268cab92593706efa9daf948f1db127ff834819822f85b29764e1350",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "e9eacfa46d7204473c6444b0bef560de335a5b9116ba5522e4a1bc58076ee01d",
+  "input_sha256": "d38bcfc6f65d98a34d97161dab768148bb07b351436cbe4cbf46778e356c4dad",
   "module_id": "GEO-INFER-CLIMATE",
   "name": "Climate Analysis Module",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6753,
+      "bytes": 6789,
       "name": "geo-infer-forest_preview.html",
-      "sha256": "11377cf604b63b7e0fc1752c5156eea23251ad144e777bfd84fa9c1b60010917",
+      "sha256": "903a44f29e4d6d5976e8dfae4b75f73dce081fbce4121e25af73d3eb6b0b71a6",
       "type": "text/html"
     },
     {
-      "bytes": 2737,
+      "bytes": 2735,
       "name": "geo-infer-forest_preview.svg",
-      "sha256": "044f78fe7bbe98a50caa6323d386f52c0fdcb85259fc667234a81e3158bb44e2",
+      "sha256": "7c8224f296c7a5c22009eea99811703e8aae49f217ef8e67a96ffd0806fd1e5e",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6791,
+      "bytes": 8701,
       "name": "geo-infer-forest_preview.png",
-      "sha256": "c8841b39cee166d0f9abb1eb6855e2d2196b0d17597f64e620c13f723180185c",
+      "sha256": "e67d08f6813eba41c45a78297328d2b2fbeca6a084a23c3c0588c986ba0cb81b",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "1156a03fb9ead4c4a243c8af15409090591840f1053b8cb7231feaec145c9332",
+  "input_sha256": "10b9fa1fc465f83a27260685639b4d063525c57e017c40ef7a69e0236767b0ad",
   "module_id": "GEO-INFER-FOREST",
   "name": "Forest Management Module",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }
