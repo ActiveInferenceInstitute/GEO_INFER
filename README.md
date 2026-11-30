@@ -69,16 +69,16 @@ record evidence and outstanding acceptance requirements.
 
 ## What's inside
 
-- 🧭 **Spatial & place-based analysis** — geospatial data, H3 grids, place & time modeling, and Earth-system domains (water, marine, forest, climate, energy, transport, emergency).
+- 🧭 **Spatial & place-based analysis** — geospatial data, H3 grids, place and time modeling, and applied fields such as agriculture, water and climate.
 - 🧠 **Active Inference & Bayesian modeling** — Active-Inference agents and Bayesian models (Bayes, simulation, SPM, cognition, math).
 - 🤖 **Agent & AI orchestration** — agent workflows, AI/LLM integration, communications, and operations.
-- 🏛️ **Governance, risk & domain modeling** — risk, meta-governance, norms, economics, policy, security, health, and civil domains.
+- 🏛️ **Governance, risk & domain modeling** — risk, meta-governance, norms, economics, policy, security, health, and biological and civil domains.
 - 🗄️ **Data, API & applications** — data pipelines, APIs, applications, IoT, art, and education.
-- 🛠️ **Infrastructure & validation** — documentation hub (INTRA), the validation & test harness, logging, git, examples, and bio.
+- 🛠️ **Infrastructure & validation** — documentation hub (INTRA), the validation and test harness, logging, Git, and examples.
 
 ## Documentation Map
 
-- Modular documentation index: [`docs/index.md`](docs/index.md)
+- Repository documentation: [`docs/`](docs/README.md)
 - User documentation hub: [`GEO-INFER-INTRA/docs/index.md`](GEO-INFER-INTRA/docs/index.md)
 - Installation and first workflow: [`GEO-INFER-INTRA/docs/getting_started/index.md`](GEO-INFER-INTRA/docs/getting_started/index.md)
 - Framework architecture: [`GEO-INFER-INTRA/docs/overview.md`](GEO-INFER-INTRA/docs/overview.md)
@@ -120,12 +120,12 @@ the exact reproducible exception list.
 
 | Theme | Modules |
 | --- | --- |
-| 🌍 Spatial & Place-based | [GEO-INFER-SPACE](GEO-INFER-SPACE/), [GEO-INFER-PLACE](GEO-INFER-PLACE/), [GEO-INFER-TIME](GEO-INFER-TIME/), [GEO-INFER-MARINE](GEO-INFER-MARINE/), [GEO-INFER-WATER](GEO-INFER-WATER/), [GEO-INFER-FOREST](GEO-INFER-FOREST/), [GEO-INFER-CLIMATE](GEO-INFER-CLIMATE/), [GEO-INFER-ENERGY](GEO-INFER-ENERGY/), [GEO-INFER-TRANSPORT](GEO-INFER-TRANSPORT/), [GEO-INFER-EMERGENCY](GEO-INFER-EMERGENCY/) |
+| 🌍 Spatial & Place-based | [GEO-INFER-SPACE](GEO-INFER-SPACE/), [GEO-INFER-PLACE](GEO-INFER-PLACE/), [GEO-INFER-TIME](GEO-INFER-TIME/), [GEO-INFER-MARINE](GEO-INFER-MARINE/), [GEO-INFER-WATER](GEO-INFER-WATER/), [GEO-INFER-FOREST](GEO-INFER-FOREST/), [GEO-INFER-CLIMATE](GEO-INFER-CLIMATE/), [GEO-INFER-ENERGY](GEO-INFER-ENERGY/), [GEO-INFER-TRANSPORT](GEO-INFER-TRANSPORT/), [GEO-INFER-EMERGENCY](GEO-INFER-EMERGENCY/), [GEO-INFER-AG](GEO-INFER-AG/) |
 | 🧠 Bayesian & Active Inference | [GEO-INFER-BAYES](GEO-INFER-BAYES/), [GEO-INFER-SIM](GEO-INFER-SIM/), [GEO-INFER-SPM](GEO-INFER-SPM/), [GEO-INFER-COG](GEO-INFER-COG/), [GEO-INFER-ACT](GEO-INFER-ACT/), [GEO-INFER-MATH](GEO-INFER-MATH/) |
-| 🤖 Agents & AI Orchestration | [GEO-INFER-AGENT](GEO-INFER-AGENT/), [GEO-INFER-AG](GEO-INFER-AG/), [GEO-INFER-AI](GEO-INFER-AI/), [GEO-INFER-ANT](GEO-INFER-ANT/), [GEO-INFER-OPS](GEO-INFER-OPS/), [GEO-INFER-COMMS](GEO-INFER-COMMS/) |
-| 🏛️ Governance, Risk & Domain | [GEO-INFER-RISK](GEO-INFER-RISK/), [GEO-INFER-INSURANCE](GEO-INFER-INSURANCE/), [GEO-INFER-METAGOV](GEO-INFER-METAGOV/), [GEO-INFER-NORMS](GEO-INFER-NORMS/), [GEO-INFER-ECON](GEO-INFER-ECON/), [GEO-INFER-PEP](GEO-INFER-PEP/), [GEO-INFER-REQ](GEO-INFER-REQ/), [GEO-INFER-SEC](GEO-INFER-SEC/), [GEO-INFER-CIV](GEO-INFER-CIV/), [GEO-INFER-HEALTH](GEO-INFER-HEALTH/), [GEO-INFER-ORG](GEO-INFER-ORG/) |
+| 🤖 Agents & AI Orchestration | [GEO-INFER-AGENT](GEO-INFER-AGENT/), [GEO-INFER-AI](GEO-INFER-AI/), [GEO-INFER-ANT](GEO-INFER-ANT/), [GEO-INFER-OPS](GEO-INFER-OPS/), [GEO-INFER-COMMS](GEO-INFER-COMMS/) |
+| 🏛️ Governance, Risk & Domain | [GEO-INFER-RISK](GEO-INFER-RISK/), [GEO-INFER-INSURANCE](GEO-INFER-INSURANCE/), [GEO-INFER-METAGOV](GEO-INFER-METAGOV/), [GEO-INFER-NORMS](GEO-INFER-NORMS/), [GEO-INFER-ECON](GEO-INFER-ECON/), [GEO-INFER-PEP](GEO-INFER-PEP/), [GEO-INFER-REQ](GEO-INFER-REQ/), [GEO-INFER-SEC](GEO-INFER-SEC/), [GEO-INFER-CIV](GEO-INFER-CIV/), [GEO-INFER-HEALTH](GEO-INFER-HEALTH/), [GEO-INFER-ORG](GEO-INFER-ORG/), [GEO-INFER-BIO](GEO-INFER-BIO/) |
 | 🗄️ Data, API & Applications | [GEO-INFER-API](GEO-INFER-API/), [GEO-INFER-APP](GEO-INFER-APP/), [GEO-INFER-DATA](GEO-INFER-DATA/), [GEO-INFER-IOT](GEO-INFER-IOT/), [GEO-INFER-ART](GEO-INFER-ART/), [GEO-INFER-EDU](GEO-INFER-EDU/) |
-| 🛠️ Infrastructure & Validation | [GEO-INFER-INTRA](GEO-INFER-INTRA/), [GEO-INFER-TEST](GEO-INFER-TEST/), [GEO-INFER-LOG](GEO-INFER-LOG/), [GEO-INFER-GIT](GEO-INFER-GIT/), [GEO-INFER-EXAMPLES](GEO-INFER-EXAMPLES/), [GEO-INFER-BIO](GEO-INFER-BIO/) |
+| 🛠️ Infrastructure & Validation | [GEO-INFER-INTRA](GEO-INFER-INTRA/), [GEO-INFER-TEST](GEO-INFER-TEST/), [GEO-INFER-LOG](GEO-INFER-LOG/), [GEO-INFER-GIT](GEO-INFER-GIT/), [GEO-INFER-EXAMPLES](GEO-INFER-EXAMPLES/) |
 
 ## Module Index
 
@@ -184,8 +184,8 @@ the exact reproducible exception list.
 | Modules | 45 |
 | Python source files | 1046 |
 | Python test files | 832 |
-| Repository README.md files | 802 |
-| Repository AGENTS.md files | 802 |
+| Repository README.md files | 875 |
+| Repository AGENTS.md files | 875 |
 
 These are file inventories, not executed-test or coverage counts. Regenerate
 them with `uv run python GEO-INFER-TEST/rewrite_readme_agents.py`.
