@@ -1,7 +1,7 @@
 # REST service profile. Protocol consumers require their own explicit lifecycle.
 project:
   name: GEO-INFER-IOT Sensor API
-  version: 0.4.0
+  version: 0.5.0
 protocols:
   mqtt:
     enabled: false

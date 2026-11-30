@@ -80,7 +80,7 @@ GEO-INFER-{MODULE}/
 
 1. Start `pyproject.toml` from [pyproject.toml.template](./pyproject.toml.template):
    `setuptools.build_meta` backend, PEP 639 license
-   `license = "CC-BY-NC-SA-4.0"`, `requires-python = ">=3.11"`, the workspace
+   `license = "AGPL-3.0-only"`, `requires-python = ">=3.11"`, the workspace
    version, and `[tool.setuptools.package-data]` globs.
 2. The root `[tool.uv.workspace]` `members = ["GEO-INFER-*"]` glob picks up the
    new directory automatically.

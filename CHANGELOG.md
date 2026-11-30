@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-30
+
+### Licensing
+
+- GEO-INFER is now licensed under the GNU Affero General Public License v3.0
+  only (`AGPL-3.0-only`, full text in `LICENSE`), replacing CC BY-NC-SA 4.0.
+  Releases up to and including v0.4.0 remain available under CC BY-NC-SA 4.0;
+  AGPL-3.0-only applies from v0.5.0 forward. Commercial use is permitted. If you
+  modify GEO-INFER and make the modified version available to users over a
+  network, AGPL-3.0 section 13 requires offering those users its Corresponding
+  Source.
+- Third-party material keeps its own terms, listed in `NOTICE` and mapped
+  path-by-path in `REUSE.toml` (REUSE 3.3 compliant; licence texts in
+  `LICENSES/`): the SRAI documentation snapshot (Apache-2.0 AND BSD-2-Clause),
+  the Cascadia Bioregion Boundary data by Aquila Flower (CC BY-NC-SA 4.0,
+  publisher licence), and USGS and U.S. Census Bureau data (U.S. Government
+  works, public domain).
+- Root and module `pyproject.toml` licence expressions, runtime `__license__`
+  values, OpenAPI licence objects, `CITATION.cff`, the `.aii` sidecar, the
+  generated READMEs (new License section) and new module preview cards name
+  AGPL-3.0-only. `.github/companion-releases.json` targets 0.5.0 with the same
+  published companions (GNN 5.0.1, FEP_Formal 2.1.0).
+
 ### Security
 
 - Answer missing, non-Bearer and invalid REST credentials with HTTP 401 and a
@@ -1314,6 +1337,7 @@ pass at that SHA.
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 0.5.0 | 2026-11-30 | AGPL-3.0-only relicensing |
 | 0.4.0 | 2026-10-25 | Versioned GNN/FEP integration and qualified fleet release |
 | 0.3.0 | 2026-09-17 | Per-module manuscript catalog wave |
 | 0.2.1 | 2026-09-15 | Fleet-wide error-handling hardening |
@@ -1324,7 +1348,8 @@ pass at that SHA.
 
 [0.2.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.1.0...v0.2.0
 [0.2.1]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.2.0...v0.2.1
-[Unreleased]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.2.1...v0.3.0
 [0.1.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/releases/tag/v0.1.0

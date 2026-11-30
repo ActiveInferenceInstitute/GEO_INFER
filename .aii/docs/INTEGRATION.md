@@ -12,7 +12,7 @@
 | Steward | Active Inference Institute |
 | Default branch | `main` |
 | Current release | — |
-| License | `CC-BY-NC-SA-4.0` |
+| License | `AGPL-3.0-only` |
 | Citation | Active Inference Institute — GEO-INFER. |
 
 ## Federation

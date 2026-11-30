@@ -1,0 +1,72 @@
+version = 1
+SPDX-PackageName = "GEO-INFER"
+SPDX-PackageSupplier = "Daniel Ari Friedman"
+SPDX-PackageDownloadLocation = "https://github.com/ActiveInferenceInstitute/GEO_INFER"
+
+# Everything in this repository is GEO-INFER, licensed AGPL-3.0-only,
+# except the third-party material carved out by the annotations below
+# (later annotations take precedence over earlier ones).
+[[annotations]]
+path = "**"
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright (C) 2025-2026 Daniel Ari Friedman"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+# Vendored snapshot of the upstream kraina-ai/srai documentation.
+[[annotations]]
+path = "GEO-INFER-SPACE/docs/references/srai_full_reference.md"
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "Copyright 2022 SRAI developers",
+    "Copyright (c) 2014-2022 Michael Hirsch, Ph.D.",
+    "Copyright (c) 2013, Felipe Geremia Nievinski",
+    "Copyright (c) 2004-2007 Michael Kleder",
+]
+SPDX-License-Identifier = "Apache-2.0 AND BSD-2-Clause"
+
+# Cascadia Bioregion Boundary, data analysis by Aquila Flower, and the
+# publisher responses captured with it. Publisher license: CC BY-NC-SA 4.0.
+[[annotations]]
+path = [
+    "GEO-INFER-PLACE/locations/cascadia/config/cascadia_bioregion_boundary.geojson",
+    "GEO-INFER-PLACE/locations/cascadia/config/cascadia_boundary*.source.json",
+    "GEO-INFER-PLACE/src/geo_infer_place/locations/cascadia/config/cascadia_bioregion_boundary.geojson",
+    "GEO-INFER-PLACE/src/geo_infer_place/locations/cascadia/config/cascadia_boundary*.source.json",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "Aquila Flower (Cascadia Bioregion Boundary data analysis)"
+SPDX-License-Identifier = "CC-BY-NC-SA-4.0"
+
+# U.S. Geological Survey data (tectonics, watersheds, volcanoes, NHDPlus HR).
+[[annotations]]
+path = [
+    "GEO-INFER-PLACE/locations/cascadia/config/cascadia_major_watersheds.geojson",
+    "GEO-INFER-PLACE/locations/cascadia/config/cascadia_subduction_zone.geojson",
+    "GEO-INFER-PLACE/locations/cascadia/config/cascadia_volcanoes.geojson",
+    "GEO-INFER-PLACE/locations/cascadia/config/cascadia_tectonics.metadata.xml",
+    "GEO-INFER-PLACE/locations/cascadia/config/cascadia_tectonics.source.json",
+    "GEO-INFER-PLACE/locations/cascadia/config/cascadia_volcanoes.source.json",
+    "GEO-INFER-PLACE/locations/cascadia/config/cascadia_watersheds.source.json",
+    "GEO-INFER-PLACE/src/geo_infer_place/locations/cascadia/config/cascadia_major_watersheds.geojson",
+    "GEO-INFER-PLACE/src/geo_infer_place/locations/cascadia/config/cascadia_subduction_zone.geojson",
+    "GEO-INFER-PLACE/src/geo_infer_place/locations/cascadia/config/cascadia_volcanoes.geojson",
+    "GEO-INFER-PLACE/src/geo_infer_place/locations/cascadia/config/cascadia_tectonics.metadata.xml",
+    "GEO-INFER-PLACE/src/geo_infer_place/locations/cascadia/config/cascadia_tectonics.source.json",
+    "GEO-INFER-PLACE/src/geo_infer_place/locations/cascadia/config/cascadia_volcanoes.source.json",
+    "GEO-INFER-PLACE/src/geo_infer_place/locations/cascadia/config/cascadia_watersheds.source.json",
+    "GEO-INFER-PLACE/src/geo_infer_place/hydrography/data/**/*.geojson",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "U.S. Geological Survey (U.S. Government work)"
+SPDX-License-Identifier = "LicenseRef-US-Government-Public-Domain"
+
+# U.S. Census Bureau TIGER/Line data.
+[[annotations]]
+path = [
+    "GEO-INFER-PLACE/data/improvements/tl_2023_us_zcta520/tl_2023_us_zcta520.*",
+    "GEO-INFER-PLACE/locations/cascadia/config/ca_*_boundary.geojson",
+    "GEO-INFER-PLACE/src/geo_infer_place/locations/cascadia/config/ca_*_boundary.geojson",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "U.S. Census Bureau, TIGER/Line (U.S. Government work)"
+SPDX-License-Identifier = "LicenseRef-US-Government-Public-Domain"
