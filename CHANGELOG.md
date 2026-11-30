@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The paired GNN interchange pin (`.github/gnn-pair.json`) now selects the
+  published GNN v5.4.0 release (`e2bba8ae2bb5c656558a59cfa5927229f3f4e436`), a
+  licensing release whose exporters, parsers and schema roster are unchanged
+  from v5.3.0. The paired interchange gate, the pinned reader and the pin
+  lineage check pass. The published companion identities in
+  `.github/companion-releases.json` stay at GNN 5.0.1 and FEP_Formal 2.1.0 until
+  a FEP_Formal release and a GNN 5.4.0 version DOI exist.
+
 ## [0.5.0] - 2026-11-30
 
 ### Licensing
