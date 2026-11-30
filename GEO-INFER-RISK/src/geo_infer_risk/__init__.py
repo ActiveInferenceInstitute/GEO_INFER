@@ -7,7 +7,7 @@ across multiple hazards, vulnerabilities, and exposure types.
 
 __version__ = "0.4.0"
 __author__ = "GEO-INFER Team"
-__license__ = "CC-BY-NC-SA-4.0"
+__license__ = "AGPL-3.0-only"
 
 from typing import Any
 

@@ -405,4 +405,4 @@ to 180) and that the map center is near your data.
 
 ---
 
-**License**: GEO-INFER is released under the [CC BY-NC-SA 4.0 License](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+**License**: GEO-INFER is released under the [GNU Affero General Public License v3.0 only (AGPL-3.0-only)](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/main/LICENSE).

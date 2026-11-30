@@ -7,7 +7,7 @@ name = "geo-infer-place"
 version = "0.4.0"
 description = "Comprehensive place-based analysis framework providing deep insights into specific geographic locations and regional systems"
 readme = "README.md"
-license = "CC-BY-NC-SA-4.0"
+license = "AGPL-3.0-only"
 requires-python = ">=3.11"
 authors = [
     {name = "GEO-INFER Development Team", email = "geo-infer@activeinference.institute"}

@@ -72,7 +72,7 @@ raise ImportError("Install with: uv sync --package geo-infer-module --extra spat
 
 ## Licence Compliance
 
-- All modules are licensed under **CC BY-NC-SA 4.0**
+- All modules are licensed under **AGPL-3.0-only**; third-party material keeps its own licence (see `NOTICE` and `REUSE.toml`)
 - Ensure all dependencies are compatible with this licence
 - Include licence headers in new source files if required by deps
 - Verify compliance in `pyproject.toml` metadata

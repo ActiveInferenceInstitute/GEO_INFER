@@ -7,7 +7,8 @@ info:
   contact:
     name: GEO-INFER Development Team
   license:
-    name: CC BY-ND-SA 4.0
+    name: AGPL-3.0-only
+    url: https://www.gnu.org/licenses/agpl-3.0.html
 
 servers:
   - url: https://api.geo-infer.org/metagov/v1
