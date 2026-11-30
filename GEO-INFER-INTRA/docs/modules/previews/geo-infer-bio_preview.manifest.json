@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6708,
+      "bytes": 6739,
       "name": "geo-infer-bio_preview.html",
-      "sha256": "c585e1eb8d594791cc63a70c3f88dd3d4476f19018596851f65abb8bf3e09184",
+      "sha256": "99e6cdbe3ccd529299d7229e6702aad0c12d7a445f511b34c30bb6c51de766c8",
       "type": "text/html"
     },
     {
-      "bytes": 2707,
+      "bytes": 2705,
       "name": "geo-infer-bio_preview.svg",
-      "sha256": "ec8c890f229912db61d0ac65bef043af782ad2dabe5ca0a169e732eef3cf5fbb",
+      "sha256": "0ecc7725c51576c0b60916a549fe7c75abd4aee3aeaca9ecf4b311b54b59a147",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6638,
+      "bytes": 8481,
       "name": "geo-infer-bio_preview.png",
-      "sha256": "d84e615e832043e7fb3a0bfa69c55c18018bb8434502a8e99d7459df3a7e5ed4",
+      "sha256": "6c6309d01a7610e0e7315963419478a84a605ef62b511c461761cb9fbe6a6bfc",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "9ff5dfd0cb7967b3f8aa006a26426d386a164077d93dc87567f576450efec5db",
+  "input_sha256": "52694a858a3668c2a97a04247e0661ab8cb3fabb37124ffc87cd19aea10804c9",
   "module_id": "GEO-INFER-BIO",
   "name": "Biological Systems",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

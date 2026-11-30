@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6819,
+      "bytes": 6845,
       "name": "geo-infer-transport_preview.html",
-      "sha256": "fb5c2fcf50949337a74eb9716facae72b70715bbcccce411941b6e31574ff3bf",
+      "sha256": "6bf395d3069a59bc3e59ee819f03229060822a262c23d8adb75be09b762da842",
       "type": "text/html"
     },
     {
-      "bytes": 2765,
+      "bytes": 2763,
       "name": "geo-infer-transport_preview.svg",
-      "sha256": "eb5089d5627965228d9c9e31f3c94d64edbd4eaa90f7942c7c050ee5fa40d194",
+      "sha256": "66c15453b4b1cd0cdfaa34cc31dd20c1a3deda7412c274e31e81f0f499d52371",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 7050,
+      "bytes": 9207,
       "name": "geo-infer-transport_preview.png",
-      "sha256": "74eb06757602c0fad8a8257bf19f8b4b11a52be6278b72bb702f9c05105fc0cb",
+      "sha256": "c773315f5c40f39fb467b40d59f6df1051a7bb4d09979455872a6901ec564301",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "b6b98b60c5dfa48e0327cb640ac4b42ee9238e60fe653fab1ca7a048a327f98c",
+  "input_sha256": "b157c48486d1a254b5b4dc6e70449b81b4cd204e801b7e126f7d6e680bcd5c0c",
   "module_id": "GEO-INFER-TRANSPORT",
   "name": "Transportation Systems Module",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

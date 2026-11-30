@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6717,
+      "bytes": 6737,
       "name": "geo-infer-civ_preview.html",
-      "sha256": "f1d3c1b5b712f8faa46118200f7aa3d2e0602daff8c5d0d75e2a2cc6a6a063ae",
+      "sha256": "06fdf3fa7dc016c964529efa936ffcb0673b8e9f05712d8e5c85fb7c5e32b069",
       "type": "text/html"
     },
     {
-      "bytes": 2703,
+      "bytes": 2701,
       "name": "geo-infer-civ_preview.svg",
-      "sha256": "a06be2ed951d809ed4937f0ff6607c25c5ebca946e68a905870ce7b72dce4fa1",
+      "sha256": "3bfa92daa2fafaa1fb4e02b7e06bd6c2e730c96346f94d4c401657fd22482bd3",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6857,
+      "bytes": 8486,
       "name": "geo-infer-civ_preview.png",
-      "sha256": "012360e2742b545c047fa6c1ee9420d5d5a8d6546ce2d42d53f70f3628e4a75a",
+      "sha256": "6d5ad41eda7a268d3f317a84372ea6a9c2847c6347888b4c9e6a7a839c93f2da",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "c47be260752b372258f944a001ab4afdb32e916085d89320c26ef7a7844fb2d8",
+  "input_sha256": "5c487c7dd8a8e46c20e9a5f36fbf19d9b9fd0c37459f95265cda944a73970d8d",
   "module_id": "GEO-INFER-CIV",
   "name": "Civic Engagement",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

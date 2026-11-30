@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6905,
+      "bytes": 6929,
       "name": "geo-infer-metagov_preview.html",
-      "sha256": "3a8bac38efe314fb6144cbf96c0a3929a4d0d27d60d7e3e374f2ac17a048f71d",
+      "sha256": "bdd0ba86223922f70ab6b048c7d1ad3393fa82f6e82f380d4ff9686e62aeda0d",
       "type": "text/html"
     },
     {
-      "bytes": 2807,
+      "bytes": 2805,
       "name": "geo-infer-metagov_preview.svg",
-      "sha256": "3867e323c61a2acf4f154c0a07202041b99c9c6e18c8e901de1780b6d07b1bda",
+      "sha256": "65e9672c944771bf6152787e629f1bcdb826b799c714479f1628840080674825",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 7059,
+      "bytes": 9847,
       "name": "geo-infer-metagov_preview.png",
-      "sha256": "554e9e4723103790793151f94617a2473ed723918592da66c87ab4ebf532b7ac",
+      "sha256": "a1818e287531f902008121b63c23500fde5319eab32c51238793ac8cda970a3f",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "ffe7c2dcfcad336830b5c9c5718c29fcbe1b46819918fb6230cfb186b2e00519",
+  "input_sha256": "ec73712ea7e44ed0a5e65798d8962bb3cca8fa2c7c77d7da23b9017b328063ae",
   "module_id": "GEO-INFER-METAGOV",
   "name": "Meta-Governance & Organizational Governance Module",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

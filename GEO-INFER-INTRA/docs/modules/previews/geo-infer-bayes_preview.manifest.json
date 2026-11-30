@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6770,
+      "bytes": 6792,
       "name": "geo-infer-bayes_preview.html",
-      "sha256": "84d096f97548bfeee2c9e3181aac797fe99a0b7166e8e77da284fb23db891eac",
+      "sha256": "513cb24a60aaf6bdc8a4a6bb26cd245e8c59256086745eb76bda5f19103a7735",
       "type": "text/html"
     },
     {
-      "bytes": 2738,
+      "bytes": 2736,
       "name": "geo-infer-bayes_preview.svg",
-      "sha256": "596315c885c7d7b095598f2108ed72beb8f12322671b32b5c9540f8e34cfee5b",
+      "sha256": "994a77e1819f683f0966c757a78794a765a02e5f91738fe72a37c263ed9751a9",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 7064,
+      "bytes": 9015,
       "name": "geo-infer-bayes_preview.png",
-      "sha256": "abb58b29195a8b5bee09ec1012ec64c3443e059c264925d9533cad509375511d",
+      "sha256": "2d6f961182ee1431ab1c35354c5c8c095962f123ce7bf82d631f9b8d57e99f62",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "015ce17f940a4eecbf18e5c5fd6061f828a498cb107c27c873f5e5f899c91b8c",
+  "input_sha256": "1b69a851574531c855aac9774707047e6cae29ad8ef91db35e8d456b99fb8922",
   "module_id": "GEO-INFER-BAYES",
   "name": "Bayesian Inference Engine",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

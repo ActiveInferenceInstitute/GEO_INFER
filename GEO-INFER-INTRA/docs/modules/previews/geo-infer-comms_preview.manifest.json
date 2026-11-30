@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6759,
+      "bytes": 6781,
       "name": "geo-infer-comms_preview.html",
-      "sha256": "21780e16e47adad25c7d44b0919c880c932216f29006bcdcd19522466fc13fca",
+      "sha256": "1b38bb3db450af6ffa4ce699979f6615cfc83fa503c3c50524463e3b67454c3f",
       "type": "text/html"
     },
     {
-      "bytes": 2733,
+      "bytes": 2731,
       "name": "geo-infer-comms_preview.svg",
-      "sha256": "1e09ad7794356cdee16c2bd1144ea60a6fd3f1c4fe0be6cd7ddfba408b177b78",
+      "sha256": "8bcfc43b4889566cb4a056ec6f175edaaca19a2b6c5b09c2bf431485037cfa28",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 7023,
+      "bytes": 9135,
       "name": "geo-infer-comms_preview.png",
-      "sha256": "5486c8962d699cc14f881df768bc5cf3601ab8b993c6844c68493045a98f2a79",
+      "sha256": "f7e7785240f2a0dd6717f78259ca9027781bb1b8d5dfe5c4b38abf0e38b66e67",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "4aa5bf6689a0ec77b634604b2f78089276d2e53f0c314666634d7d518c613fc9",
+  "input_sha256": "6c4af94028208cefe4a4d62df625184ae795e416048a9cb3ce23838045f4acd5",
   "module_id": "GEO-INFER-COMMS",
   "name": "Communication Systems",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

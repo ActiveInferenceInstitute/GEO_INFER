@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6764,
+      "bytes": 6785,
       "name": "geo-infer-math_preview.html",
-      "sha256": "751b0d7109aa2accb9a8ae1a0142a3b762686259428c63e0817e52c70a84787d",
+      "sha256": "6dcc1678952bce3f54e929da6db725b5987f253874d2dff4638c53d540f6f96e",
       "type": "text/html"
     },
     {
-      "bytes": 2730,
+      "bytes": 2728,
       "name": "geo-infer-math_preview.svg",
-      "sha256": "4da88fbb62102eec51a0e4ac71dd65524387157d9e594e090e95cb2e9e3c0a22",
+      "sha256": "d784e2a4739743af096a713a68f31e510c1ff784faf5776624a58e2a0bde7e72",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6895,
+      "bytes": 8880,
       "name": "geo-infer-math_preview.png",
-      "sha256": "c7c2b3aabeb7ed38ff169bf7ed4d8bf14731904b4eea7bba9aef3ad89ec07a3c",
+      "sha256": "0a9553cd6fff9273d7f13c86748d104addbf169f178d00dcf8fea0bc47c10dd4",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "6b525c7d0455f60a9e92bfca849215f8532e695f1ade09e322a251f8d928aed5",
+  "input_sha256": "75f35dfb759696bbcd8600312a19a2016a329c64814d0f8111bca47402d4c002",
   "module_id": "GEO-INFER-MATH",
   "name": "Mathematical Foundations",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

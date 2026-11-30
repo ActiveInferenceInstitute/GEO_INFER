@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6760,
+      "bytes": 6774,
       "name": "geo-infer-time_preview.html",
-      "sha256": "2cc746ec332884cbb7ac3b44780ff62a4ff98d33a38951f5274ebe0aa3b43838",
+      "sha256": "d4fbb0edc73500b179b2d1fe6ddef157f2e066fb12eaaab52aa60acf35bb2c0b",
       "type": "text/html"
     },
     {
-      "bytes": 2730,
+      "bytes": 2728,
       "name": "geo-infer-time_preview.svg",
-      "sha256": "d832cf8e1864d1d6ef74dd4d0c06d267e66b597c2853869cd96e7cc697ce6e55",
+      "sha256": "fc877fb3a68a2d958ca11a5d1b8f92d8213badd3d496e7a5337beeea3473733d",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6751,
+      "bytes": 8849,
       "name": "geo-infer-time_preview.png",
-      "sha256": "045912406b805767e0a7714ef429a73b2d20ff8465ebfb14e52a6a90cde0e285",
+      "sha256": "ce00efb0c347844b6134844ac68eda6b960144815e03f8446c50bf2a727d92f7",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "63472358dbfe0ae774fc2a9e9a215ca3e6d39a6fa10ddc9bbcdc696f06763c1f",
+  "input_sha256": "c4ef152d6645d9382af7344a9c892d1221500f9a82648d66965eb7de95c8cfad",
   "module_id": "GEO-INFER-TIME",
   "name": "Temporal Analysis Engine",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

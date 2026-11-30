@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6787,
+      "bytes": 6806,
       "name": "geo-infer-insurance_preview.html",
-      "sha256": "0a7cebf2a737b9f9aed0f53dae8448566b8bb6b784431e5b18ad016fb52ecb05",
+      "sha256": "79fa1e6888774467dc1aae8f1fe4da4f49609049508343126d02ca79ea77dae5",
       "type": "text/html"
     },
     {
-      "bytes": 2753,
+      "bytes": 2751,
       "name": "geo-infer-insurance_preview.svg",
-      "sha256": "8a1f6d5d491e2dc1f8c19a98709920ebda6f5eb7f62060ad0d70a9d5b6699010",
+      "sha256": "2492f2946fa0e5679f3881c00f152fcfbf825b0f13ccef70a3e3e06389573ff8",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 7118,
+      "bytes": 9098,
       "name": "geo-infer-insurance_preview.png",
-      "sha256": "a96174c95fdfe9d8d4f47b63d68a6ee51a9fb78339934eff16634098729f63ee",
+      "sha256": "7e471b73ebd27ecd9488fb4e22459c05f5d006348fba29887b5f90b656f83d8b",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "64326e74d9266e39054b80ca5018e462c7d7851512c7d43955aaf6385e545bf9",
+  "input_sha256": "8eb578236aa5cf8df7e2b23bf2319756467773c073ee8c9ad03482cadcb2f06e",
   "module_id": "GEO-INFER-INSURANCE",
   "name": "Insurance Operations",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6757,
+      "bytes": 6779,
       "name": "geo-infer-norms_preview.html",
-      "sha256": "721138bfe0a393dce9ee51d1e0bf5543872a587955e3f951433bacfa0fd42036",
+      "sha256": "280c0724c1d3035ef53af4a491ce5947937d918d48e55af555492066700c7bc6",
       "type": "text/html"
     },
     {
-      "bytes": 2729,
+      "bytes": 2727,
       "name": "geo-infer-norms_preview.svg",
-      "sha256": "43141d9697b2b7831a012c8bb758f9b53c44104295cb855a689684175d347684",
+      "sha256": "37d2527845e3a7f21fcccf42decfd82cfd55d16c5857991c2d37b8d8349c73a0",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6936,
+      "bytes": 8880,
       "name": "geo-infer-norms_preview.png",
-      "sha256": "1706a1ace1fd4203e6de3a22e7f5c36b835f1882854f797f07a257c5da2993c6",
+      "sha256": "484a65bb2c1d5f260af8ad7eae1ad955070adf7108b1fceff7dc67b648b995e9",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "750948b5af6490e24c05fcd284aab0499fb84a7c766cc71d8f642d69962a746f",
+  "input_sha256": "88b2b8b8f272f1e75f83c662fc47dccf178d4610b9ff4f351a10640dd6195c3f",
   "module_id": "GEO-INFER-NORMS",
   "name": "Norms & Standards",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

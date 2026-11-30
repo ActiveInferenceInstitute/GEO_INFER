@@ -48,8 +48,11 @@ GEO.
 
 | Date | Interchange pin | Basis |
 | --- | --- | --- |
+| 2026-11-30 | `e2bba8ae2bb5c656558a59cfa5927229f3f4e436` (GNN v5.4.0) | Advanced from `8db7dab6…` (v5.3.0). GNN 5.4.0 is a licensing release (Apache-2.0 tooling, CC BY 4.0 specification and documentation): `src/gnn/export/`, `src/gnn/parsers/` and `src/gnn/extract/` are byte-identical between the two revisions and the schema roster is unchanged. The paired interchange gate passed on Python 3.12, the pinned reader reported no findings, and the lineage check reports the pin equal to the newest GNN release. |
 | 2026-11-12 | `75c834bd8519dc7b5adc4d24f16bf393cfd1ecdf` (GNN v5.1.0) | Advanced from `8f293d9b…` (v5.0.3) to adopt the shipped `gnn.importers` pin reader, which `v5.0.3` predates. In the reviewed delta the three consumer exporters (`src/gnn/export/geo_infer*.py`) and the supported schema roster are unchanged; `src/gnn/parsers/` and two export helpers (`notation_metadata.py`, `processor.py`) moved with the release. |
 | 2026-11-01 | `8f293d9ba810e6eda5c09842d9c7ed9ffa5f92c1` (GNN v5.0.3) | Advanced from `e54813b4…` (v5.0.1) after reviewing the delta: `src/gnn/export/`, `src/gnn/parsers/` and `src/gnn/extract/` are byte-identical between the two revisions and the schema roster is unchanged, so the exported contract surface does not move. Supersedes the earlier `codex/gnn-companion-pin-20261028` attempt, whose target `4582f99c…` is an ancestor of v5.0.3. |
+
+The published companion identities above are not moved to GNN 5.4.0. Two published identities are missing: GNN 5.4.0's `.github/fep-lean-pair.json` selects FEP_Formal `c7fb90848189b335c0d6fff8cc766b7813f34b82`, which no FEP_Formal release tags (the latest is 2.1.0), so GNN 5.4.0 cannot be paired with FEP_Formal 2.1.0; and Zenodo has not yet minted a GNN 5.4.0 version DOI (checked 2026-11-30). Requalify the manifest when both exist.
 
 The supported interchange schemas remain `gnn-geo-infer/1`,
 `gnn-geo-infer/2` and `gnn-geo-infer/factored/1`. The existing

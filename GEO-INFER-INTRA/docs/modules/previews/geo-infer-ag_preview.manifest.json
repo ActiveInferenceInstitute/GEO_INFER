@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6719,
+      "bytes": 6757,
       "name": "geo-infer-ag_preview.html",
-      "sha256": "e9b9ac295faa1fa85c923689d427c7cc0d9f9663623842f35a06c491d5e99040",
+      "sha256": "d43076f34d45a129fc90824c95d3a221122b81f1edf02b245abe612cbaa75ad4",
       "type": "text/html"
     },
     {
-      "bytes": 2705,
+      "bytes": 2703,
       "name": "geo-infer-ag_preview.svg",
-      "sha256": "010c3d81f289f2e4ce50191670d7bad92246c9d553e8193ffbb20f8e977afb6d",
+      "sha256": "9afd7441715bd8b16db21cd3b972028e468cd0359544ed71bbaba0cfeb52102a",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6677,
+      "bytes": 8401,
       "name": "geo-infer-ag_preview.png",
-      "sha256": "2136bc14c21408d2acd14bf0f14532421e374b072224c9c634cdd82bb1333a2e",
+      "sha256": "59d9e3869a41bd4e05f87c72e07feae3e829ae9b1a386e597da9825ab5b37601",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "2e90c764724e50768e8cd324c2b7e22bc58f5a7fd1ff7dc3ddca81d7d02a2dba",
+  "input_sha256": "8db7353c7a333310de0f248d4cb7668be41bfedb3120129aac2240e1e4cb79b1",
   "module_id": "GEO-INFER-AG",
   "name": "Agricultural Systems",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }
