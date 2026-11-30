@@ -19,7 +19,7 @@ Integration workspace within `GEO-INFER-PLACE`.
 
 - Module: `GEO-INFER-PLACE`
 - Package: `geo_infer_place`
-- Version: `0.4.0`
+- Version: `0.5.0`
 - Install: `uv sync --package geo-infer-place`
 - Tests: `uv run python -m pytest GEO-INFER-PLACE/tests/integration`
 

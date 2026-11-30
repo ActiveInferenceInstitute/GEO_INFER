@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geo-infer-test"
-version = "0.4.0"
+version = "0.5.0"
 description = "Unified testing framework for quality assurance across all GEO-INFER modules with automated testing, performance benchmarks, and integration validation"
 readme = "README.md"
 license = "AGPL-3.0-only"

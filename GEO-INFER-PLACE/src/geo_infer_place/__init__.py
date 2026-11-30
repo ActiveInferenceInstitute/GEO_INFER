@@ -138,7 +138,7 @@ def __dir__() -> list[str]:
     return sorted(set(globals()) | set(__all__))
 
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 __author__ = "GEO-INFER Development Team"
 __email__ = "geo-infer@activeinference.institute"
 

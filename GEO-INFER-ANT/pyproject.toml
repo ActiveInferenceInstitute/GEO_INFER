@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geo-infer-ant"
-version = "0.4.0"
+version = "0.5.0"
 description = "Comprehensive swarm intelligence and complex adaptive systems modeling using Active Inference principles for emergent collective behavior in geospatial contexts"
 readme = "README.md"
 license = "AGPL-3.0-only"

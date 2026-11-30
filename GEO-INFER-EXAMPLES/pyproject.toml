@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geo-infer-examples"
-version = "0.4.0"
+version = "0.5.0"
 description = "Comprehensive collection of working examples and tutorials demonstrating cross-module integration patterns and real-world applications"
 readme = "README.md"
 license = "AGPL-3.0-only"
