@@ -31,8 +31,8 @@ info:
     name: GEO-INFER-APP Support
     email: app-support@geo-infer.org
   license:
-    name: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
-    url: https://creativecommons.org/licenses/by-nc-sa/4.0/
+    name: AGPL-3.0-only
+    url: https://www.gnu.org/licenses/agpl-3.0.html
 
 servers:
   - url: https://api.geo-infer.org/app/v1

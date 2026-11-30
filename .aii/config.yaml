@@ -52,7 +52,7 @@ artifacts:
   kind: doc
   description: Changelog.
 provenance:
-  license: CC-BY-NC-SA-4.0
+  license: AGPL-3.0-only
   citation:
     text: Active Inference Institute — GEO-INFER.
 instituteos:

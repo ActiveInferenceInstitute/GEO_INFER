@@ -7,7 +7,7 @@ name = "geo-infer-ant"
 version = "0.4.0"
 description = "Comprehensive swarm intelligence and complex adaptive systems modeling using Active Inference principles for emergent collective behavior in geospatial contexts"
 readme = "README.md"
-license = "CC-BY-NC-SA-4.0"
+license = "AGPL-3.0-only"
 requires-python = ">=3.11"
 authors = [
     {name = "GEO-INFER Development Team", email = "geo-infer@activeinference.institute"}

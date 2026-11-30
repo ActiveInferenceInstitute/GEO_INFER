@@ -652,7 +652,7 @@ def render_svg_card(
 {"".join(polygons)}
 <circle cx="{width * 0.72}" cy="{height * 0.54}" r="3" fill="{profile["primary_color"]}"/>
 <text x="24" y="{height - 38}" font-family="sans-serif" font-size="11" fill="#334155">Illustrative overview. H3 resolution {RESOLUTION}; no measured values.</text>
-<text x="24" y="{height - 18}" font-family="sans-serif" font-size="10" fill="#475569">WGS84 · CC BY-NC-SA 4.0</text>
+<text x="24" y="{height - 18}" font-family="sans-serif" font-size="10" fill="#475569">WGS84 · AGPL-3.0-only</text>
 </svg>'''
     if output_path is not None:
         out = Path(output_path)

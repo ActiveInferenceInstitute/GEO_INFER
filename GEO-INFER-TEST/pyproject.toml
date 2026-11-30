@@ -7,7 +7,7 @@ name = "geo-infer-test"
 version = "0.4.0"
 description = "Unified testing framework for quality assurance across all GEO-INFER modules with automated testing, performance benchmarks, and integration validation"
 readme = "README.md"
-license = "CC-BY-NC-SA-4.0"
+license = "AGPL-3.0-only"
 requires-python = ">=3.11"
 authors = [
     {name = "GEO-INFER Development Team", email = "geo-infer@activeinference.institute"}

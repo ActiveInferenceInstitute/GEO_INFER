@@ -34,8 +34,8 @@ info:
     email: risk-support@geo-infer.org
     url: https://geo-infer.org/support
   license:
-    name: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
-    url: https://creativecommons.org/licenses/by-nc-sa/4.0/
+    name: AGPL-3.0-only
+    url: https://www.gnu.org/licenses/agpl-3.0.html
   termsOfService: https://geo-infer.org/terms
 
 # NOTE (design spec): the server URLs and security schemes below are design

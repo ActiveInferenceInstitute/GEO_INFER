@@ -7,7 +7,7 @@ name = "geo-infer-iot"
 version = "0.4.0"
 description = "IoT sensor networks, real-time geospatial data streams, and sensor data fusion for environmental monitoring"
 readme = "README.md"
-license = "CC-BY-NC-SA-4.0"
+license = "AGPL-3.0-only"
 requires-python = ">=3.11"
 authors = [
     {name = "GEO-INFER Development Team", email = "geo-infer@activeinference.institute"}

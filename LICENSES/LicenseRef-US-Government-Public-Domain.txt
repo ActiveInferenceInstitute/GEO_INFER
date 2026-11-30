@@ -1,0 +1,14 @@
+U.S. Government Work: Public Domain
+
+The material marked with this identifier was produced by an agency of the
+United States federal government (the U.S. Geological Survey or the U.S. Census
+Bureau). Under 17 U.S.C. 105, works of the United States Government are not
+subject to copyright protection in the United States, and the publishing
+agencies state that their data may be used without restriction.
+
+Source agencies ask that users credit them as the source of the data, for
+example "Data courtesy of the U.S. Geological Survey" or "Source: U.S. Census
+Bureau, TIGER/Line Shapefiles". Agency names and logos may not be used to imply
+endorsement.
+
+This material is not licensed under GEO-INFER's AGPL-3.0-only license.

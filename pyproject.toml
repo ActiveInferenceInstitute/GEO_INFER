@@ -6,7 +6,8 @@ authors = [
     {name = "docxology", email = "docxology@users.noreply.github.com"}
 ]
 readme = "README.md"
-license = {text = "CC BY-NC-SA 4.0"}
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11.5"
 classifiers = [
     "Development Status :: 4 - Beta",

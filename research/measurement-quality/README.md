@@ -22,8 +22,8 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
 ## Synthetic measurement-quality probe
 
 - Public-source local research based on GEO_INFER commit
-  `8bbe89ce409ffedde198be20cc48ae3d5272794e`. GEO-INFER © 2025 by Daniel Ari
-  Friedman (@docxology), CC-BY-NC-SA-4.0; the root LICENSE is unchanged.
+  `8bbe89ce409ffedde198be20cc48ae3d5272794e`, which was released under
+  CC-BY-NC-SA-4.0; this directory follows the repository's AGPL-3.0-only license.
 - The probe asks whether a separate observation-generating likelihood can feed
   the monitoring workflow while allocation and assimilation keep the planner's
   assumptions. It establishes an implementation boundary, not when a monitoring
