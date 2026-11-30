@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6680,
+      "bytes": 6711,
       "name": "geo-infer-log_preview.html",
-      "sha256": "eceb6df0bdb26337468ce7b67771597ba65c65971760bb98750ca90ee94b6a88",
+      "sha256": "a21d4ae866d925dfed960bfe8a121f591b11cca336b067e6676467da3575c0a8",
       "type": "text/html"
     },
     {
-      "bytes": 2689,
+      "bytes": 2687,
       "name": "geo-infer-log_preview.svg",
-      "sha256": "34a4cd014e7eb7fd7e65f9dff04988bc26de05238a55344c6120b88240d2f5a9",
+      "sha256": "0d741b60e6cf2d668b23aa065cb4b90d54f10bf0092e89d6c709a33c5c13d324",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6634,
+      "bytes": 7783,
       "name": "geo-infer-log_preview.png",
-      "sha256": "7ded99f24eceb15f328bf8bd543609be6fb360be1ad871fc5f5d3c8d65c53f24",
+      "sha256": "81e567238309c3b64e421446e1d85229a657db7f10df13579888171a980d9a92",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "bfb51b0d714ecc0116abaff9e9fa1777a582a2af280c80306b3a80864354316e",
+  "input_sha256": "ffcdba2a6733d7ca14b9f61fec9d2475c6943cc40dd31e9bdae6060b7b66331a",
   "module_id": "GEO-INFER-LOG",
   "name": "Logistics",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

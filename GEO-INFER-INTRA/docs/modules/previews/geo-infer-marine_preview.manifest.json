@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6769,
+      "bytes": 6805,
       "name": "geo-infer-marine_preview.html",
-      "sha256": "442663e86cc7b7d4652b6be412b1ba83d61e5818d9d5fda1aa01994137649ffc",
+      "sha256": "97e1a4bbe71629f94dab98de26b634c5501d82b863c4649646656c294a60793b",
       "type": "text/html"
     },
     {
-      "bytes": 2739,
+      "bytes": 2737,
       "name": "geo-infer-marine_preview.svg",
-      "sha256": "3281772d7655802c5532d65eef952b9e80c4e6b2f402285ad5d428e93c351221",
+      "sha256": "d13ef1f4ce8ea17e742ae08708feb2e747eea7984d93c84655dace7d2fe26d2e",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6876,
+      "bytes": 8639,
       "name": "geo-infer-marine_preview.png",
-      "sha256": "7c4cb9e379aaf1f1b172629a0bcd1f98fdee84e615bcca4b89842959172a7287",
+      "sha256": "5945168cd49ce0f2709ab1ed7e69e6e9d0dd0c4c796a2d8e8c87b7581d23200b",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "a868560f352e48e2b44599d468850da85aa98e59d0139782850e80acabde8a0e",
+  "input_sha256": "adae429ee675953692630ca3a1f20c6faab650c00034a1123ae588329ba8bd19",
   "module_id": "GEO-INFER-MARINE",
   "name": "Marine and Coastal Module",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

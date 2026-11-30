@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6720,
+      "bytes": 6741,
       "name": "geo-infer-risk_preview.html",
-      "sha256": "6c43daf778820edbdc9a503138de8d2bde5e418d70d3f7dc736ec3d5a630ec9f",
+      "sha256": "a28cd6ac0a0d756eaca25b04b2f56a8ed42a2f48dc736253aa2794c2acbbcffa",
       "type": "text/html"
     },
     {
-      "bytes": 2712,
+      "bytes": 2710,
       "name": "geo-infer-risk_preview.svg",
-      "sha256": "06e99c555f0ce1b0e88fe12fe8429746e36c035536fc95810a2b47d7615a1159",
+      "sha256": "874bb2e875eee6d73548d722443605de9752720c82a629e91360694e57ecdd7e",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6874,
+      "bytes": 8543,
       "name": "geo-infer-risk_preview.png",
-      "sha256": "9c6e6cffb76a94dc6e0a24ce938b909b6cb5f2f8489a1d576e5ea1d96585cb90",
+      "sha256": "d0d3b2c95ae6313b3ecf8741333e1c278ef49d280a7c67fddd77c4445d978191",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "125dd3d3f879ac2b6b243de92a7806e91b037603f7a9f0014b2d9ac8498a7dd8",
+  "input_sha256": "566439680e14a2120a3e11c73f2c8ad86fc189b9a9efb93e1cbe211c018e08f9",
   "module_id": "GEO-INFER-RISK",
   "name": "Risk Assessment",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6763,
+      "bytes": 6784,
       "name": "geo-infer-edu_preview.html",
-      "sha256": "5e7b0395be8902a4c3ba1e1b103ca8905eaf3daa4d1c2614555e1b78a12a03bf",
+      "sha256": "420d430394c0543d124059c30fa7524d28fd91ddf3ebc37c69cf8192f99bf829",
       "type": "text/html"
     },
     {
-      "bytes": 2729,
+      "bytes": 2727,
       "name": "geo-infer-edu_preview.svg",
-      "sha256": "a5d43f4f9d1678eeae5b481a43e9b9329610e1d6ec21935960a29b1e66ef9705",
+      "sha256": "6c82c4f33b0b91f788f89ac9d7a9d1bbf1a485202742d857765c67b345700eea",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6724,
+      "bytes": 8667,
       "name": "geo-infer-edu_preview.png",
-      "sha256": "6dd2043d35d6362c27fe00ec239ade32b9c7cfafac437b6ccc5c908c67869570",
+      "sha256": "88ea935127f7aacf24e04cfaa356abd8d1036cde3510b8f9943999809faaf356",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "f41c01d19d6770201a6c7d43543b1bdedf564240b6a0b886491370c3820526ca",
+  "input_sha256": "8daa63efb9975fe1bf3bf0994a92439a090d25a2fdc971495c79fb3b5d7a14d2",
   "module_id": "GEO-INFER-EDU",
   "name": "Educational Technology Module",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

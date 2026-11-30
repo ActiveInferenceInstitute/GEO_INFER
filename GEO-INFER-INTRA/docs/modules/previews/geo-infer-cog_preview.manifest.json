@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6729,
+      "bytes": 6742,
       "name": "geo-infer-cog_preview.html",
-      "sha256": "125679a725f28b81b226f1ad5f6f0bc1015e526a889c7f149d316e2c46aa48b7",
+      "sha256": "e05c09b487fca56e01472914ec120faf198d6449dd7656449253af841441597d",
       "type": "text/html"
     },
     {
-      "bytes": 2712,
+      "bytes": 2710,
       "name": "geo-infer-cog_preview.svg",
-      "sha256": "739e803a417932aaf7c0b756507523eb78ced03cea85c1b6956b1fe1b7aaa72b",
+      "sha256": "13bf2e00e7d866b0f3d383177fb6855706c6ccbe329fd32a63c28e469f2a444a",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6754,
+      "bytes": 8528,
       "name": "geo-infer-cog_preview.png",
-      "sha256": "37129e7bc926609469e41ca0bad1f86e217f1b06326e6d4b811c810b90f8f8b9",
+      "sha256": "df03a1369a2c6f8a90cca7618ed08f4ff28c5c3d6aea75d73f283ccb977502f3",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "181c7bb59162f88d7ab9b287247f3fb4ca732e2989121f09bde353829419ba71",
+  "input_sha256": "5476645d55ac6410040c092b72bbc4ef6ae2817647ad7e338775d4cd7a019f7e",
   "module_id": "GEO-INFER-COG",
   "name": "Cognitive Modeling",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

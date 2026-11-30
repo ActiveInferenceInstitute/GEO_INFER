@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6698,
+      "bytes": 6711,
       "name": "geo-infer-sim_preview.html",
-      "sha256": "577a273ae01af4374fb52de53301829dbff278d57e584600b9c10148cc4e91d3",
+      "sha256": "426a60d50b0e280d543dce27a1a0013298e888d25f010cb257f86c54be2bee0f",
       "type": "text/html"
     },
     {
-      "bytes": 2696,
+      "bytes": 2694,
       "name": "geo-infer-sim_preview.svg",
-      "sha256": "d95a13eb36acaf924e67908b6bc7175c438460ea7935b1ea1030b1599ecc5faa",
+      "sha256": "19482a0d5f872ad9484f69aff89dd0dad5e628c0d0a004b6f8b5ea91413b87a5",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6838,
+      "bytes": 8253,
       "name": "geo-infer-sim_preview.png",
-      "sha256": "5214dbf262c8184a03c4873ba705fc255d904dbbb6f9d68c059e275fcfedad1a",
+      "sha256": "60cd5f9d58148bf9f69ec489145a3a169606b225891340ecbcbf87f604f00317",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "1a0c8d48ed2d94d42eb19619bae11681f32d69f00da26e37acab3e88ce5141b9",
+  "input_sha256": "a738ee7025ca6ddfaff420c9a6aa6b223f644ff9918d7d86d74d27865104097f",
   "module_id": "GEO-INFER-SIM",
   "name": "Simulation",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

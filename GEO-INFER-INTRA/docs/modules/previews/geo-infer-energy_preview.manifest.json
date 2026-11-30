@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6758,
+      "bytes": 6793,
       "name": "geo-infer-energy_preview.html",
-      "sha256": "96d313292b646f70f3acb4d699345df76a52ea8d6d49bc443ff75bed12523d18",
+      "sha256": "ec2177b71f4d708f1d75b1f0026a66c359336651aa041eb712cc10f6c5aa04d9",
       "type": "text/html"
     },
     {
-      "bytes": 2731,
+      "bytes": 2729,
       "name": "geo-infer-energy_preview.svg",
-      "sha256": "c07d6f3894610e78f472297db0e8a857fc9b5cda6609e407596698b88693a9c3",
+      "sha256": "bae1fe84adb62f4b5f08a0d6360292180888b01fbcfb28d0dd44894d8a8b8451",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6826,
+      "bytes": 8667,
       "name": "geo-infer-energy_preview.png",
-      "sha256": "165c8bd1a0d87c97b0414007159e1bb9ce2800e9fe51d66f633dec9d94d00069",
+      "sha256": "d08b9d09e8f409c1f6b9eb6c90419176d7cd2a4077658c9a65702a5c5c8d917c",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "28b502e198f0e59f7256cc84d982fbc034ee599a9298b704a241569bef3ca8fa",
+  "input_sha256": "768875f498d3ed829aa96da5bb23d3bf242efa73567f7d7ffa58ff04727d7b46",
   "module_id": "GEO-INFER-ENERGY",
   "name": "Energy Systems Module",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6747,
+      "bytes": 6764,
       "name": "geo-infer-pep_preview.html",
-      "sha256": "1895419693aa2f72e7fd185960044938115ac5e7cfebb0fd474296dc8dc9f9dd",
+      "sha256": "f8df9414f3d9ddecc6b6f27ecbf51c77ba6e2c9d0f928b46d5d67ab8d5a769cd",
       "type": "text/html"
     },
     {
-      "bytes": 2719,
+      "bytes": 2717,
       "name": "geo-infer-pep_preview.svg",
-      "sha256": "49340b7725e0e2a975a44adc602bec301b2fb0ef5f346250973810e07593a122",
+      "sha256": "1948d605a3846818139a955fe958369b28581d7b77990ff3f0c5086406189eb5",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6649,
+      "bytes": 8386,
       "name": "geo-infer-pep_preview.png",
-      "sha256": "bf39ac7a808afe398634b1322a6c4063b5a1e789a689c26d91df692479049be1",
+      "sha256": "725ca9b9b5c0468f2e2eae40bd133743e78cc56a1ff61274e7828a016e109f65",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "912715015454464ed6a7a01245019aeb0f07f233e777a42d06594c42a31d1468",
+  "input_sha256": "0b0a609daa48b33ceead3926eb3127565ad552f758f3ad1539d61e4f77f8d996",
   "module_id": "GEO-INFER-PEP",
   "name": "People & Communities",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

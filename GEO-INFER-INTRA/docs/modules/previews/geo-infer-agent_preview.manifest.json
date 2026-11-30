@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6753,
+      "bytes": 6770,
       "name": "geo-infer-agent_preview.html",
-      "sha256": "2e3982a47b8414c52c7026c066976b4718562ad67c6dffa95eb64f0a87f955ad",
+      "sha256": "250c5057f6ec7a90876ecec595194d353b6c95488cc6b7ad98eb7946e7be4b58",
       "type": "text/html"
     },
     {
-      "bytes": 2727,
+      "bytes": 2725,
       "name": "geo-infer-agent_preview.svg",
-      "sha256": "e8bf1d917e6a7a5e75b57addec05a4031f623589ab686d4ee67115f38d6706bd",
+      "sha256": "3c1e2e8f34de505d6e5fb14955399fa078fb01ee9baae51801e7f4e4930fbbab",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6768,
+      "bytes": 8887,
       "name": "geo-infer-agent_preview.png",
-      "sha256": "8259b96233352a7363206a0ab1d1d472e162a84bc44b3e3cf64329109a463525",
+      "sha256": "b188be3abbd1a3e1cc48c96ba90547ec2af0473b327afd3978ddf259a8a69f32",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "637e96ecc95f611fbced340e42dfdc86f4d1f04c3e58a2ec01f7bd91bf388dc1",
+  "input_sha256": "020ceb4c7da4b34e37e8522b46a435e909ae175941e1ff71b3b9ee2274f7da81",
   "module_id": "GEO-INFER-AGENT",
   "name": "Multi-Agent Systems",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

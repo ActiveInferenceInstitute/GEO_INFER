@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6777,
+      "bytes": 6790,
       "name": "geo-infer-iot_preview.html",
-      "sha256": "c26a6b886ef80f2036b34b30dd2fa1bfc0f764ddf52063ae221ff9bf3d33d613",
+      "sha256": "881e6a856bf5b33e9e3524f6c46d70abc665116d655bfe8832fb3bbc190440c8",
       "type": "text/html"
     },
     {
-      "bytes": 2736,
+      "bytes": 2734,
       "name": "geo-infer-iot_preview.svg",
-      "sha256": "9e1714387db70d8360185af07b90cce95a60475ddbf3ecf341579f65bcd9860f",
+      "sha256": "dbd674c6802e0193d9e8d5db6fb4e273120543bd3dd8f9efed09b92f2f2bebed",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6636,
+      "bytes": 8463,
       "name": "geo-infer-iot_preview.png",
-      "sha256": "f3ab85480b7a5a16b7565234ef9a388a8f4ca3e3c545ebf3c3d86db3e5918e63",
+      "sha256": "0df5110bd5735b099f4a5df146a0ec6e28a19572c420efaf0b86a42634f46b6c",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "522f7d7ed81a6dc10d09696bfd01a9a5117406ba56b63641a7e5358baf382079",
+  "input_sha256": "27cca50cbb10a7b322105ca81ddfa8049d01f53355b4f5a11a2bf7d7eb79a580",
   "module_id": "GEO-INFER-IOT",
   "name": "Internet of Things Integration",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }
