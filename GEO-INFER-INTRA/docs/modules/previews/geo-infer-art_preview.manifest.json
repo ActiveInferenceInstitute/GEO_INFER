@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6755,
+      "bytes": 6780,
       "name": "geo-infer-art_preview.html",
-      "sha256": "6124e69db883b9857d2720a75c8215f58dd43801f44308785fc4efae9e5100eb",
+      "sha256": "35fea3bfdd45416fe26e5d6ec0415b3766fb363cc9770e919bc4c504925a036c",
       "type": "text/html"
     },
     {
-      "bytes": 2727,
+      "bytes": 2725,
       "name": "geo-infer-art_preview.svg",
-      "sha256": "9402d083ee47969d8c6c31146587a8b8ba0b0557f9f8784d9367c9f2f5944c7e",
+      "sha256": "c204a179cc987bb4a09bf58581433e16d06bf534837ee896f47050db4d90625e",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6759,
+      "bytes": 8460,
       "name": "geo-infer-art_preview.png",
-      "sha256": "c0c6ceed16d849f69e7ae8d8c9a2025249d8d3e060014590048b335ed7e746f6",
+      "sha256": "1642c8d8eaa8fc1b08ec980cb37d17c3cf548150d7f8ee086e83cef101a15cd1",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "b50198e3d93f43aba619e2a211deb4878f91bd6f64d66687b23acb0de00f2854",
+  "input_sha256": "6738da016910829890b352e9b4948638caeedc78c8287827e4936106184739ba",
   "module_id": "GEO-INFER-ART",
   "name": "Artificial Intelligence Art",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

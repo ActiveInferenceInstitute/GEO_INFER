@@ -4,8 +4,8 @@
 `.github/workflows/gnn-interchange.yml`, which `ci.yml` also calls as
 `paired-interchange`; the 3.11 leg reports as `gnn interchange (3.11)`. The
 job reads `.github/gnn-pair.json` (schema `gnn-importer-pin/v1`), which pins
-`ActiveInferenceInstitute/Generalized_Notation_Notation` at `v5.3.0`
-(`8db7dab691a9707854f7aa9622b3e2c269383332`).
+`ActiveInferenceInstitute/Generalized_Notation_Notation` at `v5.4.0`
+(`e2bba8ae2bb5c656558a59cfa5927229f3f4e436`).
 
 After installing both locked runtimes the job runs `geo/.venv/bin/python
 geo/scripts/gate.py gnn --gnn-repo $PWD/gnn --gnn-python

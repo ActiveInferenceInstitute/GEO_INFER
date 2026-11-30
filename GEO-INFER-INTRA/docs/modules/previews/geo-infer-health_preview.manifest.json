@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6779,
+      "bytes": 6802,
       "name": "geo-infer-health_preview.html",
-      "sha256": "d6c44b24f4d62ccba5cf762c9e2d90aa3b3bbace82d823adbc0726a482db8d94",
+      "sha256": "e2947f434d2623c146d76c1018ae0c13dc53dc402b98b829d1e7bd334dccf5eb",
       "type": "text/html"
     },
     {
-      "bytes": 2743,
+      "bytes": 2741,
       "name": "geo-infer-health_preview.svg",
-      "sha256": "251996424911b864261d4f5f1db54478332c184abd3e12b4501b6dc05a1c3cd9",
+      "sha256": "cf9ce88fb641c1f55f7d9318fd80936c566170782b8f26b02599d5eb71f2c0e5",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6810,
+      "bytes": 8810,
       "name": "geo-infer-health_preview.png",
-      "sha256": "d0feb87ca95a9ae9dd2548848783c88d1dfa534e78f12a15e8d257183f2732bd",
+      "sha256": "a82e45986a4eed4c4aaa94d1e4322a63022140dcae7d50b47022389c215e69a1",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "25669acdb22470c73b2a87e554f981b28e26cb1c179392a451360293de1dde09",
+  "input_sha256": "a1d86fe187c1b4a7a3898e50fa6676908cad9f9cae5f946a27b32a4d8a4e6f3f",
   "module_id": "GEO-INFER-HEALTH",
   "name": "Geospatial Health Analytics",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6750,
+      "bytes": 6770,
       "name": "geo-infer-spm_preview.html",
-      "sha256": "844c94db5ba589fcb607ec128f024b17364b134fbf24c71e0b786aae3a059bbe",
+      "sha256": "402d9c1c375c8fcfb3e6d172d94b5c846ffff05cb91cf938766994fe34580e6e",
       "type": "text/html"
     },
     {
-      "bytes": 2724,
+      "bytes": 2722,
       "name": "geo-infer-spm_preview.svg",
-      "sha256": "3a8dc9574121b0134e46d95887196260b84b0a18e44f5b5b44d8343f60cd20e8",
+      "sha256": "9050f62ef0fc79aaeadf1d560af37103975938d7c743163c3068d0f16105b939",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6918,
+      "bytes": 9161,
       "name": "geo-infer-spm_preview.png",
-      "sha256": "3f5f261283496bcd8c6e621afbe5eb4c3a8715e069a27c539d209dd4bf386388",
+      "sha256": "c80d0bc7545b82e644c0d6b9d76b75c8ea6f5e4bd8ff6aaa40a02ccca3814c80",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "b055a8f2804439e70afaf322f30b60327a545fd2b93c0fdcb8631394328479ed",
+  "input_sha256": "c5fb5d6d270f0b06bac18f8b31eb25aa20eb385a3f16eb553b58c4313e39d1fc",
   "module_id": "GEO-INFER-SPM",
   "name": "Spatial Process Modeling",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6743,
+      "bytes": 6769,
       "name": "geo-infer-water_preview.html",
-      "sha256": "3fe38bb312512e9352d46a359261446a7da219c0a82615bc9fd79a95e2b08882",
+      "sha256": "6e52260e7e6598c1b34480ed48586a74e3d15d7675c1029082fb2c3d707303f2",
       "type": "text/html"
     },
     {
-      "bytes": 2725,
+      "bytes": 2723,
       "name": "geo-infer-water_preview.svg",
-      "sha256": "df5209781327fb44d81ed51ce197d932099aabaf3923ac70bdda458b403d9cd3",
+      "sha256": "cf2c9fc859e7c98e82f8accdc5e25b71dbb82a004035bf9130e423a6891b3e98",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6993,
+      "bytes": 8920,
       "name": "geo-infer-water_preview.png",
-      "sha256": "9e4647bf5af96802cfe3ae0cd7570b692cf103bcbd89d98150d9c770227f73da",
+      "sha256": "ae807c2aa7e0f384131364f2bc0f8b6f805360a67c7fb393d4e7b5968bbdc17c",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "cdb5d6b1734ac230126a6d093056793baec4b8d430bc6a041e43115aedfb9366",
+  "input_sha256": "ebf10d452b2bb32ea2ef803c4d22b4d4c3247755c6678c54c481df7e9a6313cf",
   "module_id": "GEO-INFER-WATER",
   "name": "Water Resource Module",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }

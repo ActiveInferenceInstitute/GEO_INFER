@@ -93,8 +93,8 @@ leg publishes the required check name `gnn conformance (pinned)` while the
 `3.11` leg publishes `gnn interchange (3.11)`.
 
 - Pin file: `.github/gnn-pair.json`, schema `gnn-importer-pin/v1`, pinning
-  `ActiveInferenceInstitute/Generalized_Notation_Notation` at `v5.3.0`
-  (`8db7dab691a9707854f7aa9622b3e2c269383332`).
+  `ActiveInferenceInstitute/Generalized_Notation_Notation` at `v5.4.0`
+  (`e2bba8ae2bb5c656558a59cfa5927229f3f4e436`).
 - Reader: `python -m gnn.importers check --repo . --require-pointer
   --workflow .github/workflows/gnn-interchange.yml --job interchange`, run from
   the pinned checkout's interpreter. The arm carries no pin shape or pointer

@@ -7,21 +7,21 @@
   },
   "artifacts": [
     {
-      "bytes": 6749,
+      "bytes": 6766,
       "name": "geo-infer-ant_preview.html",
-      "sha256": "74401d9c3548d6eeee09eaa2ed63200b709ef3c6d743ca7332b805da40e923a0",
+      "sha256": "c807bc2b37482c3a35bd411182e54a7356b024ddd1d8170ad9e6801d4e10d4e1",
       "type": "text/html"
     },
     {
-      "bytes": 2723,
+      "bytes": 2721,
       "name": "geo-infer-ant_preview.svg",
-      "sha256": "cb29f4f3c4031678e514474df1a03c3e7ed652d98bc613902975114cb51e4a35",
+      "sha256": "a3cdbef30b66b17f046fe776dcab70cbd6b7891f83436cc0b166dcc42befbb18",
       "type": "image/svg+xml"
     },
     {
-      "bytes": 6758,
+      "bytes": 8913,
       "name": "geo-infer-ant_preview.png",
-      "sha256": "77a709ee373e5346463ef3804993ef6721ae740e38c2bfa740ca59aeaf97b5e0",
+      "sha256": "4bd02a36b9351f3addb0380c3ff9be6f690cc67db84c8f77a4aba4fa1ffae76e",
       "type": "image/png"
     }
   ],
@@ -31,7 +31,7 @@
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
     "https://tile.openstreetmap.org/"
   ],
-  "input_sha256": "cdd40ded23c982dce56dece347d8afeea83911491e1b7dda2702a6b808e17025",
+  "input_sha256": "984d8e0492a66200315ffef0bdb66bc80bdd08189ffbbdd70722896d2441ef08",
   "module_id": "GEO-INFER-ANT",
   "name": "Ant Colony Optimization",
   "provenance": {
@@ -40,7 +40,8 @@
     "geometry_source": "h3.cell_to_boundary",
     "h3_version": "4.5.0",
     "label": "Illustrative module overview; geometry computed with H3, no measured values.",
-    "resolution": 7
+    "resolution": 7,
+    "static_projection": "local orthographic on a unit sphere"
   },
   "schema_version": "geo-infer-intra-visual-preview/v2"
 }
