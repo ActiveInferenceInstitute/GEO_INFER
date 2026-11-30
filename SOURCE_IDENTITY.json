@@ -1,0 +1,50 @@
+{
+  "companions": {
+    "companions": {
+      "fep": {
+        "repository": "ActiveInferenceInstitute/fep_formal",
+        "revision": "96bf714d91c088e79b9dea54af0f9151f70de64f",
+        "source_doi": "10.5281/zenodo.23631895",
+        "tag": "v2.1.0",
+        "tag_object": "6bc61ffa58428190055245781328820c7c86abac",
+        "tree": "15af656a15fc86b6d89804277ea030502a4f9168",
+        "version": "2.1.0"
+      },
+      "gnn": {
+        "repository": "ActiveInferenceInstitute/Generalized_Notation_Notation",
+        "revision": "e54813b4197df36f7ae0054d5e79f3ad2d5db0ff",
+        "source_doi": "10.5281/zenodo.23631909",
+        "tag": "v5.0.1",
+        "tag_object": "35e71d1a6f109f6e0d08fda2acd5a94376482cf4",
+        "tree": "c81cb1848585e86c0feda51ec230f7abd3544dd5",
+        "version": "5.0.1"
+      }
+    },
+    "evidence_boundaries": {
+      "doi_metadata_verified_by_this_gate": false,
+      "fep_proves_geo_implementation": false,
+      "gnn_release_pins_this_geo_release": false
+    },
+    "geo": {
+      "baseline_revision": "21b65a26dd15288d6e578baef86a8bcfd6a7b5db",
+      "repository": "ActiveInferenceInstitute/GEO_INFER",
+      "target_version": "0.5.0"
+    },
+    "interchange_schemas": [
+      "gnn-geo-infer/1",
+      "gnn-geo-infer/2",
+      "gnn-geo-infer/factored/1"
+    ],
+    "schema": "geo-infer-companion-releases/v1"
+  },
+  "schema": "geo-public-release-source-identity-v1",
+  "source": {
+    "repository": "ActiveInferenceInstitute/GEO_INFER",
+    "revision": "1365990571f2498db02fe994c59e5757942da179",
+    "tag": "v0.5.0",
+    "tag_object": "af5ed7726a1fa8d1b88504d6f1e5b3bc9a6634d8",
+    "tree": "9ddb3243f584f10fea0e35d32cab395a85dc4676",
+    "version": "0.5.0"
+  },
+  "source_archive_sha256": "a9b49a63ef3f9fe1f282a583040840c8e7462b712bf8f65ffb6da1e7cdf648e2"
+}

@@ -1,0 +1,47 @@
+{
+  "branch_checks_identical_tree": {
+    "focused_contract_tests": "417 passed, 1 failed (fails identically on pre-change main 30407df in this environment)",
+    "license_version_metadata_tests": "411 of 424 passed; 13 manuscript-render cases fail identically on pre-change main 30407df without a rendered manuscript",
+    "validate_companion_releases": "passed_local_identity_and_pin_review"
+  },
+  "hosted_ci": "No hosted workflow runs occurred for this change; checks above ran locally on Linux x86-64.",
+  "licensing": {
+    "carve_outs": {
+      "Apache-2.0 AND BSD-2-Clause": 1,
+      "CC-BY-NC-SA-4.0": 18,
+      "LicenseRef-US-Government-Public-Domain": 28
+    },
+    "files_with_copyright": 5069,
+    "files_with_license": 5069,
+    "reuse_lint": "compliant REUSE 3.3",
+    "spdx": "AGPL-3.0-only"
+  },
+  "limits": [
+    "Not renewed for this release: the local full eleven-group publication build, both scientific interpreter matrices, installed operation profiles (0 operations executed), and GPU hardware execution.",
+    "No manuscript PDF is attached; the manuscript was not re-rendered for 0.5.0. The v0.4.0 PDF retains its own source identity.",
+    "Companion identities are carried forward unchanged (GNN 5.0.1, FEP_Formal 2.1.0); GNN 5.4.0 was not requalified as a GEO companion.",
+    "Committed module preview cards under GEO-INFER-INTRA/docs/modules/previews/ still print the previous licence label; REUSE.toml covers them as AGPL-3.0-only.",
+    "Destination is a GitHub release; registry publication and deployments are separate."
+  ],
+  "release_scope": "Licensing release: AGPL-3.0-only from v0.5.0; releases up to and including v0.4.0 remain CC BY-NC-SA 4.0.",
+  "schema": "geo-public-release-verification-v1",
+  "source": "1365990571f2498db02fe994c59e5757942da179",
+  "tree": "9ddb3243f584f10fea0e35d32cab395a85dc4676",
+  "validators_on_tag_tree": {
+    "validate_documentation --strict": "passed, 89 pages",
+    "validate_logging_hygiene": "passed",
+    "validate_packaging --strict": "0 errors, 0 warnings",
+    "validate_repo_contracts --strict-source-language": "0 errors, 0 warnings"
+  },
+  "version": "0.5.0",
+  "wheels": {
+    "builder": "GEO-INFER-TEST/build_package_wheels.py --verify",
+    "built": 45,
+    "isolated_imports_passed": 45,
+    "license_expression": "AGPL-3.0-only",
+    "operations_executed": 0,
+    "python": "3.12.16",
+    "receipt_sha256": "1972c7fb4a2d510edd6d36ca9f27be8baa5e2e8090901e2475b9b346af7d0439",
+    "status": "passed"
+  }
+}
