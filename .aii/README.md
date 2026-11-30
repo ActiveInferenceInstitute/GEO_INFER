@@ -24,7 +24,7 @@ Institute repositories without touching this project's own content. The schema i
 | Category | `research-software` |
 | Status | `active` |
 | Maturity | `released` |
-| License | `CC-BY-NC-SA-4.0` |
+| License | `AGPL-3.0-only` |
 | Default branch | `main` |
 | Homepage | — |
 | Tags | `geo-infer`, `geospatial`, `active-inference`, `modules`, `html` |

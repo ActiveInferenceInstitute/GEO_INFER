@@ -10,8 +10,8 @@ info:
   contact:
     name: GEO-INFER Math Team
   license:
-    name: CC BY-NC-SA 4.0
-    url: https://creativecommons.org/licenses/by-nc-sa/4.0/
+    name: AGPL-3.0-only
+    url: https://www.gnu.org/licenses/agpl-3.0.html
 
 servers:
   - url: https://math-api.geo-infer.org/v1

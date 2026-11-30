@@ -1,0 +1,44 @@
+GEO-INFER
+Copyright (C) 2025-2026 Daniel Ari Friedman
+
+GEO-INFER is free software: you can redistribute it and/or modify it under the
+terms of the GNU Affero General Public License, version 3 only
+(SPDX-License-Identifier: AGPL-3.0-only). The full license text is in LICENSE.
+
+Releases up to and including v0.4.0 were published under the Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 International license (CC BY-NC-SA 4.0)
+and remain available under those terms. AGPL-3.0-only applies from v0.5.0 on.
+
+Third-party material
+--------------------
+The following material is included under its own terms and is not licensed
+under AGPL-3.0-only. REUSE.toml records the exact paths; license texts are in
+LICENSES/.
+
+* SRAI documentation snapshot
+  (GEO-INFER-SPACE/docs/references/srai_full_reference.md)
+  Copyright 2022 SRAI developers - Apache-2.0.
+  Embedded pymap3d code: Copyright (c) 2014-2022 Michael Hirsch, Ph.D.;
+  (c) 2013 Felipe Geremia Nievinski; (c) 2004-2007 Michael Kleder - BSD-2-Clause.
+
+* Cascadia Bioregion Boundary, data analysis by Aquila Flower
+  (GEO-INFER-PLACE/.../cascadia_bioregion_boundary.geojson and the captured
+  cascadia_boundary*.source.json publisher responses)
+  Publisher license: CC BY-NC-SA 4.0. Its attribution, license and
+  noncommercial/share-alike conditions continue to apply to that data.
+
+* U.S. Geological Survey data: Cascadia tectonics (doi:10.5066/P9O69X6E),
+  Watershed Boundary Dataset watersheds, USGS volcano catalogue, and
+  NHDPlus HR flowlines (GEO-INFER-PLACE/.../config/cascadia_*.geojson and
+  GEO-INFER-PLACE/src/geo_infer_place/hydrography/data/).
+  U.S. Government work, public domain (LicenseRef-US-Government-Public-Domain).
+
+* U.S. Census Bureau TIGER/Line data: 2023 ZCTA shapefile
+  (GEO-INFER-PLACE/data/improvements/tl_2023_us_zcta520/) and the county
+  boundaries ca_*_boundary.geojson.
+  U.S. Government work, public domain (LicenseRef-US-Government-Public-Domain).
+
+Map tiles displayed by generated maps and dashboards (OpenStreetMap
+contributors under ODbL-1.0, CARTO, Esri) are fetched from their providers at
+view time; they are not part of this repository and remain under their
+providers' terms.

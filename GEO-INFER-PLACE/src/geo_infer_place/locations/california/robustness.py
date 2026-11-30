@@ -207,7 +207,7 @@ def run_tiny_robustness(fixture: Path, models: Path, output: Path) -> Path:
         "status": "synthetic smoke probe; no performance-benefit conclusion",
         "baseline_repository": "https://github.com/ActiveInferenceInstitute/GEO_INFER",
         "baseline_commit": BASELINE_COMMIT,
-        "license": "CC-BY-NC-SA-4.0; GEO-INFER © 2025 Daniel Ari Friedman (@docxology)",
+        "license": "AGPL-3.0-only; GEO-INFER © 2025-2026 Daniel Ari Friedman (@docxology)",
         "fixture_sha256": digest(output / "fixture.json"),
         "execution": binding,
         "data_kinds": {

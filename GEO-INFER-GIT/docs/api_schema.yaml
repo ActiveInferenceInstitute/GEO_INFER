@@ -32,8 +32,8 @@ info:
     url: https://github.com/ActiveInferenceInstitute/GEO_INFER
     email: geo-infer@activeinference.institute
   license:
-    name: CC BY-NC-SA 4.0
-    url: https://creativecommons.org/licenses/by-nc-sa/4.0/
+    name: AGPL-3.0-only
+    url: https://www.gnu.org/licenses/agpl-3.0.html
 
 servers:
   - url: http://localhost:8000

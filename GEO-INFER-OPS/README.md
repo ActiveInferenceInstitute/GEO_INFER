@@ -24,7 +24,7 @@ System orchestration, monitoring, infrastructure management, and deployment auto
 
 - Module: `GEO-INFER-OPS`
 - Package: `geo_infer_ops`
-- Version: `0.4.0`
+- Version: `0.5.0`
 - Install: `uv sync --package geo-infer-ops`
 - Tests: `uv run python GEO-INFER-TEST/run_unified_tests.py --module OPS`
 

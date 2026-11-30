@@ -20,7 +20,7 @@ Unit workspace within `GEO-INFER-TIME`.
 
 - Module: `GEO-INFER-TIME`
 - Package: `geo_infer_time`
-- Version: `0.4.0`
+- Version: `0.5.0`
 - Install: `uv sync --package geo-infer-time`
 - Tests: `uv run python -m pytest GEO-INFER-TIME/tests/unit`
 

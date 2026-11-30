@@ -223,7 +223,7 @@ def [utility_function]) -> [ReturnType]:
 name = "geo-infer-[module]"
 version = "[workspace version]"
 description = "[Module description]"
-license = "CC-BY-NC-SA-4.0"
+license = "AGPL-3.0-only"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.24.0",
@@ -293,5 +293,5 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module [MODULE]
 
 ## License
 
-Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International —
+GNU Affero General Public License v3.0 only (`AGPL-3.0-only`) —
 see [LICENSE](../../LICENSE) for details.

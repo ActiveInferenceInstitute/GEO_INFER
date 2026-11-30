@@ -65,7 +65,7 @@ Unit workspace within `GEO-INFER-ACT`.
 
 - Module: `GEO-INFER-ACT`
 - Package: `geo_infer_act`
-- Version: `0.4.0`
+- Version: `0.5.0`
 - Install: `uv sync --package geo-infer-act`
 - Tests: `uv run python -m pytest GEO-INFER-ACT/tests/unit`
 

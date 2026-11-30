@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geo-infer-econ"
-version = "0.4.0"
+version = "0.5.0"
 description = "Spatial economic modeling, market analysis, policy evaluation, and economic impact assessment with geospatial dimensions"
 readme = "README.md"
-license = "CC-BY-NC-SA-4.0"
+license = "AGPL-3.0-only"
 requires-python = ">=3.11"
 authors = [
     {name = "GEO-INFER Development Team", email = "geo-infer@activeinference.institute"}

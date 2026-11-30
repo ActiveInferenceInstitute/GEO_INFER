@@ -22,7 +22,7 @@ Integration Points:
 - GEO-INFER-AI: Human-like spatial intelligence frameworks
 """
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 __author__ = "GEO-INFER-COG Team"
 
 # Core cognitive processing components
