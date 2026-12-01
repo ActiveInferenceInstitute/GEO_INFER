@@ -518,7 +518,7 @@ def test_scheduled_runs_get_their_own_concurrency_bucket():
     )
 
 
-CI_EXCLUDED_PACKAGES = ("cupy", "mayavi", "vaex", "vaex-core")
+CI_EXCLUDED_PACKAGES = ("cupy", "mayavi")
 
 
 def _workspace_sync_commands(text: str) -> list[str]:

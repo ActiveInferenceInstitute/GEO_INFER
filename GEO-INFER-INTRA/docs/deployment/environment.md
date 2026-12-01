@@ -40,7 +40,7 @@ uv run python -c "import geo_infer_math, geo_infer_space; print('ok')"
 ```
 
 CI adds `--locked` so a stale `uv.lock` fails instead of being rewritten, and
-skips native-only extras (`cupy`, `mayavi`, `vaex`) that cannot build on its
+skips native-only extras (`cupy`, `mayavi`) that cannot build on its
 CPU runners; see `.github/workflows/ci.yml`.
 
 ## Dependency Changes
@@ -466,8 +466,7 @@ WORKDIR /app
 COPY . .
 
 RUN uv sync --locked --all-packages --all-extras \
-    --no-install-package cupy --no-install-package mayavi \
-    --no-install-package vaex --no-install-package vaex-core
+    --no-install-package cupy --no-install-package mayavi
 
 ENV PATH="/app/.venv/bin:$PATH"
 CMD ["python", "GEO-INFER-TEST/run_unified_tests.py", "--category", "unit"]
