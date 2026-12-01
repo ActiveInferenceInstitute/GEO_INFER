@@ -389,6 +389,12 @@ class TestBayesianEdgeCases:
 
         assert result.beta_coefficients.shape == (3,)
 
+    @pytest.mark.filterwarnings(
+        # NumPy 2 reports BLAS overflow from np.dot, which NumPy 1.x left silent.
+        # With these inputs NUTS meets it on divergent leapfrog steps and handles
+        # them as divergences; the assertions below still require finite output.
+        "ignore:overflow encountered in dot:RuntimeWarning"
+    )
     def test_extreme_parameter_values(self):
         """Test with extreme parameter values."""
         coordinates = np.column_stack(
