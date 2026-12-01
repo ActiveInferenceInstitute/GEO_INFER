@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_ant
 from geo_infer_ant import SwarmAgent, AgentPopulation, PheromoneSystem, DigitalStigmergy
 assert all(value is not None for value in (SwarmAgent, AgentPopulation, PheromoneSystem, DigitalStigmergy,))
-assert geo_infer_ant.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_ant.__version__ == version("geo-infer-ant")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

@@ -166,4 +166,4 @@ def test_package_version_fallback_uses_public_runtime_version(monkeypatch):
         raise metadata.PackageNotFoundError(name)
 
     monkeypatch.setattr(io.metadata, "version", absent_distribution)
-    assert io.package_version() == __version__ == "0.4.0"
+    assert io.package_version() == __version__

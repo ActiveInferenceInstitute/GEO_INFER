@@ -23,7 +23,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_examples
 from geo_infer_examples import core, models, ExecutionStrategy, ModuleOrchestrator
 assert all(value is not None for value in (core, models, ExecutionStrategy, ModuleOrchestrator,))
-assert geo_infer_examples.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_examples.__version__ == version("geo-infer-examples")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,
