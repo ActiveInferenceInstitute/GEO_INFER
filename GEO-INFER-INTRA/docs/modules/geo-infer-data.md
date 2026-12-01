@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_data
 from geo_infer_data import MultiSourceDataIngestion, IntelligentETLPipeline, AdaptiveDataStorage, DataQualityManager
 assert all(value is not None for value in (MultiSourceDataIngestion, IntelligentETLPipeline, AdaptiveDataStorage, DataQualityManager,))
-assert geo_infer_data.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_data.__version__ == version("geo-infer-data")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

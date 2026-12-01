@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_app
 from geo_infer_app import AgentInterface, AgentState, AgentType, AgentFactory
 assert all(value is not None for value in (AgentInterface, AgentState, AgentType, AgentFactory,))
-assert geo_infer_app.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_app.__version__ == version("geo-infer-app")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

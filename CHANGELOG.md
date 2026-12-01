@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The 39 module pages under `GEO-INFER-INTRA/docs/modules/` no longer assert
+  `__version__ == "0.4.0"`. Their import examples now check the runtime
+  `__version__` against the installed distribution's metadata, so a release no
+  longer breaks them: `validate_doc_examples.py` passes 83/83, up from 44/83.
+  ACT's runner contract test drops the same stale literal while still checking
+  that `package_version()` falls back to `__version__`.
+
 ## [0.5.1] - 2026-12-01
 
 ### Changed

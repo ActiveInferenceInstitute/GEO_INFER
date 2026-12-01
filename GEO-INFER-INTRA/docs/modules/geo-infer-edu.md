@@ -21,7 +21,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_edu
 from geo_infer_edu import CurriculumDesigner, ExerciseGenerator, ProgressTracker, PersonalizedLearning
 assert all(value is not None for value in (CurriculumDesigner, ExerciseGenerator, ProgressTracker, PersonalizedLearning,))
-assert geo_infer_edu.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_edu.__version__ == version("geo-infer-edu")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

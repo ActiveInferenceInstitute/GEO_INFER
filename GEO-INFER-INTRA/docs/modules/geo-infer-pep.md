@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_pep
 from geo_infer_pep import Address, Candidate, CandidateStatus, Compensation
 assert all(value is not None for value in (Address, Candidate, CandidateStatus, Compensation,))
-assert geo_infer_pep.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_pep.__version__ == version("geo-infer-pep")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,
