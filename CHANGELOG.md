@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tensorflow 2.22.0, numba 0.68.1, ortools 9.15 and protobuf 6. The lock stays
   on NumPy 2.4 because the locked joblib, rasterio, pandas and matplotlib
   releases still trigger NumPy 2.5 deprecations under the strict pytest policy.
+- Dependencies: vaex is removed from the root `performance` and `all` extras,
+  along with the 29 packages only it required. No code imports vaex, CI already
+  skipped it, and no vaex release supports NumPy 2 without forcing dask back to
+  2024.8.2 on Python 3.11. ACT's `backends` extra keeps `jax<0.5`: bayeux-ml
+  0.1.15 imports tensorflow-probability 0.25.0 (both the latest releases), whose
+  JAX substrate uses an API that later jax releases removed.
 - The paired GNN interchange pin (`.github/gnn-pair.json`) now selects the
   published GNN v5.4.0 release (`e2bba8ae2bb5c656558a59cfa5927229f3f4e436`), a
   licensing release whose exporters, parsers and schema roster are unchanged
