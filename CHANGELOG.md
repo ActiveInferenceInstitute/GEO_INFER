@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- BAYES: drop the `numpy<2` cap; cap `arviz<1`, the real constraint (arviz 1.x
+  migration tracked separately). BAYES also raises its floor to
+  `xarray>=2026.4.0`, because older xarray creates a unit-less `timedelta64` at
+  import, which NumPy 2.5 deprecates and the strict pytest policy turns into a
+  collection error. The lock now resolves numpy 2.4.6, arviz 0.23.4 and xarray
+  2026.9.0, with the upgrades NumPy 2 forces on previously locked packages:
+  tensorflow 2.22.0, numba 0.68.1, ortools 9.15 and protobuf 6. The lock stays
+  on NumPy 2.4 because the locked joblib, rasterio, pandas and matplotlib
+  releases still trigger NumPy 2.5 deprecations under the strict pytest policy.
 - The paired GNN interchange pin (`.github/gnn-pair.json`) now selects the
   published GNN v5.4.0 release (`e2bba8ae2bb5c656558a59cfa5927229f3f4e436`), a
   licensing release whose exporters, parsers and schema roster are unchanged
