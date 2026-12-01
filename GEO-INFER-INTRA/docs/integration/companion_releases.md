@@ -14,6 +14,10 @@ GEO-INFER 0.5.0 is a licensing release (AGPL-3.0-only). Its manifest
 identities forward (GNN 5.0.1, FEP_Formal 2.1.0); the 0.4.0 source identities
 above remain the published 0.4.0 record.
 
+GEO-INFER 0.5.1 is a dependency release (NumPy 2 support for GEO-INFER-BAYES).
+Its manifest `target_version` is `0.5.1` and it carries the same published
+companion identities forward (GNN 5.0.1, FEP_Formal 2.1.0).
+
 | Project | Published tag | Exact source commit | Exact annotated tag object | Automatic source DOI |
 | --- | --- | --- | --- | --- |
 | GNN | `v5.0.1` | `e54813b4197df36f7ae0054d5e79f3ad2d5db0ff` | `35e71d1a6f109f6e0d08fda2acd5a94376482cf4` | [10.5281/zenodo.23631909](https://doi.org/10.5281/zenodo.23631909) |

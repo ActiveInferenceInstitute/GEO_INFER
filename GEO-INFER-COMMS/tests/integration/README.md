@@ -15,7 +15,7 @@ Integration workspace within `GEO-INFER-COMMS`.
 
 - Module: `GEO-INFER-COMMS`
 - Package: `geo_infer_comms`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-comms`
 - Tests: `uv run python -m pytest GEO-INFER-COMMS/tests/integration`
 
