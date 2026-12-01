@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_act
 from geo_infer_act import ActiveInferenceModel, ActiveInferenceStepResult, FreeEnergyBreakdown, H3BeliefUpdateResult
 assert all(value is not None for value in (ActiveInferenceModel, ActiveInferenceStepResult, FreeEnergyBreakdown, H3BeliefUpdateResult,))
-assert geo_infer_act.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_act.__version__ == version("geo-infer-act")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

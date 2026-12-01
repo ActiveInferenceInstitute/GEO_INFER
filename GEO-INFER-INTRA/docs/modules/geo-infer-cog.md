@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_cog
 from geo_infer_cog import CognitiveProcessingEngine, SpatialPerceptionModel, SpatialReasoningEngine, SpatialMemoryModel
 assert all(value is not None for value in (CognitiveProcessingEngine, SpatialPerceptionModel, SpatialReasoningEngine, SpatialMemoryModel,))
-assert geo_infer_cog.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_cog.__version__ == version("geo-infer-cog")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_log
 from geo_infer_log import EnhancedLogger, PerformanceMetrics, LogAnalyzer, SpatialLogContext
 assert all(value is not None for value in (EnhancedLogger, PerformanceMetrics, LogAnalyzer, SpatialLogContext,))
-assert geo_infer_log.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_log.__version__ == version("geo-infer-log")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

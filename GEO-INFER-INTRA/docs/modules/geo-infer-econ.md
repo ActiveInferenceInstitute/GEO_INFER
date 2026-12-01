@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_econ
 from geo_infer_econ import EconomicModelingEngine, SpatialEconometricsEngine, PolicyAnalysisEngine, ConsumerChoiceModels
 assert all(value is not None for value in (EconomicModelingEngine, SpatialEconometricsEngine, PolicyAnalysisEngine, ConsumerChoiceModels,))
-assert geo_infer_econ.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_econ.__version__ == version("geo-infer-econ")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,
