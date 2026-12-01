@@ -26,7 +26,7 @@ Unit workspace within `GEO-INFER-API`.
 
 - Module: `GEO-INFER-API`
 - Package: `geo_infer_api`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-api`
 - Tests: `uv run python -m pytest GEO-INFER-API/tests/unit`
 

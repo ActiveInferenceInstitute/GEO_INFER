@@ -38,7 +38,7 @@ Unit workspace within `GEO-INFER-DATA`.
 
 - Module: `GEO-INFER-DATA`
 - Package: `geo_infer_data`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-data`
 - Tests: `uv run python -m pytest GEO-INFER-DATA/tests/unit`
 

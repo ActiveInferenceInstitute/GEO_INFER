@@ -1,6 +1,6 @@
 """GEO-INFER-WATER: Water Resources Management Module."""
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 __author__ = "GEO-INFER Development Team"
 
 from .core.hydrology import HydrologicalModeler

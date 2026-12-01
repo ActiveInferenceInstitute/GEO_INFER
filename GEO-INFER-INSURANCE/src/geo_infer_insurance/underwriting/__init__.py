@@ -15,7 +15,7 @@ This module provides enterprise-grade underwriting capabilities including:
   built-in default endpoints are placeholders, fetches fail closed to None)
 """
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 __author__ = "GEO-INFER Development Team"
 
 from typing import Any

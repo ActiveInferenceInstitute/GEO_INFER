@@ -20,7 +20,7 @@ Unit workspace within `GEO-INFER-SIM`.
 
 - Module: `GEO-INFER-SIM`
 - Package: `geo_infer_sim`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-sim`
 - Tests: `uv run python -m pytest GEO-INFER-SIM/tests/unit`
 

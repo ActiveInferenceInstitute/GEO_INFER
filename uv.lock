@@ -2839,7 +2839,7 @@ wheels = [
 
 [[package]]
 name = "geo-infer-act"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-ACT" }
 dependencies = [
     { name = "geo-infer-bayes" },
@@ -2950,7 +2950,7 @@ provides-extras = ["examples", "backends", "space", "gnn", "dev", "docs", "integ
 
 [[package]]
 name = "geo-infer-ag"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-AG" }
 dependencies = [
     { name = "geopandas" },
@@ -3012,7 +3012,7 @@ provides-extras = ["integrations", "dev", "docs"]
 
 [[package]]
 name = "geo-infer-agent"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-AGENT" }
 dependencies = [
     { name = "fastapi" },
@@ -3075,7 +3075,7 @@ provides-extras = ["integrations", "dev", "docs"]
 
 [[package]]
 name = "geo-infer-ai"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-AI" }
 dependencies = [
     { name = "h3" },
@@ -3127,7 +3127,7 @@ provides-extras = ["mlops", "dev", "docs"]
 
 [[package]]
 name = "geo-infer-ant"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-ANT" }
 dependencies = [
     { name = "jsonschema" },
@@ -3189,7 +3189,7 @@ provides-extras = ["integrations", "dev", "docs"]
 
 [[package]]
 name = "geo-infer-api"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-API" }
 dependencies = [
     { name = "fastapi" },
@@ -3258,7 +3258,7 @@ provides-extras = ["mcp", "scientific", "dev", "docs", "examples"]
 
 [[package]]
 name = "geo-infer-app"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-APP" }
 
 [package.optional-dependencies]
@@ -3292,7 +3292,7 @@ provides-extras = ["dev", "docs"]
 
 [[package]]
 name = "geo-infer-art"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-ART" }
 dependencies = [
     { name = "geopandas" },
@@ -3360,7 +3360,7 @@ provides-extras = ["neural", "integrations", "viz3d", "dev", "docs"]
 
 [[package]]
 name = "geo-infer-bayes"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-BAYES" }
 dependencies = [
     { name = "arviz" },
@@ -3420,7 +3420,7 @@ provides-extras = ["integrations", "test", "dev", "docs"]
 
 [[package]]
 name = "geo-infer-bio"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-BIO" }
 dependencies = [
     { name = "biopython" },
@@ -3499,7 +3499,7 @@ provides-extras = ["integrations", "dev", "docs", "geo-infer"]
 
 [[package]]
 name = "geo-infer-civ"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-CIV" }
 
 [package.optional-dependencies]
@@ -3533,7 +3533,7 @@ provides-extras = ["dev", "docs"]
 
 [[package]]
 name = "geo-infer-climate"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-CLIMATE" }
 dependencies = [
     { name = "numpy" },
@@ -3575,7 +3575,7 @@ provides-extras = ["grib", "dev"]
 
 [[package]]
 name = "geo-infer-cog"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-COG" }
 dependencies = [
     { name = "networkx" },
@@ -3627,7 +3627,7 @@ provides-extras = ["api", "dev", "docs"]
 
 [[package]]
 name = "geo-infer-comms"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-COMMS" }
 dependencies = [
     { name = "fastapi" },
@@ -3676,7 +3676,7 @@ provides-extras = ["dev", "docs"]
 
 [[package]]
 name = "geo-infer-data"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-DATA" }
 dependencies = [
     { name = "aiohttp" },
@@ -3789,7 +3789,7 @@ provides-extras = ["postgres", "s3", "minio", "redis", "raster", "integrations",
 
 [[package]]
 name = "geo-infer-econ"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-ECON" }
 dependencies = [
     { name = "geopandas" },
@@ -3870,7 +3870,7 @@ provides-extras = ["dev", "docs", "api", "econometrics", "visualization"]
 
 [[package]]
 name = "geo-infer-edu"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-EDU" }
 dependencies = [
     { name = "pyyaml" },
@@ -3919,7 +3919,7 @@ provides-extras = ["test", "dev"]
 
 [[package]]
 name = "geo-infer-emergency"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-EMERGENCY" }
 dependencies = [
     { name = "networkx" },
@@ -3951,7 +3951,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "geo-infer-energy"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-ENERGY" }
 dependencies = [
     { name = "numpy" },
@@ -3983,7 +3983,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "geo-infer-examples"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-EXAMPLES" }
 dependencies = [
     { name = "pyyaml" },
@@ -4051,7 +4051,7 @@ test = [
 
 [[package]]
 name = "geo-infer-forest"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-FOREST" }
 dependencies = [
     { name = "numpy" },
@@ -4089,7 +4089,7 @@ provides-extras = ["vector", "test"]
 
 [[package]]
 name = "geo-infer-framework"
-version = "0.5.0"
+version = "0.5.1"
 source = { virtual = "." }
 dependencies = [
     { name = "aiohttp" },
@@ -4411,7 +4411,7 @@ dev = [{ name = "httpx2", specifier = ">=2.12.0" }]
 
 [[package]]
 name = "geo-infer-git"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-GIT" }
 dependencies = [
     { name = "fastapi" },
@@ -4482,7 +4482,7 @@ provides-extras = ["integrations", "dev", "docs"]
 
 [[package]]
 name = "geo-infer-health"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-HEALTH" }
 dependencies = [
     { name = "fastapi" },
@@ -4551,7 +4551,7 @@ test = [{ name = "pyogrio", specifier = ">=0.7.2" }]
 
 [[package]]
 name = "geo-infer-insurance"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-INSURANCE" }
 dependencies = [
     { name = "numpy" },
@@ -4595,7 +4595,7 @@ provides-extras = ["integrations", "dev", "docs"]
 
 [[package]]
 name = "geo-infer-intra"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-INTRA" }
 dependencies = [
     { name = "h3" },
@@ -4659,7 +4659,7 @@ provides-extras = ["dev", "docs", "integrations"]
 
 [[package]]
 name = "geo-infer-iot"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-IOT" }
 dependencies = [
     { name = "aiomqtt" },
@@ -4782,7 +4782,7 @@ provides-extras = ["visualization", "dev", "docs", "lorawan", "satellite", "adva
 
 [[package]]
 name = "geo-infer-log"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-LOG" }
 dependencies = [
     { name = "fastapi" },
@@ -4847,7 +4847,7 @@ provides-extras = ["dev", "solver", "docs"]
 
 [[package]]
 name = "geo-infer-marine"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-MARINE" }
 dependencies = [
     { name = "netcdf4" },
@@ -4872,7 +4872,7 @@ test = [{ name = "pytest", specifier = ">=6.2.0" }]
 
 [[package]]
 name = "geo-infer-math"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-MATH" }
 dependencies = [
     { name = "numpy" },
@@ -4938,7 +4938,7 @@ provides-extras = ["theorem-proving", "web", "dev", "docs", "examples"]
 
 [[package]]
 name = "geo-infer-metagov"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-METAGOV" }
 
 [package.optional-dependencies]
@@ -4982,7 +4982,7 @@ provides-extras = ["dev", "docs", "integrations"]
 
 [[package]]
 name = "geo-infer-norms"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-NORMS" }
 dependencies = [
     { name = "fastapi" },
@@ -5037,7 +5037,7 @@ provides-extras = ["dev", "docs"]
 
 [[package]]
 name = "geo-infer-ops"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-OPS" }
 dependencies = [
     { name = "cryptography" },
@@ -5136,7 +5136,7 @@ test = [
 
 [[package]]
 name = "geo-infer-org"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-ORG" }
 
 [package.optional-dependencies]
@@ -5172,7 +5172,7 @@ provides-extras = ["dev", "docs"]
 
 [[package]]
 name = "geo-infer-pep"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-PEP" }
 dependencies = [
     { name = "fastapi" },
@@ -5223,7 +5223,7 @@ provides-extras = ["dev", "docs"]
 
 [[package]]
 name = "geo-infer-place"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-PLACE" }
 dependencies = [
     { name = "branca" },
@@ -5403,7 +5403,7 @@ provides-extras = ["california", "cascadia", "full", "dev", "docs", "integration
 
 [[package]]
 name = "geo-infer-req"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-REQ" }
 
 [package.optional-dependencies]
@@ -5437,7 +5437,7 @@ provides-extras = ["dev", "docs"]
 
 [[package]]
 name = "geo-infer-risk"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-RISK" }
 dependencies = [
     { name = "geopandas" },
@@ -5507,7 +5507,7 @@ provides-extras = ["integrations", "ml", "dev", "docs"]
 
 [[package]]
 name = "geo-infer-sec"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-SEC" }
 dependencies = [
     { name = "cryptography" },
@@ -5579,7 +5579,7 @@ provides-extras = ["dev", "docs", "ml", "integrations"]
 
 [[package]]
 name = "geo-infer-sim"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-SIM" }
 dependencies = [
     { name = "numpy" },
@@ -5623,7 +5623,7 @@ provides-extras = ["dev", "docs", "mesa"]
 
 [[package]]
 name = "geo-infer-space"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-SPACE" }
 dependencies = [
     { name = "fastapi" },
@@ -5788,7 +5788,7 @@ provides-extras = ["fiona", "dev", "docs", "optional", "viz", "all", "integratio
 
 [[package]]
 name = "geo-infer-spm"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-SPM" }
 dependencies = [
     { name = "geopandas" },
@@ -5860,7 +5860,7 @@ provides-extras = ["bayesian", "dev", "docs"]
 
 [[package]]
 name = "geo-infer-test"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-TEST" }
 dependencies = [
     { name = "coverage" },
@@ -6061,7 +6061,7 @@ test = [
 
 [[package]]
 name = "geo-infer-time"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-TIME" }
 dependencies = [
     { name = "numpy" },
@@ -6119,7 +6119,7 @@ provides-extras = ["streaming", "visualization", "dev", "docs"]
 
 [[package]]
 name = "geo-infer-transport"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-TRANSPORT" }
 dependencies = [
     { name = "networkx" },
@@ -6159,7 +6159,7 @@ provides-extras = ["test", "log", "dev"]
 
 [[package]]
 name = "geo-infer-water"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "GEO-INFER-WATER" }
 dependencies = [
     { name = "numpy" },

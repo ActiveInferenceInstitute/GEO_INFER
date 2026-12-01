@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-01
+
 ### Changed
 
 - BAYES: drop the `numpy<2` cap; cap `arviz<1`, the real constraint (arviz 1.x
@@ -1370,6 +1372,7 @@ pass at that SHA.
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 0.5.1 | 2026-12-01 | NumPy 2 support: BAYES drops `numpy<2`, caps `arviz<1` |
 | 0.5.0 | 2026-11-30 | AGPL-3.0-only relicensing |
 | 0.4.0 | 2026-10-25 | Versioned GNN/FEP integration and qualified fleet release |
 | 0.3.0 | 2026-09-17 | Per-module manuscript catalog wave |
@@ -1381,7 +1384,8 @@ pass at that SHA.
 
 [0.2.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.1.0...v0.2.0
 [0.2.1]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.2.0...v0.2.1
-[Unreleased]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.2.1...v0.3.0

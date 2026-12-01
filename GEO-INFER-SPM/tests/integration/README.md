@@ -16,7 +16,7 @@ Integration workspace within `GEO-INFER-SPM`.
 
 - Module: `GEO-INFER-SPM`
 - Package: `geo_infer_spm`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-spm`
 - Tests: `uv run python -m pytest GEO-INFER-SPM/tests/integration`
 

@@ -14,7 +14,7 @@ Integration workspace within `GEO-INFER-FOREST`.
 
 - Module: `GEO-INFER-FOREST`
 - Package: `geo_infer_forest`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-forest`
 - Tests: `uv run python -m pytest GEO-INFER-FOREST/tests/integration`
 

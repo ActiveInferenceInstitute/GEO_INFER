@@ -14,7 +14,7 @@ Src workspace within `GEO-INFER-TRANSPORT`.
 
 - Module: `GEO-INFER-TRANSPORT`
 - Package: `geo_infer_transport`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-transport`
 - Tests: `uv run python GEO-INFER-TEST/run_unified_tests.py --module TRANSPORT`
 
