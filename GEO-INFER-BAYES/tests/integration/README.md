@@ -20,13 +20,13 @@ Integration workspace within `GEO-INFER-BAYES`.
 
 ## Dependencies
 
-- `arviz>=0.12.0`
+- `arviz>=0.23,<1`
 - `matplotlib>=3.5.0`
-- `numpy>=1.20.0,<2.0`
+- `numpy>=1.24`
 - `pandas>=1.3.0`
 - `scipy>=1.7.0`
 - `tqdm>=4.60.0`
-- `xarray>=2022.3.0`
+- `xarray>=2026.4.0`
 
 
 ## Validation
