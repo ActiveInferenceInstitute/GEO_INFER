@@ -16,7 +16,7 @@ Integration workspace within `GEO-INFER-SPACE`.
 
 - Module: `GEO-INFER-SPACE`
 - Package: `geo_infer_space`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-space`
 - Tests: `uv run python -m pytest GEO-INFER-SPACE/tests/integration`
 

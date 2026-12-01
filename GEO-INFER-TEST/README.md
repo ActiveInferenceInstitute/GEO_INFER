@@ -83,7 +83,7 @@ Unified testing framework for quality assurance across all GEO-INFER modules wit
 
 - Module: `GEO-INFER-TEST`
 - Package: `geo_infer_test`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-test`
 - Tests: `uv run python GEO-INFER-TEST/run_unified_tests.py --module TEST`
 

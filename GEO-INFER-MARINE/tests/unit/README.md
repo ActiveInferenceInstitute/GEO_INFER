@@ -22,7 +22,7 @@ Unit workspace within `GEO-INFER-MARINE`.
 
 - Module: `GEO-INFER-MARINE`
 - Package: `geo_infer_marine`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-marine`
 - Tests: `uv run python -m pytest GEO-INFER-MARINE/tests/unit`
 

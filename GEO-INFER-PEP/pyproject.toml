@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geo-infer-pep"
-version = "0.5.0"
+version = "0.5.1"
 description = "Comprehensive people operations management including HR, CRM, talent acquisition, performance tracking, and community engagement"
 readme = "README.md"
 license = "AGPL-3.0-only"

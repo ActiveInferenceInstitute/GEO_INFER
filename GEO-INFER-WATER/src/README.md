@@ -14,7 +14,7 @@ Src workspace within `GEO-INFER-WATER`.
 
 - Module: `GEO-INFER-WATER`
 - Package: `geo_infer_water`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-water`
 - Tests: `uv run python GEO-INFER-TEST/run_unified_tests.py --module WATER`
 
