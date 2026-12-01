@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_sec
 from geo_infer_sec import AuthenticationManager, UserCredentials, TokenInfo, GeospatialAccessManager
 assert all(value is not None for value in (AuthenticationManager, UserCredentials, TokenInfo, GeospatialAccessManager,))
-assert geo_infer_sec.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_sec.__version__ == version("geo-infer-sec")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

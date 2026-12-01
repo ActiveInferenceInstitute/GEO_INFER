@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_test
 from geo_infer_test import GeoInferTestRunner, TestConfiguration, TestOutcome, ValidationRule
 assert all(value is not None for value in (GeoInferTestRunner, TestConfiguration, TestOutcome, ValidationRule,))
-assert geo_infer_test.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_test.__version__ == version("geo-infer-test")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

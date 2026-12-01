@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_forest
 from geo_infer_forest import FireDangerRating, FireIncident, FireRiskAssessor, FireWeatherObservation
 assert all(value is not None for value in (FireDangerRating, FireIncident, FireRiskAssessor, FireWeatherObservation,))
-assert geo_infer_forest.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_forest.__version__ == version("geo-infer-forest")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

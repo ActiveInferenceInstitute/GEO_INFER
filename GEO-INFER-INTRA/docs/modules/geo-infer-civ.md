@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_civ
 from geo_infer_civ import ParticipationAnalyzer, ParticipationMethod, ParticipantRecord, EngagementScore
 assert all(value is not None for value in (ParticipationAnalyzer, ParticipationMethod, ParticipantRecord, EngagementScore,))
-assert geo_infer_civ.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_civ.__version__ == version("geo-infer-civ")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

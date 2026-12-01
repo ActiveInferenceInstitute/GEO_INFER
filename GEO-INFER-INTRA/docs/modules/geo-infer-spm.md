@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_spm
 from geo_infer_spm import GeneralLinearModel, fit_glm, RandomFieldTheory, compute_spm
 assert all(value is not None for value in (GeneralLinearModel, fit_glm, RandomFieldTheory, compute_spm,))
-assert geo_infer_spm.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_spm.__version__ == version("geo-infer-spm")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

@@ -15,7 +15,8 @@ regression tests exercise behavior with concrete inputs.
 
 ```python
 import geo_infer_git
-assert geo_infer_git.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_git.__version__ == version("geo-infer-git")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

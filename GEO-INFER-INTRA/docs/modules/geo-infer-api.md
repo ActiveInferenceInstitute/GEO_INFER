@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_api
 from geo_infer_api import Settings, get_settings, Feature, FeatureCollection
 assert all(value is not None for value in (Settings, get_settings, Feature, FeatureCollection,))
-assert geo_infer_api.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_api.__version__ == version("geo-infer-api")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,
