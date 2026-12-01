@@ -55,6 +55,8 @@ backends = [
     "arviz>=0.11.0",
     "bayeux-ml>=0.0.1",
     "flowmc>=0.3.0,<0.4",
+    # bayeux-ml 0.1.15 imports tensorflow-probability 0.25.0 (both latest), whose JAX
+    # substrate uses jax.interpreters.xla.pytype_aval_mappings, removed after 0.4.
     "jax>=0.4.38,<0.5",
     "optax>=0.1.7,<0.2.6",
     "networkx>=2.6.0",
