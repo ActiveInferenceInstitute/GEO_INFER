@@ -30,7 +30,7 @@ Unit workspace within `GEO-INFER-SEC`.
 
 - Module: `GEO-INFER-SEC`
 - Package: `geo_infer_sec`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-sec`
 - Tests: `uv run python -m pytest GEO-INFER-SEC/tests/unit`
 

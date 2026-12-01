@@ -21,7 +21,7 @@ Unit workspace within `GEO-INFER-APP`.
 
 - Module: `GEO-INFER-APP`
 - Package: `geo_infer_app`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-app`
 - Tests: `uv run python -m pytest GEO-INFER-APP/tests/unit`
 

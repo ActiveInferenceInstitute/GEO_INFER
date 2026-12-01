@@ -18,7 +18,7 @@ Models workspace within `GEO-INFER-AG`.
 
 - Module: `GEO-INFER-AG`
 - Package: `geo_infer_ag`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-ag`
 - Tests: `uv run python -m pytest GEO-INFER-AG/tests/unit/models`
 

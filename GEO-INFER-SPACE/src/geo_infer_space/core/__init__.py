@@ -5,7 +5,7 @@ This module provides generic spatial operations that can dispatch to
 different backends (H3, SRAI, etc.) based on configuration.
 """
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 
 from .dispatcher import SpatialBackendDispatcher, get_backend_dispatcher
 from .spatial_indexing import SpatialIndexingInterface

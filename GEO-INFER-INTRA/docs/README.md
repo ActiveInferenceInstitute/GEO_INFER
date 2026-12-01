@@ -54,7 +54,7 @@ Docs workspace within `GEO-INFER-INTRA`.
 
 - Module: `GEO-INFER-INTRA`
 - Package: `geo_infer_intra`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-intra`
 - Tests: `uv run python GEO-INFER-TEST/run_unified_tests.py --module INTRA`
 

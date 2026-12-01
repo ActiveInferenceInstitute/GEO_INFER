@@ -14,7 +14,7 @@ Integration workspace within `GEO-INFER-NORMS`.
 
 - Module: `GEO-INFER-NORMS`
 - Package: `geo_infer_norms`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-norms`
 - Tests: `uv run python -m pytest GEO-INFER-NORMS/tests/integration`
 

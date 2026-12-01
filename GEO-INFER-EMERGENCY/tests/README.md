@@ -28,7 +28,7 @@ Tests workspace within `GEO-INFER-EMERGENCY`.
 
 - Module: `GEO-INFER-EMERGENCY`
 - Package: `geo_infer_emergency`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-emergency`
 - Tests: `uv run python -m pytest GEO-INFER-EMERGENCY/tests`
 
