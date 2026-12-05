@@ -118,7 +118,10 @@ def measure_module(module: str) -> dict:
             "-p",
             "no:cacheprovider",
             *(
-                (f"--cov={REPO_ROOT / 'docs' / 'manuscript'}", f"--cov={REPO_ROOT / 'scripts'}")
+                (
+                    f"--cov={REPO_ROOT / 'docs' / 'manuscript'}",
+                    f"--cov={REPO_ROOT / 'scripts'}",
+                )
                 if module == "ROOT"
                 else (f"--cov={package}",)
             ),

@@ -30,13 +30,17 @@ class TestPreambleBlocks:
         self, repo_root: Path
     ) -> None:
         blocks = LATEX_BLOCK.findall(
-            (repo_root / "docs" / "manuscript" / "preamble.md").read_text(encoding="utf-8")
+            (repo_root / "docs" / "manuscript" / "preamble.md").read_text(
+                encoding="utf-8"
+            )
         )
         assert blocks, "no latex-fenced block would be extracted from preamble.md"
 
     def test_no_extracted_block_carries_a_whole_document(self, repo_root: Path) -> None:
         blocks = LATEX_BLOCK.findall(
-            (repo_root / "docs" / "manuscript" / "preamble.md").read_text(encoding="utf-8")
+            (repo_root / "docs" / "manuscript" / "preamble.md").read_text(
+                encoding="utf-8"
+            )
         )
         offenders = [
             (command, block.strip().split("\n")[0])

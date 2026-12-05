@@ -1,23 +1,14 @@
-# docs/guides
+# GEO-INFER workflow guides
 
-Guides workspace within GEO-INFER.
+- [Install GEO-INFER and select a workspace profile](../../GEO-INFER-INTRA/docs/getting_started/installation_guide.md)
+- [Run a first SPACE → ACT analysis](../../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
+- [Exchange models with GNN and find FEP_Formal evidence](gnn-interoperability.md)
+- [Locate the research artifact and manuscript render workflows](research-workflow.md)
 
-## Contents
+## Verify documentation changes
 
-- `research-workflow.md`
-
-## Public Interface
-
-- No public Python symbols are defined directly in this directory.
-
-
-## Validation
+From the repository root, run the canonical documentation gate.
 
 ```bash
-uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
+uv run --frozen python scripts/gate.py docs
 ```
-
-
-## Documentation Notes
-
-This README describes current repository state only. Keep examples and claims tied to importable code, tracked files, or validation commands.
