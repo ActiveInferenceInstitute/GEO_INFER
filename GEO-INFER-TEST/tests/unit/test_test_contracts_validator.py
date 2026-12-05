@@ -123,6 +123,22 @@ class TestMarkerRegistry:
         assert "temporal" in module.configured_markers()
         assert module.validate(strict=False) == []
 
+    def test_pytest_filterwarnings_marker_is_known(self, tmp_path):
+        """pytest registers ``filterwarnings`` itself; it needs no declaration."""
+        module = _load_script(tmp_path)
+        _seed_root(tmp_path)
+        module_dir = _seed_module(tmp_path, "WARN")
+        (module_dir / "tests" / "test_marked.py").write_text(
+            '"""Behavior under test."""\n\nimport pytest\n\n'
+            '@pytest.mark.filterwarnings("ignore:overflow:RuntimeWarning")\n'
+            "def test_marked() -> None:\n"
+            '    """The behavior holds."""\n'
+            "    assert True\n",
+            encoding="utf-8",
+        )
+        assert "filterwarnings" in module.configured_markers()
+        assert module.validate(strict=True) == []
+
     def test_truly_unknown_marker_is_flagged(self, tmp_path):
         module = _load_script(tmp_path)
         _seed_root(tmp_path)

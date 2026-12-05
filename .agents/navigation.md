@@ -55,12 +55,12 @@ These are the root README "Module Themes" (45 modules).
 
 | Theme | Modules |
 |-------|---------|
-| 🌍 **Spatial & Place-based** | SPACE, PLACE, TIME, MARINE, WATER, FOREST, CLIMATE, ENERGY, TRANSPORT, EMERGENCY |
+| 🌍 **Spatial & Place-based** | SPACE, PLACE, TIME, MARINE, WATER, FOREST, CLIMATE, ENERGY, TRANSPORT, EMERGENCY, AG |
 | 🧠 **Bayesian & Active Inference** | BAYES, SIM, SPM, COG, ACT, MATH |
-| 🤖 **Agents & AI Orchestration** | AGENT, AG, AI, ANT, OPS, COMMS |
-| 🏛️ **Governance, Risk & Domain** | INSURANCE, METAGOV, NORMS, ECON, PEP, REQ, SEC, CIV, HEALTH, ORG, RISK |
+| 🤖 **Agents & AI Orchestration** | AGENT, AI, ANT, OPS, COMMS |
+| 🏛️ **Governance, Risk & Domain** | INSURANCE, METAGOV, NORMS, ECON, PEP, REQ, SEC, CIV, HEALTH, ORG, RISK, BIO |
 | 🗄️ **Data, API & Applications** | API, APP, DATA, IOT, ART, EDU |
-| 🛠️ **Infrastructure & Validation** | INTRA, TEST, LOG, GIT, EXAMPLES, BIO |
+| 🛠️ **Infrastructure & Validation** | INTRA, TEST, LOG, GIT, EXAMPLES |
 
 ## Understanding Dependencies
 

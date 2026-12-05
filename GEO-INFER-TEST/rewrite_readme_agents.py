@@ -386,6 +386,64 @@ def validation_commands(path: Path, module: ModuleInfo | None) -> str:
     return "\n".join(commands)
 
 
+REPOSITORY_DOC_HUBS: dict[str, str] = {
+    "docs": """# GEO-INFER documentation
+
+- Install the workspace, run a geospatial analysis, or exchange a model
+  with GNN. [Guides](guides/README.md)
+- Find a module's package, implementation guide and supported interfaces.
+  [Reference](reference/README.md)
+- Validate documentation and source, contribute, or prepare a release.
+  [Development](development/README.md)
+- Reproduce the framework manuscript and inspect research provenance.
+  [Manuscript](manuscript/README.md)
+
+The INTRA module maintains the framework concepts, tutorials and integration
+contracts. Each module owns its own implementation and operational README.
+[INTRA documentation](../GEO-INFER-INTRA/docs/index.md)
+
+[Thematic index](index.md) · [Flat index](documentation-index.md)
+""",
+    "docs/guides": """# GEO-INFER workflow guides
+
+- [Install GEO-INFER and select a workspace profile](../../GEO-INFER-INTRA/docs/getting_started/installation_guide.md)
+- [Run a first SPACE → ACT analysis](../../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
+- [Exchange models with GNN and find FEP_Formal evidence](gnn-interoperability.md)
+- [Locate the research artifact and manuscript render workflows](research-workflow.md)
+""",
+    "docs/reference": """# GEO-INFER reference
+
+- [Browse modules by theme, package and operational guide](modules.md)
+- [Look up package names and source and test counts](../../README.md#module-index)
+- [Read the framework architecture](../../GEO-INFER-INTRA/docs/overview.md)
+- [Find the public APIs](../../GEO-INFER-INTRA/docs/api/index.md)
+- [Look up Active Inference conventions](../../GEO-INFER-INTRA/docs/active_inference_guide.md)
+- [Look up Bayesian inference conventions](../../GEO-INFER-INTRA/docs/bayesian_inference_guide.md)
+- [Look up H3 cell identifiers and spatial formats](../../GEO-INFER-INTRA/docs/geospatial/data_formats/h3/index.md)
+""",
+    "docs/development": """# GEO-INFER development and release
+
+- [Set up the workspace and choose the module that owns a change](../../GEO-INFER-INTRA/docs/developer_guide/index.md)
+- [Read the contribution requirements](../../CONTRIBUTING.md)
+- [Use the test and release harness](../../GEO-INFER-TEST/docs/index.md)
+- [Choose gate arms and find their measured wall times](../../GEO-INFER-TEST/docs/gate.md)
+- [Read the GNN and FEP_Formal release identities](../../GEO-INFER-INTRA/docs/integration/companion_releases.md)
+- [Find the maintained documentation policy](../../AGENTS.md#documentation-contract)
+- [Report a security issue](../../SECURITY.md)
+- [Review release changes](../../CHANGELOG.md)
+""",
+}
+DOC_HUB_VERIFICATION = """
+## Verify documentation changes
+
+From the repository root, run the canonical documentation gate.
+
+```bash
+uv run --frozen python scripts/gate.py docs
+```
+"""
+
+
 DIRECTORY_README_NOTES: dict[str, str] = {
     "research/measurement-quality": """
 ## Synthetic measurement-quality probe
@@ -1471,13 +1529,14 @@ def render_root_readme(
                 "ENERGY",
                 "TRANSPORT",
                 "EMERGENCY",
+                "AG",
             ],
         ),
         (
             "🧠 Bayesian & Active Inference",
             ["BAYES", "SIM", "SPM", "COG", "ACT", "MATH"],
         ),
-        ("🤖 Agents & AI Orchestration", ["AGENT", "AG", "AI", "ANT", "OPS", "COMMS"]),
+        ("🤖 Agents & AI Orchestration", ["AGENT", "AI", "ANT", "OPS", "COMMS"]),
         (
             "🏛️ Governance, Risk & Domain",
             [
@@ -1492,12 +1551,13 @@ def render_root_readme(
                 "CIV",
                 "HEALTH",
                 "ORG",
+                "BIO",
             ],
         ),
         ("🗄️ Data, API & Applications", ["API", "APP", "DATA", "IOT", "ART", "EDU"]),
         (
             "🛠️ Infrastructure & Validation",
-            ["INTRA", "TEST", "LOG", "GIT", "EXAMPLES", "BIO"],
+            ["INTRA", "TEST", "LOG", "GIT", "EXAMPLES"],
         ),
     ]
     name_set = {m.name for m in modules.values()}
@@ -1586,16 +1646,16 @@ record evidence and outstanding acceptance requirements.
 
 ## What's inside
 
-- 🧭 **Spatial & place-based analysis** — geospatial data, H3 grids, place & time modeling, and Earth-system domains (water, marine, forest, climate, energy, transport, emergency).
+- 🧭 **Spatial & place-based analysis** — geospatial data, H3 grids, place and time modeling, and applied fields such as agriculture, water and climate.
 - 🧠 **Active Inference & Bayesian modeling** — Active-Inference agents and Bayesian models (Bayes, simulation, SPM, cognition, math).
 - 🤖 **Agent & AI orchestration** — agent workflows, AI/LLM integration, communications, and operations.
-- 🏛️ **Governance, risk & domain modeling** — risk, meta-governance, norms, economics, policy, security, health, and civil domains.
+- 🏛️ **Governance, risk & domain modeling** — risk, meta-governance, norms, economics, policy, security, health, and biological and civil domains.
 - 🗄️ **Data, API & applications** — data pipelines, APIs, applications, IoT, art, and education.
-- 🛠️ **Infrastructure & validation** — documentation hub (INTRA), the validation & test harness, logging, git, examples, and bio.
+- 🛠️ **Infrastructure & validation** — documentation hub (INTRA), the validation and test harness, logging, Git, and examples.
 
 ## Documentation Map
 
-- Modular documentation index: [`docs/index.md`]({link_prefix}docs/index.md)
+- Repository documentation: [`docs/`]({link_prefix}docs/README.md)
 - User documentation hub: [`GEO-INFER-INTRA/docs/index.md`]({link_prefix}GEO-INFER-INTRA/docs/index.md)
 - Installation and first workflow: [`GEO-INFER-INTRA/docs/getting_started/index.md`]({link_prefix}GEO-INFER-INTRA/docs/getting_started/index.md)
 - Framework architecture: [`GEO-INFER-INTRA/docs/overview.md`]({link_prefix}GEO-INFER-INTRA/docs/overview.md)
@@ -1903,16 +1963,13 @@ def render_readme(
         )
 
     rel = path.parent.relative_to(REPO_ROOT)
+    if hub := REPOSITORY_DOC_HUBS.get(rel.as_posix()):
+        return hub + DOC_HUB_VERIFICATION
     dirs, py_files, other_files = direct_contents(path.parent)
     symbols = public_symbols(path.parent)
     title = rel.as_posix()
     content_lines = (
-        "\n".join(
-            f"- [{item}]({item})"
-            if rel == Path("docs") and (item.endswith(".md") or item in dirs)
-            else f"- `{item}`"
-            for item in dirs + py_files + other_files
-        )
+        "\n".join(f"- `{item}`" for item in dirs + py_files + other_files)
         or "- No direct tracked child entries."
     )
     symbol_lines = (
