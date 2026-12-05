@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_risk
 from geo_infer_risk import CRESCENT_CITY_GEO_INTEL_SCHEMA, CivicHazardDomain, CrescentCityAnchor, CrescentCityBounds
 assert all(value is not None for value in (CRESCENT_CITY_GEO_INTEL_SCHEMA, CivicHazardDomain, CrescentCityAnchor, CrescentCityBounds,))
-assert geo_infer_risk.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_risk.__version__ == version("geo-infer-risk")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

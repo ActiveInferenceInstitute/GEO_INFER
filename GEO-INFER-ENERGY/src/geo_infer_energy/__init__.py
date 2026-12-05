@@ -1,6 +1,6 @@
 """GEO-INFER-ENERGY: Energy Systems Analysis Module."""
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 __author__ = "GEO-INFER Development Team"
 
 from .core.renewable_resources import (

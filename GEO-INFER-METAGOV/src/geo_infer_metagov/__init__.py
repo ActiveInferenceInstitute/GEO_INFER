@@ -5,7 +5,7 @@ This module implements comprehensive meta-governance, organizational governance,
 and multi-level governance coordination frameworks for autonomous geospatial systems.
 """
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 __author__ = "GEO-INFER Development Team"
 __license__ = "AGPL-3.0-only"
 

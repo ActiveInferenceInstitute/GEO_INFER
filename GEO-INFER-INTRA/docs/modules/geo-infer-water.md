@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_water
 from geo_infer_water import HydrologicalModeler, WaterQualityAssessor, WaterSample, WaterBodyType
 assert all(value is not None for value in (HydrologicalModeler, WaterQualityAssessor, WaterSample, WaterBodyType,))
-assert geo_infer_water.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_water.__version__ == version("geo-infer-water")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

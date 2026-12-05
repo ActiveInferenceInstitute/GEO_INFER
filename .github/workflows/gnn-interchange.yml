@@ -97,8 +97,7 @@ jobs:
           GEO_PYTHON: ${{ matrix.python }}
         run: |
           uv sync --project geo --locked --python "$GEO_PYTHON" --all-packages --all-extras --all-groups \
-            --no-install-package cupy --no-install-package mayavi \
-            --no-install-package vaex --no-install-package vaex-core
+            --no-install-package cupy --no-install-package mayavi
       - name: Install GNN uv
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:

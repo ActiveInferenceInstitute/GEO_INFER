@@ -14,7 +14,7 @@ Performance workspace within `GEO-INFER-TEST`.
 
 - Module: `GEO-INFER-TEST`
 - Package: `geo_infer_test`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-test`
 - Tests: `uv run python -m pytest GEO-INFER-TEST/tests/performance`
 
