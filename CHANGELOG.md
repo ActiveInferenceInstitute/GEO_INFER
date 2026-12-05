@@ -34,6 +34,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `check_coverage_floor.py` maps changes under `docs/manuscript/` to the ROOT
   coverage profile again. It still matched the old top-level `manuscript/`
   directory, so a manuscript-only change skipped ROOT coverage.
+- ECON's non-Bearer authorization test checks its three schemes in a plain loop
+  instead of `unittest` `subTest`. pytest 9 counts each subtest in the JUnit
+  suite total, so the unified runner reported a testcase count mismatch
+  (declared 206, recorded 203) and failed the ECON unit suite.
+- Six files that the manuscript move pushed past the line limit are
+  reformatted, so `ruff format --check` passes again.
 - The packaged agent skills bundle (`geo_infer_api/agent_skills.json`) is
   regenerated. It still carried the root `SKILL.md` text from before the
   manuscript moved to `docs/manuscript/`.
