@@ -74,7 +74,9 @@ class TestSourceHashCoversConfig:
         generator.refresh_config_metadata(
             manuscript_tree, generator.config_metadata_values(manuscript_tree)
         )
-        text = (manuscript_tree / "docs" / "manuscript" / "config.yaml").read_text("utf-8")
+        text = (manuscript_tree / "docs" / "manuscript" / "config.yaml").read_text(
+            "utf-8"
+        )
         assert '  version: "1.2.3"  # generator-owned (PROJECT_VERSION)' in text
         assert '  license: "MIT"  # generator-owned (PROJECT_LICENSE)' in text
 
