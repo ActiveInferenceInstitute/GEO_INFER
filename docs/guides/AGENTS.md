@@ -20,6 +20,7 @@
 
 ## Local Contents
 
+- `gnn-interoperability.md`
 - `research-workflow.md`
 
 ## Validation

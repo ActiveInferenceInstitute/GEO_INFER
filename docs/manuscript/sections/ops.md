@@ -10,4 +10,4 @@ The orchestrator validates task configuration, missing dependencies, and depende
 
 The tests exercise dependency rejection before effects, scheduling, native results, cancellation, lifecycle cleanup, metrics serving, and health checks. Server cleanup is checked by reopening the port; local lifecycle evidence does not establish a production deployment.
 
-Under the declared Module Themes, OPS belongs to Agents and AI orchestration together with AGENT, AG, AI, ANT, and COMMS. It supplies task coordination, operational lifecycle, and monitoring interfaces for workflows that choose to use them. The grouping does not imply that every other module depends on OPS or that local tests qualify a deployment environment.
+Under the declared Module Themes, OPS belongs to Agents and AI orchestration together with AGENT, AI, ANT, and COMMS. It supplies task coordination, operational lifecycle, and monitoring interfaces for workflows that choose to use them. The grouping does not imply that every other module depends on OPS or that local tests qualify a deployment environment.

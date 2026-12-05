@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Repository documentation under `docs/` is organized by task. `docs/README.md`
+  links to four hubs: guides (installation, first analysis, GNN interchange),
+  reference (modules by theme with package and catalog links, architecture,
+  APIs and conventions), development (validation, contribution, release) and
+  the manuscript. `rewrite_readme_agents.py` renders the hub READMEs, and
+  `validate_documentation.py` checks them as authoritative pages. The root
+  Module Themes now list AG under Spatial & Place-based and BIO under
+  Governance, Risk & Domain; `CLAUDE.md`, `.agents/` and the OPS and TEST
+  manuscript sections follow. This re-lands the reviewed #152 candidate on
+  current `main` (#153).
+
 ### Fixed
 
 - The 39 module pages under `GEO-INFER-INTRA/docs/modules/` no longer assert
@@ -15,6 +28,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer breaks them: `validate_doc_examples.py` passes 83/83, up from 44/83.
   ACT's runner contract test drops the same stale literal while still checking
   that `package_version()` falls back to `__version__`.
+- `validate_test_contracts.py --strict` accepts pytest's built-in
+  `filterwarnings` marker. It had rejected SPM's targeted NUTS overflow filter
+  as an unknown marker, so the strict test-contract gate failed on `main`.
+- `check_coverage_floor.py` maps changes under `docs/manuscript/` to the ROOT
+  coverage profile again. It still matched the old top-level `manuscript/`
+  directory, so a manuscript-only change skipped ROOT coverage.
+- The packaged agent skills bundle (`geo_infer_api/agent_skills.json`) is
+  regenerated. It still carried the root `SKILL.md` text from before the
+  manuscript moved to `docs/manuscript/`.
+
+### Security
+
+- The lock moves MLflow (`mlflow`, `mlflow-skinny`, `mlflow-tracing`) from
+  3.17.2 to 3.18.0 (#158), which fixes CVE-2026-53995 (GHSA-wqmh-qccw-pqwf).
+  MLflow is only used by GEO-INFER-AI's `mlops` extra. That module's 221 tests,
+  15 of them MLflow tests, pass on 3.18.0, as do all 45 integration suites.
 
 ## [0.5.1] - 2026-12-01
 

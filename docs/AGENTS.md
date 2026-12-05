@@ -20,8 +20,10 @@
 
 ## Local Contents
 
+- `development/`
 - `guides/`
 - `manuscript/`
+- `reference/`
 - `documentation-index.md`
 - `index.md`
 

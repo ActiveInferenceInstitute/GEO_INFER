@@ -1,26 +1,24 @@
-# docs
+# GEO-INFER documentation
 
-Docs workspace within GEO-INFER.
+- Install the workspace, run a geospatial analysis, or exchange a model
+  with GNN. [Guides](guides/README.md)
+- Find a module's package, implementation guide and supported interfaces.
+  [Reference](reference/README.md)
+- Validate documentation and source, contribute, or prepare a release.
+  [Development](development/README.md)
+- Reproduce the framework manuscript and inspect research provenance.
+  [Manuscript](manuscript/README.md)
 
-## Contents
+The INTRA module maintains the framework concepts, tutorials and integration
+contracts. Each module owns its own implementation and operational README.
+[INTRA documentation](../GEO-INFER-INTRA/docs/index.md)
 
-- [guides/](guides/)
-- [manuscript/](manuscript/)
-- [documentation-index.md](documentation-index.md)
-- [index.md](index.md)
+[Thematic index](index.md) · [Flat index](documentation-index.md)
 
-## Public Interface
+## Verify documentation changes
 
-- No public Python symbols are defined directly in this directory.
-
-
-## Validation
+From the repository root, run the canonical documentation gate.
 
 ```bash
-uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
+uv run --frozen python scripts/gate.py docs
 ```
-
-
-## Documentation Notes
-
-This README describes current repository state only. Keep examples and claims tied to importable code, tracked files, or validation commands.
