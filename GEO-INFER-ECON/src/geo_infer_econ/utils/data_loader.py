@@ -250,8 +250,11 @@ class EconomicDataLoader:
         geometry_data = data[geometry_column]
         df_without_geometry = data.drop(columns=[geometry_column])
 
-        # Handle different geometry formats
-        if geometry_data.dtype == "object":
+        # Handle different geometry formats. WKT/GeoJSON text is ``object`` on
+        # pandas 2 and the ``str`` string dtype on pandas 3.
+        if pd.api.types.is_object_dtype(
+            geometry_data.dtype
+        ) or pd.api.types.is_string_dtype(geometry_data.dtype):
             # Assume WKT or GeoJSON format
             try:
                 gdf = gpd.GeoDataFrame(

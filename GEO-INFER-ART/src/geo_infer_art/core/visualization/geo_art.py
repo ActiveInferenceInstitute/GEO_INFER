@@ -288,9 +288,11 @@ class GeoArt:
                     plot_kwargs["column"] = column
                     plot_kwargs["legend"] = legend
                 elif legend and len(self.data.columns) > 1:
-                    # Try to use a categorical column for legend
+                    # Try to use a categorical column for legend. Text columns
+                    # are ``object`` on pandas 2 and the ``str`` string dtype on
+                    # pandas 3, so both kinds are selected explicitly.
                     categorical_cols = self.data.select_dtypes(
-                        include=["object"]
+                        include=["object", "string"]
                     ).columns
                     if len(categorical_cols) > 0:
                         plot_kwargs["legend"] = True

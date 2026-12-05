@@ -19,6 +19,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Governance, Risk & Domain; `CLAUDE.md`, `.agents/` and the OPS and TEST
   manuscript sections follow. This re-lands the reviewed #152 candidate on
   current `main` (#153).
+- The lock moves NumPy from 2.4.6 to 2.5.5 on Python 3.12 and later (#163);
+  Python 3.11 stays on 2.4.6 because NumPy 2.5 requires 3.12. Under the strict
+  warning policy, NumPy 2.5's deprecations of assigning `ndarray.shape` and of
+  the generic `timedelta64` unit fail any library that still uses them, and
+  pandas 2.3.3, the last 2.x release, still does. The lock therefore also moves
+  pandas 2.3.1 → 3.0.6, statsmodels 0.14.5 → 0.15.0, geopandas 1.1.2 → 1.2.1,
+  pyogrio 0.11.1 → 0.13.0, joblib 1.5.1 → 1.6.0, matplotlib 3.10.5 → 3.11.2,
+  rasterio 1.4.3 → 1.5.2 (1.4.4 on Python 3.11), netCDF4 1.7.2 → 1.7.5.1.post1
+  and click 8.2.1 → 8.5.1. NORMS raises its pandas cap from `<3` to `<4`. The
+  warning policy is unchanged. pandas 3.1.2 with shapely 2.2 is not adopted:
+  199 unit cases failed on that pair.
+- pandas 3 compatibility: ART's automatic legend column and ECON's
+  WKT/GeoJSON geometry parsing select text columns by both the pandas 2
+  `object` dtype and the pandas 3 `str` dtype. Before, ECON's
+  `load_regional_data` passed WKT text to GeoPandas as if it were geometry.
+  TIME's `normalize_datetime_index` keeps a declared calendar cadence, such as
+  month ends, exactly when it still generates the UTC axis. pandas 3 drops
+  those offsets on timezone conversion, which reported a two-sample monthly
+  series as `696h`. TIME's decomposition passes `extrapolate_trend=period - 1`
+  instead of the deprecated `"freq"` value, with the same result.
 
 ### Fixed
 
