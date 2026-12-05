@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geo-infer-spm"
-version = "0.5.0"
+version = "0.5.1"
 description = "Statistical parametric mapping methodology adapted for geospatial analysis to identify significant patterns in spatial-temporal data"
 readme = "README.md"
 license = "AGPL-3.0-only"

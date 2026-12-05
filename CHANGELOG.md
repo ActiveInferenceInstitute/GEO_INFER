@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The 39 module pages under `GEO-INFER-INTRA/docs/modules/` no longer assert
+  `__version__ == "0.4.0"`. Their import examples now check the runtime
+  `__version__` against the installed distribution's metadata, so a release no
+  longer breaks them: `validate_doc_examples.py` passes 83/83, up from 44/83.
+  ACT's runner contract test drops the same stale literal while still checking
+  that `package_version()` falls back to `__version__`.
+
+## [0.5.1] - 2026-12-01
+
 ### Changed
 
 - BAYES: drop the `numpy<2` cap; cap `arviz<1`, the real constraint (arviz 1.x
@@ -18,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tensorflow 2.22.0, numba 0.68.1, ortools 9.15 and protobuf 6. The lock stays
   on NumPy 2.4 because the locked joblib, rasterio, pandas and matplotlib
   releases still trigger NumPy 2.5 deprecations under the strict pytest policy.
+- Dependencies: vaex is removed from the root `performance` and `all` extras,
+  along with the 29 packages only it required. No code imports vaex, CI already
+  skipped it, and no vaex release supports NumPy 2 without forcing dask back to
+  2024.8.2 on Python 3.11. ACT's `backends` extra keeps `jax<0.5`: bayeux-ml
+  0.1.15 imports tensorflow-probability 0.25.0 (both the latest releases), whose
+  JAX substrate uses an API that later jax releases removed.
 - The paired GNN interchange pin (`.github/gnn-pair.json`) now selects the
   published GNN v5.4.0 release (`e2bba8ae2bb5c656558a59cfa5927229f3f4e436`), a
   licensing release whose exporters, parsers and schema roster are unchanged
@@ -1364,6 +1381,7 @@ pass at that SHA.
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 0.5.1 | 2026-12-01 | NumPy 2 support: BAYES drops `numpy<2`, caps `arviz<1` |
 | 0.5.0 | 2026-11-30 | AGPL-3.0-only relicensing |
 | 0.4.0 | 2026-10-25 | Versioned GNN/FEP integration and qualified fleet release |
 | 0.3.0 | 2026-09-17 | Per-module manuscript catalog wave |
@@ -1375,7 +1393,8 @@ pass at that SHA.
 
 [0.2.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.1.0...v0.2.0
 [0.2.1]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.2.0...v0.2.1
-[Unreleased]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.2.1...v0.3.0

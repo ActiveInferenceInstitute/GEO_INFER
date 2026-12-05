@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_bio
 from geo_infer_bio import SequenceAnalyzer, DataValidator, BioVisualizer, ClimateDataProcessor
 assert all(value is not None for value in (SequenceAnalyzer, DataValidator, BioVisualizer, ClimateDataProcessor,))
-assert geo_infer_bio.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_bio.__version__ == version("geo-infer-bio")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

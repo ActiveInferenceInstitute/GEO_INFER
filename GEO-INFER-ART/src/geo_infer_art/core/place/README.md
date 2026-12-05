@@ -17,7 +17,7 @@ Place workspace within `GEO-INFER-ART`.
 
 - Module: `GEO-INFER-ART`
 - Package: `geo_infer_art`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-art`
 - Tests: `uv run python GEO-INFER-TEST/run_unified_tests.py --module ART`
 

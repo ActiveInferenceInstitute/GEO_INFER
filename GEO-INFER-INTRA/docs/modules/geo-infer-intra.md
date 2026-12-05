@@ -23,7 +23,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_intra
 from geo_infer_intra import MODULE_PROFILES, SpatialPreviewArtifacts, generate_all_module_previews, generate_module_preview_suite
 assert all(value is not None for value in (MODULE_PROFILES, SpatialPreviewArtifacts, generate_all_module_previews, generate_module_preview_suite,))
-assert geo_infer_intra.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_intra.__version__ == version("geo-infer-intra")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

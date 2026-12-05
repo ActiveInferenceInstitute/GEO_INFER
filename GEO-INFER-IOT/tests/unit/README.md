@@ -30,7 +30,7 @@ Unit workspace within `GEO-INFER-IOT`.
 
 - Module: `GEO-INFER-IOT`
 - Package: `geo_infer_iot`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-iot`
 - Tests: `uv run python -m pytest GEO-INFER-IOT/tests/unit`
 

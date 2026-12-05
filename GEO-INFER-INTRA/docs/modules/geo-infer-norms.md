@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_norms
 from geo_infer_norms import legal_frameworks, zoning_analysis, compliance_tracking, policy_impact
 assert all(value is not None for value in (legal_frameworks, zoning_analysis, compliance_tracking, policy_impact,))
-assert geo_infer_norms.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_norms.__version__ == version("geo-infer-norms")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

@@ -19,7 +19,7 @@ Empowering communities with participatory mapping, citizen science, and collabor
 
 - Module: `GEO-INFER-CIV`
 - Package: `geo_infer_civ`
-- Version: `0.5.0`
+- Version: `0.5.1`
 - Install: `uv sync --package geo-infer-civ`
 - Tests: `uv run python GEO-INFER-TEST/run_unified_tests.py --module CIV`
 

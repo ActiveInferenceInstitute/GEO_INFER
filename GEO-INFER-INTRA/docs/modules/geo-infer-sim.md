@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_sim
 from geo_infer_sim import SimulationEngine, SimulationConfig, AgentBasedModel, Agent
 assert all(value is not None for value in (SimulationEngine, SimulationConfig, AgentBasedModel, Agent,))
-assert geo_infer_sim.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_sim.__version__ == version("geo-infer-sim")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_energy
 from geo_infer_energy import RenewableResourceAssessor, RenewableType, SuitabilityClass, RenewableSite
 assert all(value is not None for value in (RenewableResourceAssessor, RenewableType, SuitabilityClass, RenewableSite,))
-assert geo_infer_energy.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_energy.__version__ == version("geo-infer-energy")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,

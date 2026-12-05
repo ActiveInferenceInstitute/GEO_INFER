@@ -24,7 +24,8 @@ regression tests exercise behavior with concrete inputs.
 import geo_infer_health
 from geo_infer_health import DiseaseHotspotAnalyzer, HealthcareAccessibilityAnalyzer, EnvironmentalHealthAnalyzer, Location
 assert all(value is not None for value in (DiseaseHotspotAnalyzer, HealthcareAccessibilityAnalyzer, EnvironmentalHealthAnalyzer, Location,))
-assert geo_infer_health.__version__ == "0.4.0"
+from importlib.metadata import version
+assert geo_infer_health.__version__ == version("geo-infer-health")
 ```
 
 Run examples in the shared, locked workspace environment. Constructor inputs,
