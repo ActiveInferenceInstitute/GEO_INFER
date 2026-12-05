@@ -449,15 +449,19 @@ class TestAPI(unittest.TestCase):
             "data_source": "test_data",
             "parameters": {},
         }
+        # A plain loop, not subTest: pytest 9 counts each subtest in the JUnit
+        # suite total but records one testcase, which the unified runner's
+        # testcase-custody check rejects as a count mismatch.
         for authorization in ("Basic dGVzdF9rZXk6", "test_key", "Bearer"):
-            with self.subTest(authorization=authorization):
-                response = self.client.post(
-                    "/api/models/execute",
-                    json=request_data,
-                    headers={"Authorization": authorization},
-                )
-                self.assertEqual(response.status_code, 401)
-                self.assertEqual(response.headers.get("WWW-Authenticate"), "Bearer")
+            response = self.client.post(
+                "/api/models/execute",
+                json=request_data,
+                headers={"Authorization": authorization},
+            )
+            self.assertEqual(response.status_code, 401, msg=authorization)
+            self.assertEqual(
+                response.headers.get("WWW-Authenticate"), "Bearer", msg=authorization
+            )
 
     def test_missing_credentials_contract_is_owned_by_the_api(self):
         """Test the 401 contract does not depend on FastAPI's HTTPBearer default.

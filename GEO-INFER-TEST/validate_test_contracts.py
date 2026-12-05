@@ -12,7 +12,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PRIMARY = {"unit", "integration", "system", "performance"}
-BUILTIN_MARKERS = {"parametrize", "asyncio", "benchmark", "timeout", "usefixtures"}
+# Markers that pytest or a locked plugin registers itself. ``filterwarnings`` is
+# pytest's own per-test warning filter: a targeted entry narrows the strict
+# ``filterwarnings = ["error"]`` policy for one test; it does not skip or xfail.
+BUILTIN_MARKERS = {
+    "parametrize",
+    "asyncio",
+    "benchmark",
+    "timeout",
+    "usefixtures",
+    "filterwarnings",
+}
 FORBIDDEN_TEXT = (
     "pytest.skip",
     "pytest.mark.skip",

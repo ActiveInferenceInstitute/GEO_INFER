@@ -92,7 +92,9 @@ def _changed_modules(base: str, head: str) -> set[str]:
     module_files: dict[str, list[str]] = {}
     for line in completed.stdout.splitlines():
         top = line.split("/", 1)[0]
-        if top in {"manuscript", "scripts", "tests"}:
+        # The ROOT profile measures docs/manuscript and scripts (see
+        # geo_infer_test.coverage), so their changes and ROOT tests select it.
+        if top in {"scripts", "tests"} or line.startswith("docs/manuscript/"):
             module_files.setdefault("ROOT", []).append(line)
         if (
             line

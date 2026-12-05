@@ -235,7 +235,9 @@ def test_static_citation_failure_precedes_verification_and_output_writes(
         match = "citations with no bibliography entry: ghost"
     else:
         (root / "docs/manuscript/sections").mkdir()
-        (root / "docs/manuscript/sections/example.md").write_text("## Example\n[@ghost]\n")
+        (root / "docs/manuscript/sections/example.md").write_text(
+            "## Example\n[@ghost]\n"
+        )
         match = "citations with no bibliography entry: ghost"
     _settle_source(generator, root, git_environment)
     prior = root / "output/data/research_verification.json"
@@ -279,7 +281,9 @@ def test_false_policy_allows_generation_and_only_final_audit_warns(
         (root / "docs/manuscript/00_abstract.md").write_text("# Abstract\n[@ghost]\n")
     else:
         (root / "docs/manuscript/sections").mkdir()
-        (root / "docs/manuscript/sections/example.md").write_text("## Example\n[@ghost]\n")
+        (root / "docs/manuscript/sections/example.md").write_text(
+            "## Example\n[@ghost]\n"
+        )
     _settle_source(generator, root, git_environment)
     generator.generate(root)
     written = root / "output/manuscript/00_abstract.md"
@@ -418,7 +422,9 @@ def test_generated_citation_still_rejected_by_resolved_audit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root = generatable_checkout
-    (root / "docs/manuscript/00_abstract.md").write_text("# Abstract\nNo static citation.\n")
+    (root / "docs/manuscript/00_abstract.md").write_text(
+        "# Abstract\nNo static citation.\n"
+    )
     _settle_source(generator, root, git_environment)
     original = generator.write_resolved_manuscript
 

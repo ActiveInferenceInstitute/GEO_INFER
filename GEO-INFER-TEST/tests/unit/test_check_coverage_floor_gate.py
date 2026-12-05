@@ -348,6 +348,13 @@ def test_root_manuscript_source_change_selects_root_profile(monkeypatch):
     assert module._changed_modules("base", "head") == {"ROOT"}
 
 
+def test_repository_guide_change_outside_manuscript_selects_nothing(monkeypatch):
+    """Only docs/manuscript is ROOT coverage source; other docs pages are not."""
+    module = _load_module()
+    _fake_git_diff(monkeypatch, "docs/guides/README.md\n", "+guide text\n")
+    assert module._changed_modules("base", "head") == set()
+
+
 def test_registered_extra_test_root_changes_measure_place(monkeypatch):
     module = _load_module()
     _fake_git_diff(
