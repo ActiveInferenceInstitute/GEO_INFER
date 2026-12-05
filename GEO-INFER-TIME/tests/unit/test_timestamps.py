@@ -46,6 +46,17 @@ def test_dst_fold_preserves_two_distinct_instants():
     assert index[1] - index[0] == pd.Timedelta(hours=1)
 
 
+def test_declared_calendar_cadence_is_kept_only_where_it_holds_in_utc():
+    monthly = pd.date_range("2024-01-31", periods=3, freq="ME", tz="UTC")
+    assert normalize_datetime_index(monthly).freq == monthly.freq
+    # Berlin month-end midnights fall at 23:00 or 22:00 UTC across the DST
+    # change, so the month-end calendar does not generate the UTC axis.
+    berlin = pd.date_range("2024-01-31", periods=4, freq="ME", tz="Europe/Berlin")
+    converted = normalize_datetime_index(berlin)
+    assert converted.freq is None
+    assert converted.equals(berlin.tz_convert("UTC"))
+
+
 def test_nanosecond_index_and_duration_survive_construction():
     stamps = ["2024-01-01T00:00:00.000000001Z", "2024-01-01T00:00:00.000000009Z"]
     series = TimeSeries(np.array([2.0, 3.0]), timestamps=stamps)
