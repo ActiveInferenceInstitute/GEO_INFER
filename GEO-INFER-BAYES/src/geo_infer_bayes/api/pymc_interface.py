@@ -4,8 +4,8 @@ Interface to PyMC for Bayesian computation.
 
 import numpy as np
 import pymc as pm
-import arviz as az
 from typing import Any
+from ..utils.arviz_compat import ArviZData
 from ..utils.rng import SeedLike, resolve_rng
 
 
@@ -25,7 +25,8 @@ class PyMCInterface:
     def __init__(self, model_config: dict[str, Any] | None = None) -> None:
         self.model_config = model_config or {}
         self.pymc_model: pm.Model | None = None
-        self.trace: az.InferenceData | None = None
+        # PyMC 6 returns an xarray DataTree (arviz 1.x), PyMC 5 InferenceData.
+        self.trace: ArviZData | None = None
         self._model_type: str | None = None  # 'gp' or 'hierarchical'
         self.gp: pm.gp.Marginal | None = None
         self.X_train: np.ndarray | None = None
@@ -164,7 +165,7 @@ class PyMCInterface:
         sampler: str = "nuts",
         random_seed: SeedLike = 42,
         **kwargs: Any,
-    ) -> az.InferenceData:
+    ) -> ArviZData:
         """
         Sample from the PyMC model.
 
@@ -179,7 +180,9 @@ class PyMCInterface:
         cores : int, optional
             Number of cores to use
         sampler : str, default='nuts'
-            Sampler to use: 'nuts', 'metropolis'
+            Sampler to use: 'nuts' (PyMC's own NUTS unless ``nuts_sampler`` is
+            passed in ``kwargs``; PyMC 6 would otherwise pick nutpie whenever
+            it is installed), 'metropolis'
         random_seed : int or numpy.random.Generator, optional, default=42
             Seed or generator for the sampler, so traces are reproducible. See
             :func:`geo_infer_bayes.utils.rng.resolve_rng`.
@@ -188,14 +191,16 @@ class PyMCInterface:
 
         Returns
         -------
-        InferenceData
-            Inference data with samples
+        xarray.DataTree or arviz.InferenceData
+            PyMC's trace: a DataTree under PyMC 6 (arviz 1.x), InferenceData
+            under PyMC 5 (arviz 0.x). Both expose a ``posterior`` group.
         """
         if self.pymc_model is None:
             raise ValueError("No PyMC model defined. Call create_*_model first.")
 
         with self.pymc_model:
             if sampler == "nuts":
+                kwargs.setdefault("nuts_sampler", "pymc")
                 self.trace = pm.sample(
                     draws=n_samples,
                     tune=n_warmup,
@@ -374,14 +379,14 @@ class PyMCInterface:
         return mean_pred
 
     def convert_to_geo_infer_format(
-        self, trace: az.InferenceData | None = None
+        self, trace: ArviZData | None = None
     ) -> dict[str, np.ndarray]:
         """
         Convert PyMC trace to GEO-INFER-BAYES format.
 
         Parameters
         ----------
-        trace : InferenceData, optional
+        trace : xarray.DataTree or arviz.InferenceData, optional
             PyMC trace. If None, use self.trace
 
         Returns

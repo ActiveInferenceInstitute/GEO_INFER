@@ -285,12 +285,17 @@ class ModernToolsIntegration:
                     "Model specification must create a variable named 'model'"
                 )
 
-            # Sample from model
+            # Sample from model with PyMC's own NUTS; PyMC 6 would otherwise
+            # switch to nutpie whenever it is installed. Chains run in this
+            # process: PyMC's worker processes are forked on Linux, and forking
+            # a process that has loaded JAX (ACT's bayeux backend) can deadlock.
             with model:
                 trace = pm.sample(
                     draws=1000,
                     tune=1000,
                     chains=4,
+                    cores=1,
+                    nuts_sampler="pymc",
                     return_inferencedata=True,
                     progressbar=False,
                     random_seed=self.config.get("random_seed", 42),

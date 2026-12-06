@@ -35,7 +35,9 @@ classifiers = [
 ]
 
 dependencies = [
-    "arviz>=0.23,<1",  # 1.x replaces InferenceData; migrate separately
+    # arviz 1.x (DataTree) needs Python 3.12; 3.11 keeps 0.23 (InferenceData).
+    # geo_infer_bayes.utils.arviz_compat supports both.
+    "arviz>=0.23",
     "matplotlib>=3.5.0",
     "numpy>=1.24",
     "pandas>=1.3.0",

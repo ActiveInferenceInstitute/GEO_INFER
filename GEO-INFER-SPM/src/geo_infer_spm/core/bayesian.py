@@ -248,10 +248,13 @@ class BayesianSPM:
             mu = pm.math.dot(X, beta)
             _likelihood = pm.Normal("y", mu=mu, sigma=sigma, observed=y)
 
-            # Sample from posterior
+            # Sample from posterior. PyMC 6 switches NUTS to nutpie whenever
+            # nutpie is installed (it arrives with ACT's backends extra);
+            # naming PyMC's own NUTS keeps the sampler independent of extras.
             trace = pm.sample(
                 n_samples,
                 tune=n_tune,
+                nuts_sampler="pymc",
                 return_inferencedata=True,
                 random_seed=random_seed,
                 chains=chains,

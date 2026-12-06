@@ -476,7 +476,7 @@ class TestRunVerification:
                 (tmp_path / module / directory).mkdir(parents=True)
         (tmp_path / "docs" / "manuscript").mkdir(parents=True)
         argv = generator._verification_argv(
-            "python -m compileall -q GEO-INFER-*/src GEO-INFER-*/examples manuscript",
+            "python -m compileall -q GEO-INFER-*/src GEO-INFER-*/examples docs/manuscript",
             tmp_path,
         )
         assert argv == [
@@ -488,7 +488,7 @@ class TestRunVerification:
             "GEO-INFER-Z/src",
             "GEO-INFER-A/examples",
             "GEO-INFER-Z/examples",
-            "manuscript",
+            "docs/manuscript",
         ]
         literal = "print('$(false); * | &')"
         assert generator._verification_argv(

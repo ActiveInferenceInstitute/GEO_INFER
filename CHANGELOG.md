@@ -39,8 +39,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   those offsets on timezone conversion, which reported a two-sample monthly
   series as `696h`. TIME's decomposition passes `extrapolate_trend=period - 1`
   instead of the deprecated `"freq"` value, with the same result.
+- BAYES drops its `arviz<1` cap (#162). ArviZ 1.x requires Python 3.12, so the
+  lock moves Python 3.12 and later to arviz 1.3.0 (with arviz-base 1.3.1,
+  arviz-stats 1.3.3, arviz-plots 1.3.2 and lazy-loader 0.6), PyMC 5.25.1 →
+  6.3.2, PyTensor 2.31.7 → 3.3.4, numba 0.68.1 → 0.68.0 and nutpie 0.16.8 →
+  0.16.11. Python 3.11 keeps arviz 0.23.4, PyMC 5.25.1 and PyTensor 2.31.7.
+  The root and SPM `bayesian` extras give PyTensor per-Python ranges:
+  `>=2.31.7,<2.32` on 3.11 and `>=3.2.2,<3.3.5` on 3.12 and later. PyMC 6.3
+  imports `pytensor.ifelse`, which PyTensor 3.3.5 deprecates, and PyMC 6.4
+  needs SciPy 1.18. A new `geo_infer_bayes.utils.arviz_compat` module carries
+  every BAYES ArviZ call, so posteriors are `xarray.DataTree` under arviz 1.x
+  and `InferenceData` under 0.23. `PosteriorAnalysis.summary()` returns the
+  installed ArviZ's interval columns (`eti89_lb`/`eti89_ub` under 1.x); the
+  spatial analysis example prints `credible_interval` instead of the 0.x
+  `hdi_3%`/`hdi_97%` columns.
+- SPM's Bayesian GLM, BAYES's `PyMCInterface.sample` and ACT's PyMC
+  integration name PyMC's own NUTS (`nuts_sampler="pymc"`, PyMC 5's default).
+  Otherwise PyMC 6 switches to nutpie whenever it is installed, and ACT's
+  `backends` extra installs it through bayeux-ml. PyTensor 3.3's default
+  linker is Numba rather than C; the SPM C-linker check is unchanged. ACT's
+  PyMC integration also runs its four chains in-process (`cores=1`): PyMC
+  forks worker processes on Linux, and forking after ACT's bayeux backend has
+  loaded JAX can deadlock.
 
 ### Fixed
+
+- BAYES `PosteriorAnalysis` reads a single-chain pooled `(n_draws, k)` vector
+  parameter as one chain of `n_draws` draws. It had been passed to ArviZ 0.x
+  unchanged, which read it as `n_draws` chains of `k` draws, so its summary
+  and R-hat used the wrong axes.
+- BAYES PSIS-LOO reports `se = sqrt(n * Var(elpd_i))` with the sample variance
+  (Vehtari et al. 2017, eq. 23), as arviz 1.x and R `loo` do, instead of
+  arviz 0.x's population variance; `se` is 0 for one observation. With fewer
+  than five Pareto-tail draws the weights stay unsmoothed with `pareto_k = inf`
+  under both ArviZ majors, and a tail that cannot be fit reports `inf`
+  instead of NaN.
 
 - The 39 module pages under `GEO-INFER-INTRA/docs/modules/` no longer assert
   `__version__ == "0.4.0"`. Their import examples now check the runtime
