@@ -7,13 +7,20 @@ PSIS-LOO.
 
 arviz is imported at module level deliberately: the strict test contract
 requires optional-dependency absence to be a loud ImportError, not a skip.
+
+The reference is ``arviz.loo`` itself, called through the installed ArviZ
+major's own API: an ``xarray.DataTree`` under arviz 1.x (Python 3.12 and
+later) and ``InferenceData`` under arviz 0.23 (Python 3.11).
 """
 
-import arviz  # noqa: F401  (top-level import: loud failure if absent)
+import arviz  # top-level import: loud failure if absent
 import numpy as np
 import pytest
+import xarray as xr
 
 from geo_infer_bayes.core.model_comparison import ModelComparison
+
+ARVIZ_1 = int(arviz.__version__.split(".", 1)[0]) >= 1
 
 
 @pytest.fixture
@@ -64,13 +71,9 @@ def test_loo_close_to_naive_on_well_behaved_posterior(comparison, ll_data):
     assert abs(result["elpd_loo"] - naive_loo) < 3.0
 
 
-def test_loo_matches_arviz_reference(comparison, ll_data):
-    """PSIS-LOO equals arviz.loo on the same matrix (verified formula)."""
-    ll = ll_data["log_likelihood_matrix"]
+def _arviz_loo_reference(ll: np.ndarray) -> dict[str, float]:
+    """Run ``arviz.loo`` on a one-chain ``(n_samples, n_obs)`` matrix."""
     n_samples, n_obs = ll.shape
-
-    import xarray as xr
-
     obs_coords = xr.Coordinates({"observation": np.arange(n_obs)})
     da_ll = xr.DataArray(
         ll[None, :, :],
@@ -79,16 +82,63 @@ def test_loo_matches_arviz_reference(comparison, ll_data):
         name="y",
     )
     da_p = xr.DataArray(np.zeros((1, n_samples)), dims=("chain", "draw"), name="dummy")
-    idata = arviz.InferenceData(
-        posterior=xr.Dataset({"dummy": da_p}),
-        log_likelihood=xr.Dataset({"y": da_ll}),
-    )
+    posterior = xr.Dataset({"dummy": da_p})
+    log_likelihood = xr.Dataset({"y": da_ll})
+    if ARVIZ_1:
+        tree = xr.DataTree.from_dict(
+            {"posterior": posterior, "log_likelihood": log_likelihood}
+        )
+        ref = arviz.loo(tree, pointwise=True)
+        return {
+            "elpd_loo": float(ref.elpd),
+            "p_loo": float(ref.p),
+            "se": float(ref.se),
+            "pareto_k_max": float(np.max(ref.pareto_k)),
+        }
+    idata = arviz.InferenceData(posterior=posterior, log_likelihood=log_likelihood)
     ref = arviz.loo(idata, pointwise=True)
+    # arviz 0.x reported se = sqrt(n * Var(elpd_i)) with the population
+    # variance (ddof=0); arviz 1.x, R loo and Vehtari et al. (2017, eq. 23)
+    # use the sample variance, a factor sqrt(n / (n - 1)) larger.
+    return {
+        "elpd_loo": float(ref["elpd_loo"]),
+        "p_loo": float(ref["p_loo"]),
+        "se": float(ref["se"]) * float(np.sqrt(n_obs / (n_obs - 1))),
+        "pareto_k_max": float(np.max(ref["pareto_k"])),
+    }
+
+
+def test_loo_matches_arviz_reference(comparison, ll_data):
+    """PSIS-LOO equals arviz.loo on the same matrix (verified formula)."""
+    ref = _arviz_loo_reference(ll_data["log_likelihood_matrix"])
 
     result = comparison._loo_comparison(None, ll_data)
-    assert result["elpd_loo"] == pytest.approx(float(ref["elpd_loo"]), rel=1e-6)
-    assert result["p_loo"] == pytest.approx(float(ref["p_loo"]), rel=1e-6)
-    assert result["se"] == pytest.approx(float(ref["se"]), rel=1e-6)
-    assert result["pareto_k_max"] == pytest.approx(
-        float(np.max(ref["pareto_k"])), rel=1e-6
-    )
+    assert result["elpd_loo"] == pytest.approx(ref["elpd_loo"], rel=1e-6)
+    assert result["p_loo"] == pytest.approx(ref["p_loo"], rel=1e-6)
+    assert result["se"] == pytest.approx(ref["se"], rel=1e-6)
+    assert result["pareto_k_max"] == pytest.approx(ref["pareto_k_max"], rel=1e-6)
+
+
+def test_loo_se_uses_the_sample_variance_of_pointwise_elpd(comparison, ll_data):
+    """se = sqrt(n * V(elpd_i)) with V the sample variance (Vehtari et al. 2017)."""
+    from scipy.special import logsumexp
+
+    from geo_infer_bayes.utils.arviz_compat import psis_log_weights
+
+    ll = ll_data["log_likelihood_matrix"]
+    log_weights, _ = psis_log_weights(ll)
+    elpd_i = logsumexp(log_weights + ll.T, axis=1)
+    expected = np.sqrt(ll.shape[1] * np.var(elpd_i, ddof=1))
+
+    result = comparison._loo_comparison(None, ll_data)
+    assert result["se"] == pytest.approx(expected, rel=1e-12)
+    assert result["elpd_loo"] == pytest.approx(float(np.sum(elpd_i)), rel=1e-12)
+
+
+def test_loo_se_is_zero_for_a_single_observation(comparison):
+    """One observation has no spread to estimate; se is 0, not NaN."""
+    rng = np.random.default_rng(3)
+    data = {"log_likelihood_matrix": rng.normal(-1.0, 0.5, size=(400, 1))}
+    result = comparison._loo_comparison(None, data)
+    assert result["se"] == 0.0
+    assert np.isfinite(result["elpd_loo"])

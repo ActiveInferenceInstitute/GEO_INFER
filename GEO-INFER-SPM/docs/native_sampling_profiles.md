@@ -7,6 +7,20 @@ four retained draws per chain. These choices keep native sampling composable wit
 parallel module processes. The empirical-Bayes mode remains an explicitly named
 approximation with separate diagnostics.
 
+The fit names PyMC's own NUTS sampler (`nuts_sampler="pymc"`). The workspace
+lock resolves two PyMC stacks:
+
+| Python | PyMC | PyTensor | ArviZ | Default PyTensor linker |
+| --- | --- | --- | --- | --- |
+| 3.11 | 5.25 | 2.31 | 0.23 | C |
+| 3.12 and later | 6.3 | 3.3 | 1.x | Numba |
+
+PyMC 6 switches NUTS to nutpie whenever nutpie is installed and the default
+linker is Numba or JAX. nutpie arrives with ACT's `backends` extra, so without
+the explicit choice the SPM sampler would depend on which other modules are
+installed. The C linker stays available under PyTensor 3.3, and the check below
+verifies it on both stacks.
+
 ## macOS 27 and Apple Clang
 
 [PyTensor issue 2268](https://github.com/pymc-devs/pytensor/issues/2268) documents

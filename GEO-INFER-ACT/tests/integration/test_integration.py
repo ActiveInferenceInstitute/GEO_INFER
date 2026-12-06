@@ -28,6 +28,33 @@ class TestModernToolsIntegration(unittest.TestCase):
         else:
             self.fail("pymdp is required by the declared ACT test dependencies")
 
+    def test_create_pymc_model_samples_with_pymcs_own_nuts(self):
+        """PyMC 6 picks nutpie when installed; the integration keeps PyMC NUTS."""
+        import numpy as np
+
+        integration = ModernToolsIntegration(
+            {"allow_dynamic_code": True, "random_seed": 5}
+        )
+        if not integration.available_tools.get("pymc", False):
+            self.fail("pymc is required by the declared ACT backends extra")
+        source = (
+            "with pm.Model() as model:\n"
+            "    mu = pm.Normal('mu', 0.0, 10.0)\n"
+            "    pm.Normal('y', mu, 1.0, observed=data['y'])\n"
+        )
+        observed = np.array([0.9, 1.1, 1.0, 0.8, 1.2])
+        result = integration.create_pymc_model(source, {"y": observed})
+
+        self.assertEqual(result["status"], "success", result.get("message"))
+        posterior = result["trace"].posterior
+        self.assertEqual(posterior.attrs["inference_library"], "pymc")
+        self.assertEqual(dict(posterior["mu"].sizes), {"chain": 4, "draw": 1000})
+        # The N(0, 10) prior is negligible: the conjugate posterior mean is
+        # 5 * 1.0 / (5 + 0.01), within 0.002 of the sample mean.
+        self.assertAlmostEqual(
+            float(result["summary"].loc["mu", "mean"]), observed.mean(), delta=0.1
+        )
+
     # Similar for other tools like rxinfer, bayeux, etc.
 
 

@@ -153,7 +153,23 @@ The adapter retains this module's dependencies and authorization requirements.
 - Sparse GP fit uses batched `N` by `M` kernel blocks and `M` by `M`
   sufficient statistics; it never builds a dense `N` by `N` covariance
 - TFP interface: real GP + Metropolis-Hastings sampling
-- PyMC interface: posterior predictive sampling for predictions
+- PyMC interface: posterior predictive sampling for predictions. `sample()`
+  runs PyMC's own NUTS unless `nuts_sampler` is passed; PyMC 6 would otherwise
+  switch to nutpie whenever nutpie is installed
+- ArviZ: Python 3.12 and later resolve arviz 1.x (posteriors are
+  `xarray.DataTree`) with PyMC 6; Python 3.11 resolves arviz 0.23
+  (`InferenceData`) with PyMC 5.25. Every ArviZ call goes through
+  `geo_infer_bayes.utils.arviz_compat`, which builds containers only from
+  explicit `(chain, draw, ...)` arrays. A pooled `(n_draws, k)` sample array is
+  one chain of `n_draws`, never `n_draws` chains
+- `PosteriorAnalysis.summary()` interval columns follow the installed ArviZ
+  (`hdi_3%`/`hdi_97%` in 0.x, `eti89_lb`/`eti89_ub` in 1.x); use
+  `credible_interval` for a version-independent interval
+- PSIS-LOO reports `se = sqrt(n * Var(elpd_i))` with the sample variance
+  (Vehtari et al. 2017, eq. 23), as arviz 1.x and R `loo` do; `se` is 0 for one
+  observation. Fewer than five Pareto-tail draws (under 25 draws) leave the
+  weights unsmoothed with `pareto_k = inf`, and an unfittable tail reports
+  `inf`, never NaN
 - Variational: real ELBO computation with KL divergence
 - Posterior predictions average over draws spread across the chain, not the
   first N draws; the count comes from the draw axis, not from the number of

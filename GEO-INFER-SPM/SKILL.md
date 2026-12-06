@@ -80,6 +80,11 @@ The adapter retains this module's dependencies and authorization requirements.
   `uv run python GEO-INFER-TEST/run_unified_tests.py --module SPM`
 - Native Bayesian fitting uses two chains and one sampling process by default;
   set `chains` and `cores` explicitly when allocating parallel CPU work.
+- Native Bayesian fitting names PyMC's own NUTS (`nuts_sampler="pymc"`), so
+  nutpie arriving with another module's extra never changes the sampler.
+  Python 3.11 resolves PyMC 5.25 with PyTensor 2.31 (C linker by default);
+  Python 3.12 and later resolve PyMC 6 with PyTensor 3.3 (Numba linker by
+  default). See [native sampling profiles](docs/native_sampling_profiles.md).
 - On macOS 27 with Apple Clang, use the explicit native compiler profile in
   [native sampling profiles](docs/native_sampling_profiles.md). Linux uses the
   standard compiler profile; both profiles run actual PyMC and CLinker tests.

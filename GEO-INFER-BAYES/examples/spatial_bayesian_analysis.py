@@ -116,7 +116,12 @@ def main() -> None:
     )
 
     print("\n3. Posterior summary")
-    print(posterior.summary()[["mean", "sd", "hdi_3%", "hdi_97%"]].to_string())
+    # mean and sd are summary columns under every ArviZ version; the interval
+    # columns are not (hdi_3%/hdi_97% in 0.x, eti89_lb/eti89_ub in 1.x).
+    print(posterior.summary()[["mean", "sd"]].to_string())
+    for name in ("lengthscale", "variance", "noise"):
+        lower, upper = posterior.credible_interval(name, alpha=0.06)
+        print(f"   {name:<12} 94% equal-tailed interval [{lower:.3f}, {upper:.3f}]")
 
     # R-hat is a between-chain statistic, so it needs the draws split back out
     # per chain rather than the pooled array used for prediction.
