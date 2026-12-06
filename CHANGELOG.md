@@ -57,7 +57,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   integration name PyMC's own NUTS (`nuts_sampler="pymc"`, PyMC 5's default).
   Otherwise PyMC 6 switches to nutpie whenever it is installed, and ACT's
   `backends` extra installs it through bayeux-ml. PyTensor 3.3's default
-  linker is Numba rather than C; the SPM C-linker check is unchanged.
+  linker is Numba rather than C; the SPM C-linker check is unchanged. ACT's
+  PyMC integration also runs its four chains in-process (`cores=1`): PyMC
+  forks worker processes on Linux, and forking after ACT's bayeux backend has
+  loaded JAX can deadlock.
 
 ### Fixed
 
