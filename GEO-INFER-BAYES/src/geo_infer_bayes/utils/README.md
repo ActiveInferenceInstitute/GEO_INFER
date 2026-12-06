@@ -5,6 +5,7 @@ Utils workspace within `GEO-INFER-BAYES`.
 ## Contents
 
 - `__init__.py`
+- `arviz_compat.py`
 - `data_processing.py`
 - `diagnostics.py`
 - `likelihoods.py`
@@ -14,6 +15,13 @@ Utils workspace within `GEO-INFER-BAYES`.
 
 ## Public Interface
 
+- `arviz_compat.py:is_arviz_data` (function)
+- `arviz_compat.py:from_posterior_draws` (function)
+- `arviz_compat.py:from_posterior_dataset` (function)
+- `arviz_compat.py:psis_log_weights` (function)
+- `arviz_compat.py:plot_trace` (function)
+- `arviz_compat.py:plot_posterior` (function)
+- `arviz_compat.py:plot_forest` (function)
 - `data_processing.py:prepare_spatial_data` (function)
 - `data_processing.py:load_geospatial_data` (function)
 - `data_processing.py:validate_spatial_data` (function)
@@ -27,13 +35,6 @@ Utils workspace within `GEO-INFER-BAYES`.
 - `likelihoods.py:GaussianLikelihood` (class)
 - `priors.py:SpatialPrior` (class)
 - `priors.py:TemporalPrior` (class)
-- `priors.py:GaussianProcessPrior` (class)
-- `rng.py:resolve_rng` (function)
-- `rng.py:resolve_optional_rng` (function)
-- `rng.py:spawn_rng` (function)
-- `rng.py:derive_int_seed` (function)
-- `visualization.py:plot_posterior` (function)
-- `visualization.py:plot_spatial_prediction` (function)
 
 ## Module Metadata
 
@@ -45,7 +46,7 @@ Utils workspace within `GEO-INFER-BAYES`.
 
 ## Dependencies
 
-- `arviz>=0.23,<1`
+- `arviz>=0.23`
 - `matplotlib>=3.5.0`
 - `numpy>=1.24`
 - `pandas>=1.3.0`

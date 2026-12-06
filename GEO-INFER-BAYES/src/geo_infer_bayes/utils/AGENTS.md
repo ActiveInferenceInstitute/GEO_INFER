@@ -22,6 +22,7 @@
 ## Local Contents
 
 - `__init__.py`
+- `arviz_compat.py`
 - `data_processing.py`
 - `diagnostics.py`
 - `likelihoods.py`
