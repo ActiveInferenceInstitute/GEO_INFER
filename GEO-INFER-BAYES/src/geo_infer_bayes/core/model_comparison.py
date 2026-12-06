@@ -348,9 +348,14 @@ class ModelComparison:
     ) -> dict[str, Any]:
         """Pareto-smoothed importance-sampling LOO (PSIS-LOO, Vehtari et al. 2017).
 
-        Uses ``arviz.stats.stats.psislw`` on the pointwise log-likelihood
-        matrix and the same elpd/p_loo/se formulas as arviz's ``loo``; the
-        result is labelled ``method="psis-loo"``.
+        Smooths the leave-one-out importance weights of the pointwise
+        log-likelihood matrix with ArviZ's PSIS (see
+        :func:`geo_infer_bayes.utils.arviz_compat.psis_log_weights`), then
+        applies the elpd/p_loo/se formulas of ``arviz.loo``. The standard error
+        is ``sqrt(n * V(elpd_loo_i))`` with the sample variance ``V`` (Vehtari
+        et al. 2017, eq. 23), as in arviz 1.x and the R ``loo`` package; arviz
+        0.x used the population variance. The result is labelled
+        ``method="psis-loo"``.
 
         Args:
             model: The model to compare.
@@ -364,19 +369,18 @@ class ModelComparison:
         n_samples, n_obs = ll_matrix.shape
 
         # Function-local: arviz import cost is paid only when LOO is requested.
-        from arviz.stats.stats import psislw
+        from ..utils.arviz_compat import psis_log_weights
 
-        # arviz loo semantics: psislw expects (n_obs, n_samples) — the
-        # LAST dimension is samples — and returns (smoothed_log_weights,
-        # pareto_shape). Verified numerically against az.loo.
+        # Weights come back as (n_obs, n_samples): the LAST axis is samples.
+        # Verified numerically against arviz.loo.
         ll_t = ll_matrix.T
-        log_weights_t, pareto_k = psislw(-ll_t, reff=1.0)
+        log_weights_t, pareto_k = psis_log_weights(ll_matrix, r_eff=1.0)
         elpd_loo_i = logsumexp(log_weights_t + ll_t, axis=1)
         # Normalized log predictive density (log of the mean).
         lpd_i = logsumexp(ll_t, axis=1) - np.log(n_samples)
         elpd_loo = float(np.sum(elpd_loo_i))
         p_loo = float(np.sum(lpd_i) - elpd_loo)
-        se = float(np.sqrt(n_obs * np.var(elpd_loo_i)))
+        se = float(np.sqrt(n_obs * np.var(elpd_loo_i, ddof=1))) if n_obs > 1 else 0.0
         return {
             "elpd_loo": elpd_loo,
             "p_loo": p_loo,
