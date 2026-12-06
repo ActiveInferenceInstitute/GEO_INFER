@@ -18,6 +18,7 @@ Utils workspace within `GEO-INFER-BAYES`.
 - `arviz_compat.py:is_arviz_data` (function)
 - `arviz_compat.py:from_posterior_draws` (function)
 - `arviz_compat.py:from_posterior_dataset` (function)
+- `arviz_compat.py:summary` (function)
 - `arviz_compat.py:psis_log_weights` (function)
 - `arviz_compat.py:plot_trace` (function)
 - `arviz_compat.py:plot_posterior` (function)
@@ -34,7 +35,6 @@ Utils workspace within `GEO-INFER-BAYES`.
 - `likelihoods.py:PoissonProcess` (class)
 - `likelihoods.py:GaussianLikelihood` (class)
 - `priors.py:SpatialPrior` (class)
-- `priors.py:TemporalPrior` (class)
 
 ## Module Metadata
 
