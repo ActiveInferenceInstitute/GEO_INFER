@@ -217,6 +217,38 @@ class TestPyMCInterface:
         assert "alpha" in model.named_vars
         assert "beta" in model.named_vars
 
+    def test_nuts_sample_uses_pymcs_own_sampler_and_round_trips(self):
+        """PyMC 6 picks nutpie when it is installed; ``sample`` keeps PyMC NUTS."""
+        from geo_infer_bayes.api import PyMCInterface
+        from geo_infer_bayes.utils.arviz_compat import is_arviz_data
+
+        interface = PyMCInterface()
+        rng = np.random.default_rng(3)
+        X = rng.normal(size=(12, 2))
+        groups = np.repeat([0, 1, 2], 4)
+        y = X @ np.array([0.5, -0.5]) + rng.normal(scale=0.3, size=12)
+        interface.create_hierarchical_model(X, y, groups)
+
+        trace = interface.sample(
+            n_samples=40,
+            n_warmup=40,
+            chains=2,
+            cores=1,
+            random_seed=9,
+            progressbar=False,
+        )
+
+        assert is_arviz_data(trace)
+        assert trace.posterior.attrs["inference_library"] == "pymc"
+        samples = interface.convert_to_geo_infer_format()
+        assert samples["alpha"].shape == (80, 3)
+        assert samples["beta"].shape == (80, 6)
+        mean = interface.predict(
+            X[:3], samples=20, groups_new=groups[:3], random_seed=1
+        )
+        assert mean.shape == (3,)
+        assert np.all(np.isfinite(mean))
+
     def test_sample_without_model_raises_value_error(self):
         from geo_infer_bayes.api import PyMCInterface
 

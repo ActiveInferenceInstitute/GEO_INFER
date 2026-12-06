@@ -5,11 +5,11 @@ Tools for analyzing posterior distributions from Bayesian inference.
 import numpy as np
 import xarray as xr
 import matplotlib.pyplot as plt
-import arviz as az
 import pandas as pd
 from typing import Any
 
 from ..models.base import BayesianModel
+from ..utils import arviz_compat
 from ..utils.rng import SeedLike
 from .evaluation import empirical_coverage
 
@@ -54,11 +54,11 @@ class PosteriorAnalysis:
         self.method = method
         self.n_chains = int(n_chains)
 
-        # Convert samples to InferenceData if not already
-        if not isinstance(samples, az.InferenceData):
-            self.arviz_data = self._convert_to_arviz(samples)
-        else:
+        # ArviZ's container: a DataTree under arviz 1.x, InferenceData under 0.x.
+        if arviz_compat.is_arviz_data(samples):
             self.arviz_data = samples
+        else:
+            self.arviz_data = self._convert_to_arviz(samples)
 
     def chain_samples(self) -> dict[str, np.ndarray]:
         """Return the draws reshaped to ``(chain, draw, ...)``.
@@ -96,28 +96,31 @@ class PosteriorAnalysis:
         return reshaped
 
     def _convert_to_arviz(self, samples: dict[str, np.ndarray] | xr.Dataset) -> Any:
-        """Convert samples to ArviZ InferenceData format.
+        """Convert samples to the installed ArviZ's data container.
 
         Draws arrive pooled across chains; ArviZ needs an explicit chain axis
         to compute R-hat and split-ESS, so the pooled axis is unpacked here.
+        Every parameter is handed over as ``(chain, draw, *event_shape)``:
+        a pooled vector parameter is never read as one chain per draw.
         """
         if isinstance(samples, dict):
-            # ArviZ requires observed_data to be a dict; wrap raw arrays
+            # Observed data is a mapping of arrays or a Dataset; wrap raw arrays.
             obs_data = self.data
-            if obs_data is not None and not isinstance(obs_data, dict):
+            if obs_data is not None and not isinstance(obs_data, (dict, xr.Dataset)):
                 obs_data = {"observed": np.asarray(obs_data)}
-            posterior = samples
-            if self.n_chains > 1:
-                try:
-                    posterior = self.chain_samples()
-                except ValueError:
-                    # Ragged draw counts: fall back to a single pooled chain
-                    # rather than mislabelling which draw came from which chain.
-                    posterior = samples
-            return az.from_dict(posterior=posterior, observed_data=obs_data)
+            try:
+                posterior = self.chain_samples()
+            except ValueError:
+                # Ragged draw counts: fall back to a single pooled chain
+                # rather than mislabelling which draw came from which chain.
+                posterior = {
+                    name: np.asarray(values)[np.newaxis, ...]
+                    for name, values in samples.items()
+                }
+            return arviz_compat.from_posterior_draws(posterior, observed_data=obs_data)
         # An xarray Dataset already carries chain/draw dims, so it is wrapped
         # as-is rather than reshaped.
-        return az.InferenceData(posterior=samples)
+        return arviz_compat.from_posterior_dataset(samples)
 
     def summary(self, parameters: list[str] | None = None) -> pd.DataFrame:
         """
@@ -131,9 +134,15 @@ class PosteriorAnalysis:
         Returns
         -------
         pandas.DataFrame
-            Summary statistics for the posterior
+            ArviZ's summary table, one row per parameter component. ``mean``,
+            ``sd``, ``ess_bulk``, ``ess_tail``, ``r_hat``, ``mcse_mean`` and
+            ``mcse_sd`` are present under every ArviZ version. The credible
+            interval columns follow the installed ArviZ defaults: ``hdi_3%`` and
+            ``hdi_97%`` under arviz 0.x, ``eti89_lb`` and ``eti89_ub`` under
+            arviz 1.x. Use :meth:`credible_interval` for a version-independent
+            interval.
         """
-        return az.summary(self.arviz_data, var_names=parameters)
+        return arviz_compat.summary(self.arviz_data, var_names=parameters)
 
     def plot_trace(self, parameters: list[str] | None = None) -> None:
         """
@@ -144,7 +153,7 @@ class PosteriorAnalysis:
         parameters : list of str, optional
             Parameters to plot. If None, plot all.
         """
-        az.plot_trace(self.arviz_data, var_names=parameters)
+        arviz_compat.plot_trace(self.arviz_data, var_names=parameters)
         plt.tight_layout()
 
     def plot_posterior(self, parameters: list[str] | None = None) -> None:
@@ -156,7 +165,7 @@ class PosteriorAnalysis:
         parameters : list of str, optional
             Parameters to plot. If None, plot all.
         """
-        az.plot_posterior(self.arviz_data, var_names=parameters)
+        arviz_compat.plot_posterior(self.arviz_data, var_names=parameters)
         plt.tight_layout()
 
     def plot_forest(self, parameters: list[str] | None = None) -> None:
@@ -168,7 +177,7 @@ class PosteriorAnalysis:
         parameters : list of str, optional
             Parameters to plot. If None, plot all.
         """
-        az.plot_forest(self.arviz_data, var_names=parameters)
+        arviz_compat.plot_forest(self.arviz_data, var_names=parameters)
         plt.tight_layout()
 
     def plot_spatial_prediction(

@@ -82,7 +82,11 @@ ai = [
 # Bayesian inference
 bayesian = [
     "pymc>=5.0.0",
-    "pytensor>=2.31.7,<2.32",
+    # PyMC's own PyTensor range. PyMC 6 (arviz 1.x) needs Python 3.12; 3.11
+    # stays on PyMC 5.25 with arviz 0.23. PyMC 6.3 imports pytensor.ifelse,
+    # which PyTensor 3.3.5 deprecates; PyMC 6.4 needs scipy>=1.18.
+    "pytensor>=2.31.7,<2.32; python_version < '3.12'",
+    "pytensor>=3.2.2,<3.3.5; python_version >= '3.12'",
     "arviz>=0.11.0",
     "emcee>=3.1.0",
     "corner>=2.2.0",
@@ -179,7 +183,8 @@ all = [
     "optuna>=2.10.0",
     # bayesian
     "arviz>=0.11.0",
-    "pytensor>=2.31.7,<2.32",
+    "pytensor>=2.31.7,<2.32; python_version < '3.12'",
+    "pytensor>=3.2.2,<3.3.5; python_version >= '3.12'",
     "emcee>=3.1.0",
     "corner>=2.2.0",
     # simulation

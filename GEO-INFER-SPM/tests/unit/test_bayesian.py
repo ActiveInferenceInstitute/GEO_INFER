@@ -510,6 +510,39 @@ def test_real_pymc_intercept_only_matches_independent_sample_mean():
     assert result.model_diagnostics["chains"] == 2
 
 
+def test_real_pymc_fit_samples_with_pymcs_own_nuts(monkeypatch):
+    """PyMC 6 picks nutpie when it is installed; the GLM keeps PyMC's NUTS."""
+    from geo_infer_spm.core import bayesian as bayesian_module
+
+    traces = []
+    real_sample = bayesian_module.pm.sample
+
+    def recording_sample(*args, **kwargs):
+        trace = real_sample(*args, **kwargs)
+        traces.append(trace)
+        return trace
+
+    monkeypatch.setattr(bayesian_module.pm, "sample", recording_sample)
+    response = 2.0 + np.tile(np.array([-0.1, 0.1]), 8)
+    data = SPMData(
+        data=response,
+        coordinates=np.column_stack(
+            [np.linspace(0, 1, response.size), np.zeros(response.size)]
+        ),
+    )
+    BayesianSPM().fit_bayesian_glm(
+        data,
+        np.ones((response.size, 1)),
+        n_samples=50,
+        n_tune=50,
+        random_seed=11,
+        chains=2,
+        cores=1,
+    )
+    assert len(traces) == 1
+    assert traces[0].posterior.attrs["inference_library"] == "pymc"
+
+
 @pytest.mark.parametrize(
     "failure_kind", ["missing_pymc", "internal_missing", "import_error"]
 )
