@@ -31,7 +31,7 @@ Social-technical compliance modeling with deterministic and probabilistic analys
 - `matplotlib>=3.7.0,<4`
 - `networkx>=2.6.0,<4`
 - `numpy>=1.24.0,<3`
-- `pandas>=2.0.0,<3`
+- `pandas>=2.0.0,<4`
 - `pydantic>=2.0.0,<3`
 - `shapely>=2.0.0,<3`
 

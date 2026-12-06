@@ -91,6 +91,30 @@ class TestDataLoading(unittest.TestCase):
             if temp_path.exists():
                 temp_path.unlink()
 
+    def test_regional_csv_wkt_geometry_becomes_geodataframe(self):
+        """WKT text read from CSV is parsed whatever pandas' text dtype is."""
+        from geo_infer_econ.utils.data_loader import DataSourceConfig
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "regions.csv"
+            pd.DataFrame(
+                {
+                    "region_id": ["A", "B"],
+                    "gdp": [1000.0, 1100.0],
+                    "geometry": ["POINT (1 2)", "POINT (3 4)"],
+                }
+            ).to_csv(path, index=False)
+            self.data_loader.register_data_source(
+                DataSourceConfig(
+                    name="regions", source_type="file", format="csv", location=str(path)
+                )
+            )
+            regions = self.data_loader.load_regional_data("regions")
+
+        self.assertIsInstance(regions, gpd.GeoDataFrame)
+        self.assertEqual(list(regions["region_id"]), ["A", "B"])
+        self.assertEqual(list(regions.geometry), [Point(1, 2), Point(3, 4)])
+
 
 class TestSpatialEconometrics(unittest.TestCase):
     """Test cases for spatial econometric models"""
