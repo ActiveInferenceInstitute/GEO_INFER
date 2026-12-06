@@ -5,7 +5,6 @@ Tools for analyzing posterior distributions from Bayesian inference.
 import numpy as np
 import xarray as xr
 import matplotlib.pyplot as plt
-import arviz as az
 import pandas as pd
 from typing import Any
 
@@ -143,7 +142,7 @@ class PosteriorAnalysis:
             arviz 1.x. Use :meth:`credible_interval` for a version-independent
             interval.
         """
-        return az.summary(self.arviz_data, var_names=parameters)
+        return arviz_compat.summary(self.arviz_data, var_names=parameters)
 
     def plot_trace(self, parameters: list[str] | None = None) -> None:
         """
