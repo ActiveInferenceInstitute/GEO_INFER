@@ -54,6 +54,16 @@ def normalize_datetime_index(
             values.tz_convert(UTC) if values.tz is not None else values.tz_localize(UTC)
         )
         index = index.copy()
+        declared = values.freq
+        if declared is not None and len(index):
+            # pandas 3 drops calendar (non-tick) offsets such as month ends on
+            # ``tz_convert``; pandas 2 keeps them even when the UTC axis no
+            # longer follows them. Keep a declared cadence exactly when it still
+            # generates the UTC axis.
+            holds = pd.date_range(index[0], periods=len(index), freq=declared).equals(
+                index
+            )
+            index = pd.DatetimeIndex(index, freq=declared if holds else None)
     else:
         if isinstance(values, (str, bytes)):
             raise TypeError("timestamps must be an iterable of aware timestamps")

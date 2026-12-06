@@ -289,8 +289,10 @@ class TemporalAnalyzer:
                 f"{len(series)}; it must be >= 2 and <= half the length"
             )
 
+        # ``period - 1`` is what statsmodels' deprecated ``"freq"`` value
+        # resolved to: extrapolate the trend from ``period`` closest points.
         decomposition = seasonal_decompose(
-            series, model=model, period=period, extrapolate_trend="freq"
+            series, model=model, period=period, extrapolate_trend=period - 1
         )
 
         return {
