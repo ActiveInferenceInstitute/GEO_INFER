@@ -139,7 +139,7 @@ the exact reproducible exception list.
 | [GEO-INFER-API](GEO-INFER-API/) | `geo_infer_api` | 23 | 14 |
 | [GEO-INFER-APP](GEO-INFER-APP/) | `geo_infer_app` | 13 | 9 |
 | [GEO-INFER-ART](GEO-INFER-ART/) | `geo_infer_art` | 20 | 13 |
-| [GEO-INFER-BAYES](GEO-INFER-BAYES/) | `geo_infer_bayes` | 38 | 28 |
+| [GEO-INFER-BAYES](GEO-INFER-BAYES/) | `geo_infer_bayes` | 39 | 29 |
 | [GEO-INFER-BIO](GEO-INFER-BIO/) | `geo_infer_bio` | 12 | 10 |
 | [GEO-INFER-CIV](GEO-INFER-CIV/) | `geo_infer_civ` | 5 | 7 |
 | [GEO-INFER-CLIMATE](GEO-INFER-CLIMATE/) | `geo_infer_climate` | 11 | 12 |
@@ -182,8 +182,8 @@ the exact reproducible exception list.
 | Metric | Value |
 | --- | ---: |
 | Modules | 45 |
-| Python source files | 1046 |
-| Python test files | 832 |
+| Python source files | 1047 |
+| Python test files | 833 |
 | Repository README.md files | 875 |
 | Repository AGENTS.md files | 875 |
 

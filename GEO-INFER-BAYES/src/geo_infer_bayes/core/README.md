@@ -48,7 +48,7 @@ Core workspace within `GEO-INFER-BAYES`.
 
 ## Dependencies
 
-- `arviz>=0.23,<1`
+- `arviz>=0.23`
 - `matplotlib>=3.5.0`
 - `numpy>=1.24`
 - `pandas>=1.3.0`
