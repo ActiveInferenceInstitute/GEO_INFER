@@ -75,6 +75,25 @@ def test_posterior_dataset_requires_sample_dims() -> None:
         from_posterior_dataset(xr.Dataset({"mu": ("chain", np.ones(2))}))
 
 
+def test_summary_has_shared_columns_and_the_installed_interval_columns() -> None:
+    rng = np.random.default_rng(6)
+    draws = rng.normal(loc=2.0, size=(2, 200))
+    table = arviz_compat.summary(
+        from_posterior_draws({"mu": draws, "tau": rng.gamma(2.0, size=(2, 200))}),
+        var_names=["mu"],
+    )
+    assert list(table.index) == ["mu"]
+    shared = ["mean", "sd", "ess_bulk", "ess_tail", "r_hat", "mcse_mean", "mcse_sd"]
+    assert set(shared) <= set(table.columns)
+    interval = (
+        ["eti89_lb", "eti89_ub"]
+        if arviz_compat.USES_DATATREE
+        else ["hdi_3%", "hdi_97%"]
+    )
+    assert set(interval) <= set(table.columns)
+    assert float(table.loc["mu", "mean"]) == pytest.approx(draws.mean(), abs=0.01)
+
+
 def test_psis_weights_are_normalized_per_observation() -> None:
     rng = np.random.default_rng(42)
     log_likelihood = rng.normal(-1.0, 0.5, size=(500, 6))

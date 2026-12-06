@@ -24,6 +24,7 @@ from typing import Any, TypeAlias
 
 import arviz as az
 import numpy as np
+import pandas as pd
 import xarray as xr
 from scipy.special import logsumexp
 
@@ -41,6 +42,7 @@ __all__ = [
     "plot_posterior",
     "plot_trace",
     "psis_log_weights",
+    "summary",
 ]
 
 #: Major version of the installed ArviZ.
@@ -151,6 +153,31 @@ def from_posterior_dataset(posterior: xr.Dataset) -> Any:
     if USES_DATATREE:
         return xr.DataTree.from_dict({"posterior": posterior})
     return az.InferenceData(posterior=posterior)
+
+
+def summary(data: Any, var_names: Sequence[str] | None = None) -> pd.DataFrame:
+    """Tabulate posterior moments, intervals and convergence diagnostics.
+
+    ``mean``, ``sd``, ``ess_bulk``, ``ess_tail``, ``r_hat``, ``mcse_mean`` and
+    ``mcse_sd`` are columns under both ArviZ majors. The interval columns are
+    the installed ArviZ's defaults: ``hdi_3%`` and ``hdi_97%`` under 0.x,
+    ``eti89_lb`` and ``eti89_ub`` under 1.x.
+
+    Args:
+        data: An ArviZ container, see :func:`from_posterior_draws`.
+        var_names: Parameters to summarize; all when None.
+
+    Returns:
+        One row per parameter component.
+
+    Example:
+        >>> import numpy as np
+        >>> rng = np.random.default_rng(0)
+        >>> table = summary(from_posterior_draws({"mu": rng.normal(size=(2, 50))}))
+        >>> list(table.index)
+        ['mu']
+    """
+    return az.summary(data, var_names=_names(var_names))
 
 
 def psis_log_weights(
