@@ -99,7 +99,10 @@ recorded by its merge rather than by a local note:
   the shared reader instead of reading the pin itself — see the migration
   section above. Evidence: PR
   [#130](https://github.com/ActiveInferenceInstitute/GEO_INFER/pull/130), merge
-  `f58268693`.
+  `f58268693`. The pair pin has since advanced to `v5.2.1` (`1e00574e6`),
+  `v5.3.0` (`95e257f34`) and `v5.4.0`
+  (`e2bba8ae2bb5c656558a59cfa5927229f3f4e436`, `27a512978`, 2026-11-30);
+  [`.github/GNN.md`](.github/GNN.md) records the current pin.
 - **inferactively-pymdp.** `GEO-INFER-ACT` pins `inferactively-pymdp==1.0.5`
   (`GEO-INFER-ACT/pyproject.toml`) and `uv.lock` re-resolves only that package.
   `EXPECTED_PYMDP_VERSION`
