@@ -21,7 +21,7 @@
 
 ## Local Contents
 
-- `cascadia_interactive_map.html`
+- No direct tracked child entries.
 
 ## Validation
 

@@ -103,3 +103,11 @@ GEO-INFER-PLACE/locations/cascadia/config/*
 
 # Private agent verification state.
 /.omo/
+
+# Large generated example outputs: GitHub release large-outputs-v1 (scripts/fetch_release_assets.sh)
+/GEO-INFER-EXAMPLES/examples/climate_integration/spatial_microbiome_soil_climate/output/climate_analysis_results_20250620_154435.json
+/GEO-INFER-EXAMPLES/examples/climate_integration/spatial_microbiome_soil_climate/output/climate_analysis_results_20250620_154749.json
+/GEO-INFER-EXAMPLES/examples/climate_integration/spatial_microbiome_soil_climate/scripts/output/spatial_biological_integration_20250618_150016.html
+/GEO-INFER-EXAMPLES/examples/climate_integration/spatial_microbiome_soil_climate/scripts/output/spatial_biological_integration_20250618_150832.html
+/GEO-INFER-PLACE/locations/cascadia/generated/visualizations/interactive/cascadia_interactive_map.html
+/GEO-INFER-PLACE/locations/cascadia/output/visualizations/interactive/cascadia_interactive_map.html

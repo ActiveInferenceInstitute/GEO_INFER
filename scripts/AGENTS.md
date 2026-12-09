@@ -28,6 +28,7 @@
 - `manuscript_fig_verification_landscape.py`
 - `render_manuscript_pdf.py`
 - `z_generate_manuscript_variables.py`
+- `fetch_release_assets.sh`
 
 ## Validation
 

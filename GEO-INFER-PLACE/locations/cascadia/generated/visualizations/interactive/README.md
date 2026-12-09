@@ -4,7 +4,7 @@ Interactive workspace within `GEO-INFER-PLACE`.
 
 ## Contents
 
-- `cascadia_interactive_map.html`
+- No direct tracked child entries.
 
 ## Public Interface
 
