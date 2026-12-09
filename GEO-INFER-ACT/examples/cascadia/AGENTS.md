@@ -24,6 +24,7 @@
 - `data/`
 - `cascadia_homing.py`
 - `cascadia_study.py`
+- `local_check.py`
 - `plot_model_pairs.py`
 - `run_model_matrix.py`
 - `run_model_pair.py`
@@ -33,6 +34,7 @@
 - `study_explorer.py`
 - `study_figure.py`
 - `validate_study.py`
+- `AGENT_PROMPT.md`
 - `cascadia_homing.yaml`
 - `model_matrix_design.json`
 - `study_design.json`
@@ -44,6 +46,21 @@
 uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
 ```
 
+
+## Reference Run Custody
+
+- `local_check.py` is the acceptance check for this example; run it after any
+  change here. Its expected events (entry step 23, home step 26, lower bound 13)
+  come from `docs/cascadia_river_homing.md` and
+  `tests/integration/test_cascadia_river_homing.py`; change all three together
+  and only for a stated model change.
+- `data/` holds committed fixtures and retained study editions. Never rewrite
+  them to make a run pass; `--refresh-fixtures` needs a GNN checkout and is a
+  deliberate fixture update. Study and run outputs go to a new directory.
+- Keep `AGENT_PROMPT.md` aligned with the commands in `local_check.py` and the
+  install extras in `GEO-INFER-ACT/pyproject.toml`; a test checks both.
+- Keep claims at the strength of a finite illustrative model: no ecological,
+  float32 or Lean claim follows from a local run.
 
 ## Integration Notes
 
