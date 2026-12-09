@@ -1729,6 +1729,10 @@ them with `uv run python GEO-INFER-TEST/rewrite_readme_agents.py`.
 
 ## Validation
 
+Hosted GitHub Actions is currently unavailable for the Institute's GitHub organization (billing lock), so workflows do not run on push or pull request. The CI badge above therefore shows the last hosted run, not the
+current state. Run `uv run --frozen python scripts/gate.py all` (or the arms a
+change touches) locally on the exact commit; that output is the merge evidence.
+
 - Repository contracts: `uv run python GEO-INFER-TEST/validate_repo_contracts.py --strict-source-language --strict-import-smoke`
 - Documentation links and current-state claims: `uv run python GEO-INFER-TEST/validate_documentation.py --strict`
 - Syntax gate: `python -m compileall GEO-INFER-*/src GEO-INFER-*/examples`
