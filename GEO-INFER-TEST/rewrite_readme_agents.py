@@ -445,6 +445,29 @@ uv run --frozen python scripts/gate.py docs
 
 
 DIRECTORY_README_NOTES: dict[str, str] = {
+    "GEO-INFER-ACT/examples/cascadia": """
+## Run it
+
+An adult salmon returns from the Pacific up the lower Smith River to its natal
+stream, Rowdy Creek, sensing only a noisy habitat cue and a noisy natal-odor
+cue. The model is typed Python over real NHDPlus HR / H3 geometry, a GNN v1
+specification, and a pymdp 1.0.5 closed loop. Habitat and odor rules are
+declared assumptions, not parameters fitted to fish telemetry.
+
+```bash
+uv sync --package geo-infer-act --extra examples --extra gnn
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py
+```
+
+- `local_check.py` runs the example from its committed fixtures, compares it
+  with the documented reference events (entry at step 23, home at step 26,
+  proven lower bound 13), checks the figures and re-validates the retained
+  2026-10-12 seed study. It needs no GNN checkout or Lean toolchain.
+- [`AGENT_PROMPT.md`](AGENT_PROMPT.md) is one prompt that gets a coding agent
+  from a clean machine to a verified run and a plain-language report.
+- Full method, limits, study design and cross-repository ownership:
+  [`docs/cascadia_river_homing.md`](../../docs/cascadia_river_homing.md).
+""",
     "research/measurement-quality": """
 ## Synthetic measurement-quality probe
 
@@ -667,6 +690,22 @@ design before running it.
 }
 
 DIRECTORY_AGENT_NOTES: dict[str, str] = {
+    "GEO-INFER-ACT/examples/cascadia": """
+## Reference Run Custody
+
+- `local_check.py` is the acceptance check for this example; run it after any
+  change here. Its expected events (entry step 23, home step 26, lower bound 13)
+  come from `docs/cascadia_river_homing.md` and
+  `tests/integration/test_cascadia_river_homing.py`; change all three together
+  and only for a stated model change.
+- `data/` holds committed fixtures and retained study editions. Never rewrite
+  them to make a run pass; `--refresh-fixtures` needs a GNN checkout and is a
+  deliberate fixture update. Study and run outputs go to a new directory.
+- Keep `AGENT_PROMPT.md` aligned with the commands in `local_check.py` and the
+  install extras in `GEO-INFER-ACT/pyproject.toml`; a test checks both.
+- Keep claims at the strength of a finite illustrative model: no ecological,
+  float32 or Lean claim follows from a local run.
+""",
     "research/measurement-quality": """
 ## Probe Custody
 

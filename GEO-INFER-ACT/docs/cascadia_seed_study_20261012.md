@@ -71,7 +71,7 @@ uv run python -m zipfile -e \
   GEO-INFER-ACT/examples/cascadia/data/cascadia_seed_study_20261012.zip \
   GEO-INFER-ACT/examples/outputs/cascadia_retained_check
 uv run python GEO-INFER-ACT/examples/cascadia/validate_study.py \
-  GEO-INFER-ACT/examples/outputs/cascadia_retained_check/cascadia_seed_study_20261012_final \
+  GEO-INFER-ACT/examples/outputs/cascadia_retained_check/cascadia_seed_study_20261012_final
 ```
 
 This static check is not a new execution. Generate a new seed-study edition

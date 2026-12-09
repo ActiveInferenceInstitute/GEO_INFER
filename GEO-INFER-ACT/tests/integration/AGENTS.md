@@ -25,6 +25,7 @@
 - `test_bayeux_backend.py`
 - `test_cascadia_diagnostics.py`
 - `test_cascadia_explorer.py`
+- `test_cascadia_local_check.py`
 - `test_cascadia_river_homing.py`
 - `test_cascadia_study.py`
 - `test_cascadia_study_custody.py`
