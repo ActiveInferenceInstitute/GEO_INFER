@@ -21,7 +21,6 @@
 
 ## Local Contents
 
-- `output/`
 - `scripts/`
 - `DATA_LAYERS_VERIFIED.md`
 - `ENHANCEMENTS.md`
