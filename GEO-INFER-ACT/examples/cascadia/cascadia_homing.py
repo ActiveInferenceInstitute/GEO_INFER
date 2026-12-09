@@ -189,9 +189,36 @@ def export_with_gnn(
     gnn_python: Path,
     step_seconds: int,
 ) -> dict[str, Any]:
-    """Run GNN's strict exporter in GNN's environment and record its provenance."""
-    root = gnn_repo.resolve(strict=True)
+    """Run GNN's strict exporter in GNN's environment and record its provenance.
+
+    Raises ``RuntimeError`` naming the likely fix when the checkout or its
+    environment cannot run the exporter, instead of a bare subprocess failure.
+    """
+    try:
+        root = gnn_repo.resolve(strict=True)
+    except FileNotFoundError as error:
+        raise RuntimeError(f"--gnn-repo {gnn_repo} does not exist") from error
+    # Keep the venv interpreter's own path: resolving its symlink would run the
+    # base interpreter without the environment's packages.
+    gnn_python = Path(os.path.abspath(gnn_python))
+    if not gnn_python.is_file():
+        raise RuntimeError(f"--gnn-python {gnn_python} is not a file")
     environment = dict(os.environ, PYTHONPATH=str(root / "src"))
+    probe = subprocess.run(
+        [str(gnn_python), "-c", "import gnn.export.geo_infer"],
+        cwd=root,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    if probe.returncode != 0:
+        detail = (probe.stderr.strip().splitlines() or ["no error output"])[-1]
+        raise RuntimeError(
+            f"GNN's exporter does not import in {gnn_python}: {detail}. "
+            "Use a GNN checkout whose environment has its `geo-infer` extra "
+            "(in that checkout: uv sync --extra geo-infer)."
+        )
     command = [
         str(gnn_python),
         "-m",
@@ -205,7 +232,19 @@ def export_with_gnn(
         "--state-ids",
         str(state_ids),
     ]
-    subprocess.run(command, cwd=root, env=environment, check=True, timeout=300)
+    exported = subprocess.run(
+        command,
+        cwd=root,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    if exported.returncode != 0:
+        raise RuntimeError(
+            f"GNN's exporter failed with status {exported.returncode}:\n"
+            + (exported.stderr or exported.stdout).strip()[-2000:]
+        )
 
     def git(*arguments: str) -> str:
         return subprocess.check_output(
