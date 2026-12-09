@@ -4,7 +4,6 @@ Spatial Microbiome Soil Climate workspace within `GEO-INFER-EXAMPLES`.
 
 ## Contents
 
-- `output/`
 - `scripts/`
 - `DATA_LAYERS_VERIFIED.md`
 - `ENHANCEMENTS.md`
