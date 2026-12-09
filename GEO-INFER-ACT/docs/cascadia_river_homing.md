@@ -114,11 +114,16 @@ uv sync --package geo-infer-act --extra examples --extra gnn
 uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py
 ```
 
-`local_check.py` runs the example from its committed fixtures, compares the run
-with the reference events below (entry at step 23, home at step 26, a proven
-lower bound of 13), checks the figures and re-validates the retained 2026-10-12
-seed study. It exits 0 only when every stage passes. The `gnn` extra provides
-`geo_infer_time`, which `run_gnn_inference` imports. To hand the whole setup to a
+`local_check.py` first runs a `preflight` stage (Python version, every
+third-party package, the exact pymdp version, the retained archive and a
+writable output directory), so a missing dependency stops with the install
+command rather than an import traceback. It then runs the example from its
+committed fixtures, compares the run with the reference events below (entry at
+step 23, home at step 26, a proven lower bound of 13), checks the figures and
+re-validates the retained 2026-10-12 seed study. It exits 0 only when every
+stage passes, and a rerun into the same `--output` is safe. The `gnn` extra
+provides `geo_infer_time`, which `run_gnn_inference` imports. Without `ffmpeg`
+only the optional MP4 is skipped. To hand the whole setup to a
 coding agent, paste the prompt in
 [`examples/cascadia/AGENT_PROMPT.md`](../examples/cascadia/AGENT_PROMPT.md).
 
@@ -134,6 +139,12 @@ uv run python GEO-INFER-ACT/examples/cascadia/cascadia_homing.py \
   --gnn-python ../Generalized_Notation_Notation/.venv/bin/python \
   --refresh-fixtures
 ```
+
+`--gnn-repo` is your clone of GNN (any path; it need not be a sibling) and
+`--gnn-python` the interpreter of that clone's own environment, which needs
+GNN's `geo-infer` extra (`uv sync --extra geo-infer` in the GNN checkout). A
+missing checkout, interpreter or extra stops with that instruction instead of a
+subprocess traceback. Relative paths are read from the working directory.
 
 Without `--gnn-repo` the run refuses stale fixtures: the compiled source,
 state IDs and sidecar must match the committed bytes, and the artifact must

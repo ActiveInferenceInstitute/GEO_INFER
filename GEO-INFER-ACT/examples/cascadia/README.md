@@ -91,7 +91,9 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py
 - `local_check.py` runs the example from its committed fixtures, compares it
   with the documented reference events (entry at step 23, home at step 26,
   proven lower bound 13), checks the figures and re-validates the retained
-  2026-10-12 seed study. It needs no GNN checkout or Lean toolchain.
+  2026-10-12 seed study. It needs no GNN checkout or Lean toolchain. Its
+  `preflight` stage turns a missing package, wrong pymdp version or damaged
+  checkout into the install command instead of a traceback.
 - [`AGENT_PROMPT.md`](AGENT_PROMPT.md) is one prompt that gets a coding agent
   from a clean machine to a verified run and a plain-language report.
 - Full method, limits, study design and cross-repository ownership:

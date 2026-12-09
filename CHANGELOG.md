@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   coding agent from a clean machine to a verified run. The documented install is
   `uv sync --package geo-infer-act --extra examples --extra gnn`; without the
   `gnn` extra the run stops on a missing `geo_infer_time`.
+- `local_check.py` begins with a `preflight` stage that checks the Python
+  version, every third-party import, the exact pymdp 1.0.5 distribution, the
+  retained archive and a writable output directory, and names the install
+  command when one fails. Its tests cover a missing ffmpeg, a rerun into the
+  same output and a failed preflight.
 
 ### Changed
 
@@ -75,6 +80,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `cascadia_homing.export_with_gnn` (the optional `--gnn-repo` re-export, also
+  used by `cascadia_study.py`) probes GNN's exporter in the given interpreter
+  first. A missing checkout, interpreter or GNN `geo-infer` extra now raises a
+  `RuntimeError` naming the fix, rather than a bare `CalledProcessError`, and a
+  relative `--gnn-python` no longer re-resolves inside the GNN checkout.
 - BAYES `PosteriorAnalysis` reads a single-chain pooled `(n_draws, k)` vector
   parameter as one chain of `n_draws` draws. It had been passed to ArviZ 0.x
   unchanged, which read it as `n_draws` chains of `k` draws, so its summary
