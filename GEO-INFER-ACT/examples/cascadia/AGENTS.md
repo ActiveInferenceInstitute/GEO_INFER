@@ -59,6 +59,9 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
   deliberate fixture update. Study and run outputs go to a new directory.
 - Keep `AGENT_PROMPT.md` aligned with the commands in `local_check.py` and the
   install extras in `GEO-INFER-ACT/pyproject.toml`; a test checks both.
+- `local_check.py` imports the example only after `preflight` passes; add any
+  new third-party import to `REQUIRED_IMPORTS`. `export_with_gnn` probes the
+  GNN interpreter first and raises a `RuntimeError` naming the fix.
 - Keep claims at the strength of a finite illustrative model: no ecological,
   float32 or Lean claim follows from a local run.
 

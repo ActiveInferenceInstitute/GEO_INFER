@@ -9,6 +9,10 @@ GNN checkout and no Lean toolchain is needed.
 
 Stages:
 
+0. ``preflight``: the Python version, the third-party packages, the exact
+   pymdp version, the retained archive and a writable output directory. A
+   missing dependency stops here with the one command that installs it, not
+   with an import traceback;
 1. ``homing``: ``cascadia_homing.run`` (compile, GNN source, pymdp closed loop,
    analysis, figures) with the configured process seed 7;
 2. ``reference_events``: the fish enters Rowdy Creek at step 23 and reaches home
@@ -29,16 +33,17 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable, Sequence
+import importlib
+import importlib.metadata
+import importlib.util
 import json
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 import time
 from typing import Any
 import zipfile
-
-import cascadia_homing
-import validate_study
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 RETAINED_ARCHIVE = EXAMPLE_DIR / "data" / "cascadia_seed_study_20261012.zip"
@@ -59,11 +64,86 @@ REQUIRED_FIGURES = (
     "belief_animation.gif",
 )
 OPTIONAL_FIGURES = ("belief_animation.mp4",)
+MINIMUM_PYTHON = (3, 11)
+INSTALL_COMMAND = "uv sync --package geo-infer-act --extra examples --extra gnn"
+# Import name -> distribution, for every third-party package the run imports.
+REQUIRED_IMPORTS = (
+    ("numpy", "numpy"),
+    ("yaml", "pyyaml"),
+    ("h3", "h3"),
+    ("matplotlib", "matplotlib"),
+    ("pydantic", "pydantic (extra: examples)"),
+    ("pymdp", "inferactively-pymdp"),
+    ("geo_infer_time", "geo-infer-time (extra: gnn)"),
+    ("geo_infer_act", "geo-infer-act"),
+)
 
 
 def default_output() -> Path:
     """A new directory under the system temporary root; nothing tracked is written."""
     return Path(tempfile.gettempdir()) / "cascadia_local_check"
+
+
+def preflight_problems(
+    *,
+    python_version: tuple[int, ...] = tuple(sys.version_info[:3]),
+    find_spec: Callable[[str], Any] = importlib.util.find_spec,
+    archive: Path = RETAINED_ARCHIVE,
+    config: Path = EXAMPLE_DIR / "cascadia_homing.yaml",
+) -> list[str]:
+    """Why the run cannot start on this machine; empty when it can.
+
+    Checks only what an install or checkout can get wrong, so that the failure
+    names the fix. The pymdp version check imports ``geo_infer_act`` and runs
+    only after every package is present.
+    """
+    problems: list[str] = []
+    if python_version[:2] < MINIMUM_PYTHON:
+        found = ".".join(map(str, python_version))
+        problems.append(
+            f"Python {found} is too old; this example needs "
+            f"{'.'.join(map(str, MINIMUM_PYTHON))} or newer"
+        )
+    missing = []
+    for module, distribution in REQUIRED_IMPORTS:
+        try:
+            present = find_spec(module) is not None
+        except (ImportError, ValueError):
+            present = False
+        if not present:
+            missing.append(f"missing Python package {module!r} ({distribution})")
+    problems.extend(missing)
+    if missing:
+        problems.append(
+            f"install it with `{INSTALL_COMMAND}` and run with `uv run --no-sync`"
+        )
+    else:
+        try:
+            adapter = importlib.import_module("geo_infer_act.utils.pymdp_adapter")
+            adapter.validate_pymdp_version()
+        except importlib.metadata.PackageNotFoundError:
+            problems.append("inferactively-pymdp is not installed as a distribution")
+        except (ImportError, RuntimeError) as error:
+            problems.append(f"{error}; reinstall with `{INSTALL_COMMAND}`")
+    if not config.is_file():
+        problems.append(f"missing example config {config.name}; is the clone complete?")
+    if not zipfile.is_zipfile(archive):
+        problems.append(
+            f"retained archive {archive.name} is missing or not a zip file; "
+            "re-clone the repository"
+        )
+    return problems
+
+
+def output_problems(output: Path) -> list[str]:
+    """Why ``output`` cannot be created and written; empty when it can."""
+    try:
+        output.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=output):
+            pass
+    except OSError as error:
+        return [f"cannot write to the output directory {output}: {error}"]
+    return []
 
 
 def reference_event_problems(
@@ -107,7 +187,6 @@ def extract_retained(destination: Path) -> Path:
 
 def run_check(output: Path, *, figures: bool = True) -> dict[str, Any]:
     """Run every stage into ``output``; return the report."""
-    output.mkdir(parents=True, exist_ok=True)
     stages: list[dict[str, Any]] = []
     state: dict[str, Any] = {}
 
@@ -126,7 +205,12 @@ def run_check(output: Path, *, figures: bool = True) -> dict[str, Any]:
             }
         )
 
+    def preflight() -> list[str]:
+        return [*preflight_problems(), *output_problems(output)]
+
     def homing() -> list[str]:
+        import cascadia_homing
+
         state["manifest"] = cascadia_homing.run(
             cascadia_homing.DEFAULT_CONFIG, output / "homing", figures=figures
         )
@@ -146,15 +230,19 @@ def run_check(output: Path, *, figures: bool = True) -> dict[str, Any]:
         return figure_problems(folder)
 
     def retained_study() -> list[str]:
+        import validate_study
+
         edition = extract_retained(output / "retained")
         return list(validate_study.validate_study(edition))
 
-    stage("homing", homing)
+    stage("preflight", preflight)
     if stages[-1]["passed"]:
-        stage("reference_events", reference_events)
-        if figures:
-            stage("figures", figure_files)
-    stage("retained_study", retained_study)
+        stage("homing", homing)
+        if stages[-1]["passed"]:
+            stage("reference_events", reference_events)
+            if figures:
+                stage("figures", figure_files)
+        stage("retained_study", retained_study)
     report = {
         "schema_version": "geo-infer-act/cascadia-local-check/1",
         "passed": all(item["passed"] for item in stages),
@@ -162,9 +250,13 @@ def run_check(output: Path, *, figures: bool = True) -> dict[str, Any]:
         "optional_files_present": state.get("optional", []),
         "stages": stages,
     }
-    (output / "local_check.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
-    )
+    try:
+        (output / "local_check.json").write_text(
+            json.dumps(report, indent=2) + "\n", encoding="utf-8"
+        )
+        report["report_written"] = True
+    except OSError:
+        report["report_written"] = False
     return report
 
 
@@ -176,9 +268,12 @@ def render(report: dict[str, Any]) -> str:
     ]
     for item in report["stages"]:
         lines.extend(f"      - {problem}" for problem in item["problems"])
-    lines.append(
-        f"{'PASSED' if report['passed'] else 'FAILED'}: report at {report['output']}/local_check.json"
+    where = (
+        f"report at {report['output']}/local_check.json"
+        if report.get("report_written")
+        else "report not written"
     )
+    lines.append(f"{'PASSED' if report['passed'] else 'FAILED'}: {where}")
     return "\n".join(lines)
 
 

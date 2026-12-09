@@ -23,24 +23,33 @@ step passed without its output; if a step fails, stop, show the command and its
 full error, diagnose from GEO-INFER-ACT/docs/cascadia_river_homing.md, and say
 what you could not verify.
 
-1. Prerequisites. Need: git, curl, and internet access to GitHub and PyPI.
-   If `uv` is missing, install it (curl -LsSf https://astral.sh/uv/install.sh | sh)
-   and make sure it is on PATH. ffmpeg is optional (it only adds an MP4).
+1. Prerequisites. Need: git, curl, and internet access to GitHub and PyPI, on
+   macOS or Linux (on Windows use WSL). uv provisions Python itself.
+   If `uv` is missing, install it (curl -LsSf https://astral.sh/uv/install.sh | sh),
+   then put it on PATH for this shell (export PATH="$HOME/.local/bin:$PATH") and
+   confirm it with `uv --version`. ffmpeg is optional (it only adds an MP4).
+   The first install downloads JAX and pymdp (jaxlib alone is about 370 MB), so
+   allow several minutes and enough free disk.
 
 2. Get the code:
    git clone --depth 1 https://github.com/ActiveInferenceInstitute/geo_infer
    cd geo_infer
+   If a geo_infer directory already exists here, clone into a new directory name
+   instead of reusing or deleting it.
 
 3. Install only what this example needs (uv provisions Python):
    uv sync --package geo-infer-act --extra examples --extra gnn
 
 4. Run the one-command check from the repository root:
    uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --output cascadia_outputs
-   Expect, in about one minute: PASS lines for homing, reference_events, figures
-   and retained_study, then "PASSED", exit status 0. It compiles the typed H3
-   network from the retained NHDPlus HR flow lines, runs the pymdp closed loop,
-   compares the run with the documented reference events, and re-validates the
-   retained 2026-10-12 seed study.
+   Expect, in about one minute: PASS lines for preflight, homing,
+   reference_events, figures and retained_study, then "PASSED", exit status 0.
+   It compiles the typed H3 network from the retained NHDPlus HR flow lines,
+   runs the pymdp closed loop, compares the run with the documented reference
+   events, and re-validates the retained 2026-10-12 seed study.
+   If preflight FAILS it lists what is missing; run the install command it
+   prints from the repository root (never pip install into the system Python),
+   then run this step again. Repeating the run into the same directory is safe.
 
 5. Report. Show the PASS/FAIL table. Then read cascadia_outputs/homing/summary.json
    and explain in plain words: the step at which the fish entered Rowdy Creek
@@ -79,3 +88,18 @@ what you could not verify.
   trajectory and the homing events do not change.
 - Outputs go to the directory you name. The default is a temporary directory,
   so a bare run leaves no trace in the checkout.
+- `preflight` runs first and stops the run before any import can fail. It
+  checks Python 3.11 or newer, every third-party package the run imports, the
+  exact pymdp version, the retained archive, and that the output directory is
+  writable. A failure names the missing piece and the install command.
+
+## If it fails
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `uv: command not found` | Run `export PATH="$HOME/.local/bin:$PATH"` after installing uv, or open a new shell. |
+| `preflight` lists missing packages or a pymdp version other than 1.0.5 | Run the step 3 command from the repository root, then step 4 with `uv run --no-sync`. |
+| `retained archive ... not a zip file` | The checkout is damaged or incomplete; clone again. |
+| `cannot write to the output directory` | Pass `--output` a directory you can create and write. |
+| `reference_events` fails | The model, the fixtures or the pymdp/JAX build changed. Report the table; never edit `data/` to make it pass. |
+| A `--gnn-repo` re-export reports that GNN's exporter does not import | Optional workflow only. The GNN checkout's environment needs its `geo-infer` extra: run `uv sync --extra geo-infer` in that checkout. |

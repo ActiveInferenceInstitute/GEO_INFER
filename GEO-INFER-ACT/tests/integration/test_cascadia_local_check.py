@@ -12,6 +12,16 @@ import pytest
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples/cascadia"
 
 
+def load_example(name: str):
+    """A sibling example module loaded from its file, as the example runs it."""
+    spec = importlib.util.spec_from_file_location(name, EXAMPLE / f"{name}.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 @pytest.fixture(scope="module")
 def local_check():
     """``local_check.py`` loaded from its file, with its sibling imports resolvable."""
@@ -71,12 +81,14 @@ def test_missing_and_empty_figures_are_reported(local_check, tmp_path):
 
 
 def test_retained_edition_validates_and_tampering_is_caught(local_check, tmp_path):
+    validate_study = load_example("validate_study")
+
     edition = local_check.extract_retained(tmp_path / "retained")
-    assert local_check.validate_study.validate_study(edition) == ()
+    assert validate_study.validate_study(edition) == ()
 
     summary = edition / "summary.json"
     summary.write_bytes(summary.read_bytes() + b" ")
-    assert local_check.validate_study.validate_study(edition)
+    assert validate_study.validate_study(edition)
 
 
 def test_command_runs_the_example_and_writes_a_passing_report(local_check, tmp_path):
@@ -85,6 +97,7 @@ def test_command_runs_the_example_and_writes_a_passing_report(local_check, tmp_p
     report = json.loads((output / "local_check.json").read_text(encoding="utf-8"))
     assert report["passed"] is True
     assert [stage["stage"] for stage in report["stages"]] == [
+        "preflight",
         "homing",
         "reference_events",
         "retained_study",
@@ -121,6 +134,9 @@ def test_agent_prompt_commands_match_the_repository(local_check):
         "git clone --depth 1 https://github.com/ActiveInferenceInstitute/geo_infer"
         in prompt
     )
+    assert local_check.INSTALL_COMMAND in prompt
+    extras_in_install = set(re.findall(r"--extra (\w+)", local_check.INSTALL_COMMAND))
+    assert extras_in_install <= extras
     expected = local_check.EXPECTED_EVENTS
     assert f"(expected {expected['entered_natal_step']}," in prompt
     assert f"(expected {expected['reached_home_step']})" in prompt
