@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The Cascadia river-homing ("Homeward") example has a one-command local check,
+  `GEO-INFER-ACT/examples/cascadia/local_check.py`, that runs it from the
+  committed fixtures, asserts the documented reference events, checks the
+  figures and re-validates the retained 2026-10-12 seed study, and a single
+  copy-paste agent prompt, `examples/cascadia/AGENT_PROMPT.md`, that takes a
+  coding agent from a clean machine to a verified run. The documented install is
+  `uv sync --package geo-infer-act --extra examples --extra gnn`; without the
+  `gnn` extra the run stops on a missing `geo_infer_time`.
+
 ### Changed
 
 - Repository documentation under `docs/` is organized by task. `docs/README.md`

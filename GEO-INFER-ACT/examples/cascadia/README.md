@@ -7,6 +7,7 @@ Cascadia workspace within `GEO-INFER-ACT`.
 - `data/`
 - `cascadia_homing.py`
 - `cascadia_study.py`
+- `local_check.py`
 - `plot_model_pairs.py`
 - `run_model_matrix.py`
 - `run_model_pair.py`
@@ -16,6 +17,7 @@ Cascadia workspace within `GEO-INFER-ACT`.
 - `study_explorer.py`
 - `study_figure.py`
 - `validate_study.py`
+- `AGENT_PROMPT.md`
 - `cascadia_homing.yaml`
 - `model_matrix_design.json`
 - `study_design.json`
@@ -72,6 +74,28 @@ Cascadia workspace within `GEO-INFER-ACT`.
 uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
 ```
 
+
+## Run it
+
+An adult salmon returns from the Pacific up the lower Smith River to its natal
+stream, Rowdy Creek, sensing only a noisy habitat cue and a noisy natal-odor
+cue. The model is typed Python over real NHDPlus HR / H3 geometry, a GNN v1
+specification, and a pymdp 1.0.5 closed loop. Habitat and odor rules are
+declared assumptions, not parameters fitted to fish telemetry.
+
+```bash
+uv sync --package geo-infer-act --extra examples --extra gnn
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py
+```
+
+- `local_check.py` runs the example from its committed fixtures, compares it
+  with the documented reference events (entry at step 23, home at step 26,
+  proven lower bound 13), checks the figures and re-validates the retained
+  2026-10-12 seed study. It needs no GNN checkout or Lean toolchain.
+- [`AGENT_PROMPT.md`](AGENT_PROMPT.md) is one prompt that gets a coding agent
+  from a clean machine to a verified run and a plain-language report.
+- Full method, limits, study design and cross-repository ownership:
+  [`docs/cascadia_river_homing.md`](../../docs/cascadia_river_homing.md).
 
 ## Documentation Notes
 

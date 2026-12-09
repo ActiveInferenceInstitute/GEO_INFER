@@ -106,7 +106,23 @@ the export provenance record (GNN revision, command and digests).
 
 ## Running it
 
-From the repository root:
+Install what the example needs, then run the one-command check. It needs no GNN
+checkout and no Lean toolchain, and takes about a minute:
+
+```bash
+uv sync --package geo-infer-act --extra examples --extra gnn
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py
+```
+
+`local_check.py` runs the example from its committed fixtures, compares the run
+with the reference events below (entry at step 23, home at step 26, a proven
+lower bound of 13), checks the figures and re-validates the retained 2026-10-12
+seed study. It exits 0 only when every stage passes. The `gnn` extra provides
+`geo_infer_time`, which `run_gnn_inference` imports. To hand the whole setup to a
+coding agent, paste the prompt in
+[`examples/cascadia/AGENT_PROMPT.md`](../examples/cascadia/AGENT_PROMPT.md).
+
+The example alone, from the repository root:
 
 ```bash
 # From the committed artifact (checks that every fixture is fresh first)
@@ -195,10 +211,12 @@ too strong, and a wrong posterior. Each is rejected by Lean.
 ## Checks
 
 ```bash
-uv run python -m pytest GEO-INFER-ACT/tests/unit/test_h3_flow_network.py \
+uv sync --package geo-infer-act --extra examples --extra gnn --extra dev --extra integrations
+uv run --no-sync python -m pytest GEO-INFER-ACT/tests/unit/test_h3_flow_network.py \
   GEO-INFER-ACT/tests/unit/test_gnn_spec.py \
   GEO-INFER-ACT/tests/unit/test_efe_decomposition.py \
-  GEO-INFER-ACT/tests/integration/test_cascadia_river_homing.py -q
+  GEO-INFER-ACT/tests/integration/test_cascadia_river_homing.py \
+  GEO-INFER-ACT/tests/integration/test_cascadia_local_check.py -q
 ```
 
 The GNN-side tests (`tests/export/test_geo_infer_cascadia.py` in the GNN
