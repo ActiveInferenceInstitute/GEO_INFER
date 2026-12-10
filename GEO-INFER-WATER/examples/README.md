@@ -6,11 +6,16 @@ Examples workspace within `GEO-INFER-WATER`.
 
 - `__init__.py`
 - `basic_water_analysis.py`
+- `flood_warning_zones.py`
 - `water_quality_monitoring.py`
 
 ## Public Interface
 
 - `basic_water_analysis.py:main` (function)
+- `flood_warning_zones.py:synthetic_counts` (function)
+- `flood_warning_zones.py:compare_resolutions` (function)
+- `flood_warning_zones.py:save_figure` (function)
+- `flood_warning_zones.py:main` (function)
 - `water_quality_monitoring.py:main` (function)
 
 ## Module Metadata

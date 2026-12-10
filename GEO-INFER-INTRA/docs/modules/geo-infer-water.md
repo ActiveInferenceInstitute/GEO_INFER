@@ -60,6 +60,8 @@ the declared package extra rather than by omitting its tests.
 - [Example source: __init__.py](../../../GEO-INFER-WATER/examples/__init__.py)
 - [Example source: basic_water_analysis.py](../../../GEO-INFER-WATER/examples/basic_water_analysis.py)
 
+To quantify the effect of pooling gauges into reporting zones, compare the minimum warning loss on the same historical counts at each spatial resolution. [Worked example and figure](../../../docs/guides/flood-warning-zones.md)
+
 See the [cross-module integration guide](../../../GEO-INFER-EXAMPLES/docs/INTEGRATION_GUIDE.md)
 for actual DATA, SPACE, TIME, BAYES, and ACT composition checks.
 
