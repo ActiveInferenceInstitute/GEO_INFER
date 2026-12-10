@@ -157,6 +157,12 @@ Where:
 - `γ` is precision (inverse temperature)
 - `G(π)` is expected free energy of policy π
 
+When the agent also has a habit prior `E(π)` over policies, as pymdp's `Agent`
+and the [Homeward example](cascadia_river_homing.md) do, the policy posterior is
+`q(π) = σ(ln E(π) − γ × G(π))`: the habit prior adds `ln E(π)` to the score, and
+the policy with the highest `q(π)` need not be the one with the lowest `G(π)`.
+pymdp's `Agent` defaults to `γ = 1`.
+
 ### Action Selection
 
 ```python

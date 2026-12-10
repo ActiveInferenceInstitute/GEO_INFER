@@ -65,7 +65,7 @@ correspond to FEP_Formal constructs as follows:
 | `F` | Variational free energy, `F = complexity − accuracy` | Variational free energy as surprisal plus KL (`fep-002`), the variational upper bound (`fep-001`), surprise/self-information (`fep-011`), KL laws (`fep-014`) |
 | `G` | Expected free energy | EFE as pragmatic cost minus epistemic value in `fep-021`; discounted pragmatic cost input (`fep-003`); expected information gain via measure KL (`fep-041`) |
 | `γ` | Precision / inverse temperature in `p(π) = σ(−γ·G(π))` | Boltzmann–Gibbs inverse-temperature weighting (`fep-031`); entropy-regularized policy cost (`fep-012`) |
-| `π` | Policy (action sequence) | Finite policy set with deterministic argmin layer (`fep-008`) and stochastic softmax layer (`fep-028`) |
+| `π` | Policy (action sequence) | Finite policy set with deterministic argmin layer (`fep-008`) and stochastic softmax layer (`fep-028`); neither covers a habit prior `E(π)` (see the note after the second table) |
 
 ## Implemented-construct mapping
 
@@ -87,7 +87,15 @@ The canonical yaml also anchors three constructs added with the
 | --- | --- | --- |
 | Risk as KL divergence of predicted outcomes from `softmax(C)` | `core/efe_decomposition.py` `one_step_policy_terms()` | `fep-014` (KL nonnegativity and zero characterization) |
 | Preference law from log-preferences | `core/efe_decomposition.py` `preference_law()` | `fep-031` (finite Boltzmann–Gibbs weights normalize) |
-| Deterministic choice of the best one-step policy | `runners/closed_loop.py` `run_closed_loop()` | `fep-008` (a finite nonempty policy set attains a minimum) |
+| Deterministic choice of the lowest-EFE one-step policy | `runners/closed_loop.py` `run_closed_loop()` | `fep-008` (a finite nonempty policy set attains a minimum) |
+
+The Cascadia ("Homeward") run does not use that choice rule. Its pymdp `Agent`
+selects the most probable action under `q(π) = σ(ln E(π) − γ × G(π))` with a
+habit prior `E` and `γ = 1`, so the action taken is not always the minimizer of
+`G` and `fep-008` does not describe it. No catalogue row covers a habit prior,
+and the Cascadia slice below concerns the exported finite model, not a
+GEO-INFER code path. See
+[the Homeward guide](../../docs/examples/homeward/06-active-inference-in-homeward.md).
 
 Separately from these catalogue rows, the FEP_Formal slice
 `fep_formal/specs/cascadia-geo-act-proof/` (prose path) proves instance-level

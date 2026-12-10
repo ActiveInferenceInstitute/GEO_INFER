@@ -1032,3 +1032,23 @@ def test_the_glossary_points_to_a_real_docs_page(page: str) -> None:
     pointer = "docs/examples/homeward/README.md"
     assert pointer in page
     assert (EXAMPLE.parents[2] / pointer).is_file()
+
+
+def test_readout_explains_when_the_habit_prior_overrides_the_lowest_efe(
+    page: str,
+) -> None:
+    """The action taken is the most probable one; the page says so when it is not the EFE minimum."""
+    assert 'id="ro-why"' in page and "function whyThisAction(step)" in page
+    assert "const EFE_TIE = 0.0005" in page
+    assert "the habit prior E decides" in page and "the habit prior E weights" in page
+    data = embedded(page)["steps"]
+    for step, policies in enumerate(data["policies"]):
+        taken = data["action"][step]
+        probabilities = [item["probability"] for item in policies]
+        assert taken == probabilities.index(max(probabilities))
+    lowest = [
+        policies[data["action"][step]]["efe"] - min(item["efe"] for item in policies)
+        < 0.0005
+        for step, policies in enumerate(data["policies"])
+    ]
+    assert 0 < sum(lowest) < len(lowest)

@@ -191,7 +191,7 @@ The module's own list, [`references.md`](../../../GEO-INFER-ACT/docs/references.
 3. Parr, T., Pezzulo, G., & Friston, K. J. (2022). *Active Inference: The Free Energy Principle in Mind, Brain, and Behavior*. MIT Press.
 4. Da Costa, L., Parr, T., Sajid, N., Veselic, S., Neacsu, V., & Friston, K. (2020). Active inference on discrete state-spaces: A synthesis. *Journal of Mathematical Psychology*, 99, 102447.
 
-For the library that scores policies, the repository points to the pymdp project at `https://github.com/infer-actively/pymdp` and requires `inferactively-pymdp==1.0.5`. The library is described in Heins, C., Millidge, B., Demekas, D., Klein, B., Friston, K., Couzin, I. D., & Tschantz, A. (2022). pymdp: A Python library for active inference in discrete state spaces. *Journal of Open Source Software*. That paper is not in `references.md`.
+For the library that scores policies, the repository points to the pymdp project at `https://github.com/infer-actively/pymdp` and requires `inferactively-pymdp==1.0.5`. The library is described in Heins, C., Millidge, B., Demekas, D., Klein, B., Friston, K., Couzin, I. D., & Tschantz, A. (2022). pymdp: A Python library for active inference in discrete state spaces. *Journal of Open Source Software*, 7(73), 4098, [doi:10.21105/joss.04098](https://doi.org/10.21105/joss.04098). It is also listed in the ACT [references](../../../GEO-INFER-ACT/docs/references.md).
 
 Page [11](11-extending-and-experiments.md) mentions deeper temporal models as an idea. The repository's list cites Champion, T., Bowman, H., & Grześ, M. (2022). Branching Time Active Inference with Bayesian Filtering. *Neural Computation*, 34(10), 2132-2172, in that area. Homeward does not use it.
 

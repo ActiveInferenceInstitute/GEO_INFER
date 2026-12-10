@@ -61,7 +61,7 @@ and say what you could not verify.
 4. Run the check from the repository root. Everything goes under cascadia_outputs
    inside the clone, and the last line of output is one JSON object:
    uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --output cascadia_outputs --json
-   In about one minute it prints one PASS or FAIL line per stage (preflight,
+   In one to two minutes it prints one PASS or FAIL line per stage (preflight,
    homing, reference_events, gnn_provenance, figures, retained_study, dashboard),
    then PASSED or FAILED. It compiles the typed H3 network from the retained
    NHDPlus HR flow lines, runs the pymdp closed loop, compares the run with the
@@ -120,7 +120,9 @@ and say what you could not verify.
      main stem, natal stream), with the steps at which it left the sea, entered
      the natal stream and reached home (closed_loop.json and domain.json).
      Typed H3 network map: the cells of the lower Smith River coloured by role,
-     and that the step slider moves the fish's belief and true position.
+     and that the step slider moves the fish's belief and true position. At step
+     26, read the sentence under the policy table: it says whether the action
+     taken has the lowest expected free energy or the habit prior decided.
      How the fish decides, one step at a time: the six moves in your own words
      (cell, cue, belief update, expected-free-energy scoring, habit prior,
      action).
@@ -153,7 +155,9 @@ and say what you could not verify.
 
 - `--extra examples` adds Pydantic 2 for the study inputs; `--extra gnn`
   provides `geo_infer_time`, which `run_gnn_inference` imports. Without
-  `--extra gnn` the run stops with `No module named 'geo_infer_time'`. The
+  `--extra gnn` the check's preflight stops with exit status 2 and prints the
+  install command; calling `cascadia_homing.py` directly raises
+  `No module named 'geo_infer_time'`. The
   example's own tests need more extras (`--extra dev --extra integrations`); they
   are listed in [`docs/cascadia_river_homing.md`](../../docs/cascadia_river_homing.md)
   and are not part of this prompt.
