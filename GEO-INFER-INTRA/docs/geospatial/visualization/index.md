@@ -16,8 +16,8 @@ client boundary.
 
 ## Implemented visualization entry points
 
-- `geo_infer_space.core.visualization_engine.VisualizationEngine`
-- `geo_infer_space.backends.h3.visualization.H3Visualization`
+- `geo_infer_space.core.visualization_engine.InteractiveVisualizationEngine`
+- `geo_infer_space.backends.h3.visualization.H3MapVisualizer`
 - `geo_infer_place.core.visualization_engine.InteractiveVisualizationEngine`
 - `geo_infer_place.core.unified_backend.CascadianAgriculturalH3Backend`
 - `geo_infer_space.core.geolibre_projects` — deterministic `.geolibre.json`

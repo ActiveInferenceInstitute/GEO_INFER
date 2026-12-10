@@ -88,10 +88,11 @@ for behavior tests.
 
 ## CLI entry points
 
-`GEO-INFER-TEST/pyproject.toml` declares no `[project.scripts]`: there are no
-`geo-test`, `geo-test-runner`, or `geo-test-report` console commands. The
-command surface is the module's own scripts, run through the shared workspace
-interpreter:
+`GEO-INFER-TEST/pyproject.toml` declares one console script,
+`geo-infer-profile` (the profiling CLI); there are no `geo-test`,
+`geo-test-runner`, or `geo-test-report` console commands. The test and
+validation command surface is the module's own scripts, run through the shared
+workspace interpreter:
 
 ```bash
 uv run python GEO-INFER-TEST/run_unified_tests.py --list-modules

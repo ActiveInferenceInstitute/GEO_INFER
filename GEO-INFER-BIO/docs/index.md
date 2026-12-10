@@ -31,7 +31,7 @@ from geo_infer_bio import SequenceAnalyzer
 
 analyzer = SequenceAnalyzer()
 
-records = analyzer.load_sequence("sequences.fasta")   # SeqRecord or list[SeqRecord]
+records = analyzer.load_sequence("sequences.fasta")   # list[SeqRecord]
 gc = analyzer.calculate_gc_content(records[0].seq)    # percent, 0-100
 motifs = analyzer.find_motifs(records[0].seq, motif_length=6)  # repeated motifs -> positions
 regions = analyzer.predict_coding_regions(records[0].seq)      # ORF frames

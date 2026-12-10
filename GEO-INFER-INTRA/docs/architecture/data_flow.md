@@ -1,4 +1,12 @@
 # Data Flow Diagram
+
+> **Historical assessment document.** The INTRA services, stores, and event
+> routing below are not part of the current checkout, and the diagrams were
+> truncated during an earlier conversion. `GEO-INFER-INTRA` currently ships the
+> `geo_infer_intra` documentation and preview package; cross-module data flow
+> contracts are described in [index.md](index.md) and
+> [cross_module_interaction.md](cross_module_interaction.md).
+
 This document illustrates the data flows within the GEO-INFER-INTRA system and between GEO-INFER-INTRA and other components of the GEO-INFER framework.
 
 ## System-Level Data Flow

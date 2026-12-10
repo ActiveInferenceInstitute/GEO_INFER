@@ -12,7 +12,7 @@ coordinates are WGS84 degrees.
 ```python
 import h3
 
-cell = h3.latlng_to_cell(45.5231, -122.6765, resolution=9)
+cell = h3.latlng_to_cell(45.5231, -122.6765, 9)
 assert h3.get_resolution(cell) == 9
 parent = h3.cell_to_parent(cell, 7)
 children = h3.cell_to_children(parent, 9)

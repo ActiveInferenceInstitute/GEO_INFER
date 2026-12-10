@@ -83,7 +83,8 @@ Key H3 concepts:
 
 - **Resolution**: 0 (coarsest, ~4,250,000 km^2 per cell) to 15 (finest, ~0.9 m^2 per cell). Resolution 8 (~0.74 km^2) is common for city-scale analysis.
 - **Cell ID**: A 64-bit integer encoded as a hex string (e.g., `"8928308280fffff"`).
-- **Hierarchy**: Every cell at resolution `r` has 7 children at resolution `r+1`.
+- **Hierarchy**: A hexagon at resolution `r` has 7 children at resolution `r+1`;
+  the 12 pentagons have 6.
 
 ```python
 from geo_infer_space import latlng_to_cell, cell_to_latlng
@@ -206,8 +207,7 @@ coordinates = np.array([
 
 clusters = analytics.analyze_clusters(
     data=coordinates,
-    method="kmeans",
-    n_clusters=2
+    method="dbscan",
 )
 print(f"Cluster labels: {clusters}")
 ```

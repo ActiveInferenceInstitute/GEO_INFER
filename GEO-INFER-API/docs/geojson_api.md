@@ -56,8 +56,8 @@ string conversion, including zero.
 | `POST` | `/api/v1/operations/polygon/distance` | Centroid distance between two polygons |
 
 Set operations take a body of the form `{"polygons": [ ... ]}`; distance takes
-`{"polygon1": ..., "polygon2": ...}`. All operation endpoints accept a
-`PolygonFeature` as the primary body.
+`{"polygon1": ..., "polygon2": ...}`. Area, simplify, contains and buffer take
+a `PolygonFeature` as the primary body.
 
 The registered processing-algorithm registry lives at `/api/v1/algorithms`
 and is documented in `algorithms_api.md`.
