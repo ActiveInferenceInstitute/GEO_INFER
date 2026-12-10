@@ -137,6 +137,16 @@ class TestAgentPersistence:
         with pytest.raises(OSError):
             await client._save_agents()
 
+    @pytest.mark.asyncio
+    async def test_save_agents_accepts_bare_filename(self, tmp_path, monkeypatch):
+        """A bare filename is written into the current directory, not a missing dir."""
+        monkeypatch.chdir(tmp_path)
+        client = AgentAPIClient(config={"agents_config_path": "agents.json"})
+
+        await client._save_agents()
+
+        assert (tmp_path / "agents.json").is_file()
+
 
 class TestAgentManager:
     @pytest.mark.asyncio

@@ -21,7 +21,7 @@ uv run python -m geo_infer_ops.app
 docker build -f GEO-INFER-OPS/Dockerfile -t geo-infer-ops:latest .
 
 # Run the container, mounting the module's config directory
-docker run -p 8000:8000 -p 9090:9090 -v "$(pwd)/GEO-INFER-OPS/config:/app/config" geo-infer-ops:latest
+docker run -p 8000:8000 -v "$(pwd)/GEO-INFER-OPS/config:/app/config" geo-infer-ops:latest
 ```
 
 ## Docker Compose Deployment
@@ -66,5 +66,5 @@ The service exposes `/health`, which returns HTTP 200 when the service is health
 
 ## Monitoring
 
-Prometheus metrics are served at `/metrics` and can be visualized in Grafana.
+Prometheus metrics are served at `/metrics` on the API port (8000) and can be visualized in Grafana.
 The docker-compose setup includes Prometheus and Grafana services.

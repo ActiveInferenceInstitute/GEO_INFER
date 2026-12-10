@@ -22,7 +22,7 @@ spec:
         app: geo-infer-ops
       annotations:
         prometheus.io/scrape: "true"
-        prometheus.io/port: "9090"
+        prometheus.io/port: "8000"
         prometheus.io/path: "/metrics"
     spec:
       containers:
@@ -32,8 +32,6 @@ spec:
         ports:
         - containerPort: 8000
           name: http
-        - containerPort: 9090
-          name: metrics
         env:
         - name: GEO_INFER_OPS_LOGGING_LEVEL
           value: "INFO"
@@ -80,9 +78,6 @@ spec:
   - port: 8000
     targetPort: http
     name: http
-  - port: 9090
-    targetPort: metrics
-    name: metrics
   type: ClusterIP
 ---
 apiVersion: v1
@@ -103,7 +98,7 @@ data:
       timeout: 30
     monitoring:
       enabled: true
-      prometheus_port: 9090
+      metrics_port: 8000
       metrics_path: /metrics
     security:
       cors_origins:

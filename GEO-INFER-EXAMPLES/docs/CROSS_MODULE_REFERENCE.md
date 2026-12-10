@@ -51,7 +51,6 @@ This reference guide provides the **mapping** of all cross-module integrations, 
 | **AG** | IOT, SPACE, TIME, AI, SIM | Precision agriculture, crop modeling | Streaming → Analysis |
 | **ECON** | SPACE, TIME, AI, SIM | Economic modeling, impact assessment | Analysis → Decision |
 | **CIV** | SPACE, NORMS, ORG, APP | Civic engagement, participatory planning | Interactive → Consensus |
-| **URBAN** | SPACE, TIME, NORMS, SIM | Urban planning, cities | Simulation → Implementation |
 | **BIO** | SPACE, TIME, AI | Biodiversity, ecosystem monitoring | Monitoring → Conservation |
 | **IOT** | DATA, SPACE, TIME | Sensor networks, real-time monitoring | Streaming → Processing |
 

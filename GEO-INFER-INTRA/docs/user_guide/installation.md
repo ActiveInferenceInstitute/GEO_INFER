@@ -25,7 +25,8 @@ uv sync --all-packages --all-extras --all-groups
 ```
 
 Dependencies are declared only in `GEO-INFER-INTRA/pyproject.toml` and pinned
-by the root `uv.lock`; there is no `setup.py` or `requirements.txt`.
+by the root `uv.lock`; there is no `setup.py` or runtime `requirements.txt`.
+`GEO-INFER-INTRA/requirements-dev.txt` is a dev-tool list.
 
 ## Configuration
 
