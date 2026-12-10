@@ -558,8 +558,9 @@ class SpatialLinearAlgebra:
             def _sar_loglik(beta: np.ndarray, rho: float) -> float:
                 """Full Gaussian log-likelihood of the SAR model."""
                 a_matrix = identity_n - rho * W
-                sign, log_det = np.linalg.slogdet(a_matrix)
-                if sign <= 0:
+                with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+                    sign, log_det = np.linalg.slogdet(a_matrix)
+                if sign <= 0 or not np.isfinite(log_det):
                     return -np.inf
                 u = a_matrix @ y - X @ beta
                 sigma2 = float(u @ u) / n
