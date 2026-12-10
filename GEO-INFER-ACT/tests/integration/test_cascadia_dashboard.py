@@ -15,6 +15,7 @@ from html.parser import HTMLParser
 import importlib.util
 import json
 import math
+import os
 from pathlib import Path
 import re
 import shutil
@@ -877,3 +878,57 @@ def test_script_runs_from_another_directory(run_dir: Path, tmp_path: Path) -> No
         embedded(output.read_text(encoding="utf-8"))["events"]["reached_home_step"]
         == 26
     )
+
+
+def test_a_run_file_of_the_wrong_shape_is_a_clean_error(
+    dashboard: Any, run_dir: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A KeyError inside the build is unusable input (exit 2), never a traceback."""
+    broken = copy_run(run_dir, tmp_path / "broken")
+    edit_json(broken / "diagnostics.json", lambda records: records[3].pop("policies"))
+    assert dashboard.main([str(broken), "--output", str(tmp_path / "out.html")]) == 2
+    error = capsys.readouterr().err
+    assert error.startswith("error: a run file has an unexpected shape (KeyError")
+    assert "Traceback" not in error
+    assert not (tmp_path / "out.html").exists()
+
+
+def test_a_figure_name_that_is_not_utf8_still_builds(
+    dashboard: Any, run_dir: Path, tmp_path: Path
+) -> None:
+    run = copy_run(run_dir, tmp_path / "odd")
+    (run / "figures").mkdir()
+    name = os.fsdecode(b"bad\xffname.png")
+    (run / "figures" / name).write_bytes(b"\x89PNG\r\n\x1a\n")
+    text = build(dashboard, run, tmp_path / "odd.html")
+    assert "bad%FFname.png" in text
+
+
+def test_figures_over_the_budget_are_never_read_into_memory(
+    dashboard: Any,
+    run_dir: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = copy_run(run_dir, tmp_path / "huge")
+    (run / "figures").mkdir()
+    huge = run / "figures" / "huge.png"
+    with huge.open("wb") as handle:
+        handle.truncate(dashboard.EMBED_BUDGET_BYTES * 2)  # sparse: no disk used
+    read = Path.read_bytes
+
+    def refuse_huge(self: Path) -> bytes:
+        assert self.name != "huge.png", "the oversized figure was read"
+        return read(self)
+
+    monkeypatch.setattr(Path, "read_bytes", refuse_huge)
+    text = build(dashboard, run, tmp_path / "huge.html")
+    assert embedded(text)["figures_mode"] == "link"
+    assert len(text.encode("utf-8")) < dashboard.EMBED_BUDGET_BYTES
+
+
+def test_a_render_failure_is_shown_and_does_not_blank_the_page(page: str) -> None:
+    """Each section draws inside ``guard``; a failed one adds a visible alert."""
+    assert "function guard(name, fn)" in page
+    assert "class: 'render-error', role: 'alert'" in page
+    assert "failures ? 'partial' : 'true'" in page

@@ -5,8 +5,9 @@ on a machine with `git`, `curl` and internet access to GitHub and PyPI. It
 clones the repository, installs only what the example needs, runs the example
 and the retained-study validation, serves a results dashboard on this machine,
 checks that it answers, and reports what actually happened. It pushes nothing and
-writes nothing outside its own clone, apart from uv's package cache (and uv
-itself, if it has to be installed).
+writes nothing outside its own clone, apart from caches and installs under your
+home directory: uv's package cache, the Python that uv provisions, matplotlib's
+font cache (and uv itself, if it has to be installed).
 
 What the example is: an adult salmon returns from the Pacific up the lower
 Smith River (Del Norte County, California) to its natal stream, Rowdy Creek. It
@@ -42,7 +43,9 @@ and say what you could not verify.
    cd geo_infer
    If a geo_infer directory already exists here, clone into a new directory name
    instead of reusing or deleting it, and `cd` into that directory: it is the
-   "repository root" in every later step.
+   "repository root" in every later step. Run each later command from there; if
+   your shell does not keep the working directory between commands, start each
+   one with `cd` into that directory.
 
 3. Install only what this example needs, with this one sync (uv provisions Python):
    uv sync --package geo-infer-act --extra examples --extra gnn
@@ -71,6 +74,8 @@ and say what you could not verify.
    nohup uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --output cascadia_outputs --serve-only --port 8765 < /dev/null > cascadia_outputs/server.log 2>&1 &
    Wait for its READY line, then read the log:
    for i in 1 2 3 4 5 6 7 8 9 10; do grep -q -e '^READY' -e '^error' cascadia_outputs/server.log && break; sleep 1; done; cat cascadia_outputs/server.log
+   If neither a READY nor an error line appeared within the ten seconds, show the
+   log and stop: do not go on to step 6.
    The log shows "dashboard URL: http://127.0.0.1:PORT/dashboard.html" and a READY
    line with the server's PID, which the server also writes to
    cascadia_outputs/server.pid. If the log instead says port 8765 is already in
@@ -117,7 +122,9 @@ and say what you could not verify.
      whether any digest mismatched.
      What this does and does not establish: restate it in your own words.
    - how to stop the server: kill $(cat cascadia_outputs/server.pid), after which
-     its log shows STOPPED (leave it running unless asked to stop it), and where
+     its log shows STOPPED (leave it running unless asked to stop it; if the
+     server was ever killed with kill -9, the pid file is stale: check with
+     `kill -0 $(cat cascadia_outputs/server.pid)` before using it), and where
      the files live: the absolute path of cascadia_outputs inside the clone;
    - three short lists: what ran and passed, what failed or was skipped, and what
      this run does not establish. It does not prove anything about real salmon,

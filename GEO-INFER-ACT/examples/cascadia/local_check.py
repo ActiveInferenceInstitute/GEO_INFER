@@ -108,6 +108,7 @@ SCRIPT = Path(__file__).resolve()
 EXAMPLE_DIR = SCRIPT.parent
 RETAINED_ARCHIVE = EXAMPLE_DIR / "data" / "cascadia_seed_study_20261012.zip"
 RETAINED_EDITION = "cascadia_seed_study_20261012_final"
+RETAINED_MARKER = ".extracted-by-local-check"
 REPORT_SCHEMA = "geo-infer-act/cascadia-local-check/1"
 EXPECTED_EVENTS = {
     "entered_natal_step": 23,
@@ -290,10 +291,22 @@ def figure_problems(figures: Path) -> list[str]:
 
 
 def extract_retained(destination: Path) -> Path:
-    """Unpack the retained archive into a new directory; return the edition path."""
+    """Unpack the retained archive into a new directory; return the edition path.
+
+    An earlier extraction is replaced, but only a directory this check made (it
+    holds the marker, or holds nothing besides the edition): a ``retained/``
+    folder that belongs to someone else is never deleted.
+    """
     if destination.exists():
+        names = {entry.name for entry in destination.iterdir()}
+        if names and not names <= {RETAINED_EDITION, RETAINED_MARKER}:
+            raise ValueError(
+                f"{destination} already exists and was not made by this check; "
+                "move it away or choose another --output"
+            )
         shutil.rmtree(destination)
     destination.mkdir(parents=True)
+    (destination / RETAINED_MARKER).write_text("", encoding="utf-8")
     with zipfile.ZipFile(RETAINED_ARCHIVE) as archive:
         archive.extractall(destination)
     return destination / RETAINED_EDITION
@@ -304,10 +317,13 @@ def clear_previous_run(output: Path) -> None:
 
     ``cascadia_homing.run`` writes the run manifest last and the dashboard needs
     it, so a failed run leaves no loadable run directory, and a failed dashboard
-    build leaves no dashboard from an older run.
+    build leaves no dashboard from an older run. Figures go too: a run without
+    figures must not show an earlier run's pictures.
     """
-    (output / DASHBOARD_NAME).unlink(missing_ok=True)
-    (output / "homing" / MANIFEST_NAME).unlink(missing_ok=True)
+    with contextlib.suppress(OSError):  # an unwritable output is a preflight problem
+        (output / DASHBOARD_NAME).unlink(missing_ok=True)
+        (output / "homing" / MANIFEST_NAME).unlink(missing_ok=True)
+        shutil.rmtree(output / "homing" / "figures", ignore_errors=True)
 
 
 def build_dashboard_page(output: Path, stages: Sequence[Mapping[str, Any]]) -> Path:
@@ -366,6 +382,7 @@ def run_check(output: Path, *, figures: bool = True) -> dict[str, Any]:
     """Run every stage into ``output``; return the report."""
     stages: list[dict[str, Any]] = []
     state: dict[str, Any] = {}
+    clear_previous_run(output)
 
     def stage(name: str, body: Callable[[], list[str]]) -> None:
         started = time.perf_counter()
@@ -388,7 +405,6 @@ def run_check(output: Path, *, figures: bool = True) -> dict[str, Any]:
     def homing() -> list[str]:
         import cascadia_homing
 
-        clear_previous_run(output)
         state["manifest"] = cascadia_homing.run(
             cascadia_homing.DEFAULT_CONFIG, output / "homing", figures=figures
         )
@@ -490,22 +506,57 @@ class ServeError(RuntimeError):
     """The dashboard cannot be served; the message says why and what to change."""
 
 
+class DashboardHandler(http.server.SimpleHTTPRequestHandler):
+    """Serves the files of one directory, read only, to the loopback name it listens on.
+
+    It refuses a ``Host`` header other than this server's own address (421, so a
+    web page on another name cannot read the run through DNS rebinding), a path
+    that resolves, through symlinks or not, outside the directory (404), a
+    directory listing (404) and a path with a NUL byte (400). ``/`` answers with
+    a redirect to the dashboard. Only GET and HEAD exist; every other method is
+    answered 501 by the base class.
+    """
+
+    def send_head(self) -> Any:
+        port = self.server.server_port  # type: ignore[attr-defined]
+        host = self.headers.get("Host")
+        allowed = {f"{LOOPBACK_HOST}:{port}", f"localhost:{port}"}
+        if host is not None and host.lower() not in allowed:
+            self.send_error(421, "Misdirected Request")
+            return None
+        if self.path.split("?", 1)[0].split("#", 1)[0] == "/":
+            self.send_response(302)
+            self.send_header("Location", f"/{DASHBOARD_NAME}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return None
+        try:
+            root = Path(self.directory).resolve()
+            target = Path(self.translate_path(self.path)).resolve()
+        except (OSError, ValueError):
+            self.send_error(400, "Bad request path")
+            return None
+        if (root != target and root not in target.parents) or target.is_dir():
+            self.send_error(404, "File not found")
+            return None
+        return super().send_head()
+
+
 def bind_server(output: Path, port: int) -> http.server.ThreadingHTTPServer:
     """Reserve ``port`` on the loopback interface for a server of ``output``.
 
-    The socket is bound but does not listen yet, so a busy port fails here,
-    before any stage runs, and connections are refused rather than left waiting
-    until :func:`serve` starts. The host is a constant: this function has no way
-    to bind another interface.
+    The socket is bound and listens at once, so a busy port fails here, before
+    any stage runs, and no second process can take the port while the stages
+    run. A connection made before :func:`serve` starts waits in the backlog. The
+    host is a constant: this function has no way to bind another interface.
     """
-    handler = functools.partial(
-        http.server.SimpleHTTPRequestHandler, directory=str(output)
-    )
+    handler = functools.partial(DashboardHandler, directory=str(output))
     server = http.server.ThreadingHTTPServer(
         (LOOPBACK_HOST, port), handler, bind_and_activate=False
     )
     try:
         server.server_bind()
+        server.server_activate()
     except OSError as error:
         server.server_close()
         if error.errno == errno.EADDRINUSE:
@@ -556,12 +607,11 @@ def serve(
     open_url: str | None = None,
     stop: threading.Event | None = None,
 ) -> None:
-    """Listen on a bound ``server`` until KeyboardInterrupt, or until ``stop`` is set.
+    """Serve a bound ``server`` until KeyboardInterrupt, or until ``stop`` is set.
 
     ``announce`` runs once the server is listening. The browser is asked from
     a daemon thread so that a launcher that never returns cannot block serving.
     """
-    server.server_activate()
     try:
         if announce is not None:
             announce()
@@ -634,10 +684,11 @@ def saved_report(output: Path) -> dict[str, Any]:
         saved = {}
     if not isinstance(saved, dict):
         saved = {}
+    code = saved.get("exit_code")
     return {
         "schema_version": REPORT_SCHEMA,
         "passed": saved.get("passed"),
-        "exit_code": EXIT_PASSED,
+        "exit_code": code if code in (EXIT_PASSED, EXIT_STAGE_FAILED) else EXIT_PASSED,
         "output": str(output),
         "dashboard": str(output / DASHBOARD_NAME),
         "stages": saved.get("stages", []),

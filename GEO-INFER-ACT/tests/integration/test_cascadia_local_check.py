@@ -30,6 +30,7 @@ EXAMPLE = Path(__file__).resolve().parents[2] / "examples/cascadia"
 ROOT = EXAMPLE.parents[2]
 COMMITTED_EXPORT = EXAMPLE / "data" / "smith_river_homing.export.json"
 PIN_FILE = ROOT / ".github" / "gnn-pair.json"
+DASHBOARD_FILE = "dashboard.html"
 STAGES_WITHOUT_FIGURES = [
     "preflight",
     "homing",
@@ -717,3 +718,133 @@ def test_agent_prompt_commands_match_the_repository(local_check):
     for heading in re.findall(r"<h2 id=\"h-[a-z]+\">([^<]+)</h2>", template):
         first_words = heading.split(":")[0].split(",")[0]
         assert first_words.lower() in prompt.lower(), heading
+
+
+def raw_request(url: str, path: bytes, *, host: str | None = None) -> bytes:
+    """One GET written to a socket as given, so that odd paths and hosts reach the server."""
+    parts = urlsplit(url)
+    header = b"" if host is None else b"Host: " + host.encode("ascii") + b"\r\n"
+    with socket.create_connection((parts.hostname, parts.port), timeout=30) as sock:
+        sock.sendall(
+            b"GET " + path + b" HTTP/1.1\r\n" + header + b"Connection: close\r\n\r\n"
+        )
+        chunks = []
+        while chunk := sock.recv(65536):
+            chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def test_server_serves_only_regular_files_inside_the_output(local_check, tmp_path):
+    """Symlinks out of the output, listings, foreign Host names and NUL bytes are refused."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("TOP SECRET", encoding="utf-8")
+    root = tmp_path / "served"
+    (root / "sub").mkdir(parents=True)
+    (root / DASHBOARD_FILE).write_text("the page", encoding="utf-8")
+    (root / "sub" / "inner.txt").write_text("inner", encoding="utf-8")
+    (root / "leak.txt").symlink_to(outside / "secret.txt")
+    (root / "leakdir").symlink_to(outside, target_is_directory=True)
+    (root / "inside.txt").symlink_to(root / "sub" / "inner.txt")
+    with served(local_check, root) as url:
+        assert fetch(url) == (200, b"the page")
+        assert fetch(url, "/sub/inner.txt") == (200, b"inner")
+        assert fetch(url, "/inside.txt") == (200, b"inner")
+        for refused in (
+            "/leak.txt",
+            "/leakdir/secret.txt",
+            "/leakdir/",
+            "/sub/",
+            "/sub",
+        ):
+            status, body = fetch(url, refused)
+            assert status == 404, refused
+            assert b"SECRET" not in body
+        for traversal in (
+            "/../secret.txt",
+            "/%2e%2e/outside/secret.txt",
+            "//etc/passwd",
+        ):
+            assert fetch(url, traversal)[0] in (301, 404), traversal
+        status, body = fetch(url, "/")
+        assert status == 302 and b"leak.txt" not in body  # no listing, a redirect
+        assert raw_request(url, b"/").startswith(b"HTTP/1.0 302")
+        assert b"Location: /" + DASHBOARD_FILE.encode() in raw_request(url, b"/")
+        assert raw_request(url, b"/" + DASHBOARD_FILE.encode() + b"%00.png").startswith(
+            b"HTTP/1.0 400"
+        )
+        assert raw_request(url, b"/\x00etc/passwd").startswith(b"HTTP/1.0 400")
+        port = urlsplit(url).port
+        for foreign in (
+            "evil.example.com",
+            f"evil.example.com:{port}",
+            f"localhost:{port + 1}",
+        ):
+            reply = raw_request(url, b"/local_check.json", host=foreign)
+            assert reply.startswith(b"HTTP/1.0 421"), foreign
+        for own in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            reply = raw_request(url, b"/" + DASHBOARD_FILE.encode(), host=own)
+            assert reply.startswith(b"HTTP/1.0 200"), own
+
+
+def test_a_second_server_cannot_take_a_port_that_is_already_reserved(
+    local_check, tmp_path
+):
+    """Binding listens at once, so the port is not free while the stages run."""
+    first = local_check.bind_server(tmp_path, 0)
+    try:
+        with pytest.raises(local_check.ServeError, match="already in use"):
+            local_check.bind_server(tmp_path, first.server_port)
+    finally:
+        first.server_close()
+
+
+def test_a_retained_folder_that_is_not_ours_is_never_deleted(local_check, tmp_path):
+    foreign = tmp_path / "retained"
+    foreign.mkdir()
+    (foreign / "precious.txt").write_text("keep", encoding="utf-8")
+    with pytest.raises(ValueError, match="was not made by this check"):
+        local_check.extract_retained(foreign)
+    assert (foreign / "precious.txt").read_text(encoding="utf-8") == "keep"
+
+    own = tmp_path / "own" / "retained"
+    first = local_check.extract_retained(own)
+    assert first.is_dir()
+    assert (own / local_check.RETAINED_MARKER).is_file()
+    assert local_check.extract_retained(own).is_dir()  # replaced, as before
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert local_check.extract_retained(empty).is_dir()
+
+
+def test_a_new_run_removes_what_an_earlier_run_left(local_check, tmp_path):
+    output = tmp_path / "out"
+    (output / "homing" / "figures").mkdir(parents=True)
+    (output / "homing" / "figures" / "old.png").write_bytes(b"png")
+    (output / "homing" / "closed_loop.json").write_text("{}", encoding="utf-8")
+    (output / DASHBOARD_FILE).write_text("old page", encoding="utf-8")
+    local_check.clear_previous_run(output)
+    assert not (output / "homing" / "figures").exists()
+    assert not (output / DASHBOARD_FILE).exists()
+    assert (output / "homing" / "closed_loop.json").exists()  # rewritten by the run
+
+
+def test_a_failed_preflight_leaves_no_page_from_an_older_run(
+    local_check, tmp_path, monkeypatch
+):
+    output = tmp_path / "out"
+    output.mkdir()
+    (output / DASHBOARD_FILE).write_text("old page", encoding="utf-8")
+    monkeypatch.setattr(local_check, "preflight_problems", lambda: ["no pymdp"])
+    report = local_check.run_check(output, figures=False)
+    assert report["exit_code"] == 2 and report["dashboard"] is None
+    assert not (output / DASHBOARD_FILE).exists()
+
+
+def test_serving_a_saved_failed_run_reports_its_own_exit_code(local_check, tmp_path):
+    (tmp_path / "local_check.json").write_text(
+        json.dumps({"passed": False, "exit_code": 1, "stages": []}), encoding="utf-8"
+    )
+    saved = local_check.saved_report(tmp_path)
+    assert saved["passed"] is False and saved["exit_code"] == 1
+    assert local_check.saved_report(tmp_path / "none")["exit_code"] == 0

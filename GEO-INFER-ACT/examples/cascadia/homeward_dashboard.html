@@ -129,6 +129,7 @@ button {
 }
 button:hover { border-color: var(--ink-3); }
 button[data-playing="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.render-error { border: 1px solid var(--bad); border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; }
 .slider { flex: 1 1 200px; display: grid; gap: 2px; min-width: 160px; }
 .btns { display: flex; gap: 8px; }
 .btns button { flex: 1 1 auto; }
@@ -1126,7 +1127,7 @@ function renderStudy() {
   const used = Object.entries(v).map(([k, val]) => k + ' ' + val).join(', ');
   const now = D.provenance.versions || {};
   const nowText = ['inferactively-pymdp', 'jax', 'h3', 'numpy', 'python'].filter((k) => now[k]).map((k) => k + ' ' + now[k]).join(', ');
-  body.append(h('p', { class: 'hint' }, 'Retained edition ran with ' + (used || 'versions not recorded') + (st.geo_infer_revision ? ' at GEO-INFER revision ' + st.geo_infer_revision.slice(0, 12) : '') + '. This run used ' + (nowText || 'versions not recorded') + '.'));
+  body.append(h('p', { class: 'hint' }, 'Retained edition ran with ' + (used || 'versions not recorded') + (st.geo_infer_revision ? ' at GEO-INFER revision ' + String(st.geo_infer_revision).slice(0, 12) : '') + '. This run used ' + (nowText || 'versions not recorded') + '.'));
 }
 
 /* ---------- files and figures ---------- */
@@ -1177,9 +1178,19 @@ function renderScope() {
 }
 
 /* ---------- start ---------- */
+let failures = 0;
+function guard(name, fn) {
+  try { fn(); } catch (error) {
+    failures += 1;
+    const note = h('p', { class: 'render-error', role: 'alert' }, 'The ' + name + ' section could not be drawn: ' + (error && error.message ? error.message : String(error)) + '. The rest of the page is unaffected; the run files are the record.');
+    const main = document.querySelector('main');
+    if (main) main.prepend(note);
+  }
+}
 function init() {
-  renderHeader(); renderVerdict(); renderChecks(); renderModel(); renderStudy(); renderFiles(); renderScope(); buildSeriesTable();
-  buildMap(); buildLegend();
+  guard('header', renderHeader); guard('verdict', renderVerdict); guard('checks', renderChecks); guard('model', renderModel);
+  guard('seed study', renderStudy); guard('files', renderFiles); guard('scope', renderScope); guard('series table', buildSeriesTable);
+  guard('map', () => { buildMap(); buildLegend(); });
   const slider = $('step');
   slider.max = String(N - 1);
   slider.addEventListener('input', () => { stop(); setStep(Number(slider.value), true); });
@@ -1188,16 +1199,16 @@ function init() {
   $('play').addEventListener('click', () => { if (state.playing) stop(); else play(); });
   $('cone').addEventListener('change', (ev) => { state.cone = ev.target.checked; updateMap(); });
   for (const r of document.querySelectorAll('input[name="belief"]')) r.addEventListener('change', (ev) => { if (ev.target.checked) { state.source = ev.target.value; updateMap(); renderReadout(); } });
-  bindCharts();
+  guard('charts', bindCharts);
   const start = D.events.reached_home_step !== null && D.events.reached_home_step !== undefined ? D.events.reached_home_step : N - 1;
-  layoutMap();
-  setStep(Math.min(start, N - 1), false);
-  drawCharts();
+  guard('map', layoutMap);
+  guard('readout', () => setStep(Math.min(start, N - 1), false));
+  guard('charts', drawCharts);
   let pending = null;
   const relayout = () => { if (pending) cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { pending = null; layoutMap(); updateMap(); drawCharts(); }); };
   window.addEventListener('resize', relayout);
   if (typeof ResizeObserver === 'function') new ResizeObserver(relayout).observe($('charts'));
-  document.documentElement.dataset.ready = 'true';
+  document.documentElement.dataset.ready = failures ? 'partial' : 'true';
 }
 init();
 })();

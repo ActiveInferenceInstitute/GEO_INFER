@@ -869,7 +869,7 @@ def relative_link(output: Path, target: Path) -> str | None:
         relative = os.path.relpath(target.resolve(), output.resolve().parent)
     except ValueError:
         return None
-    return quote(Path(relative).as_posix(), safe="/.-_~")
+    return quote(Path(relative).as_posix(), safe="/.-_~", errors="surrogateescape")
 
 
 def project_figures(files: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -900,8 +900,21 @@ def project_figures(files: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return figures
 
 
-def embed_figures(run_dir: Path, figures: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Attach a base64 data URI to each embeddable figure."""
+def embed_figures(
+    run_dir: Path, figures: list[dict[str, Any]]
+) -> list[dict[str, Any]] | None:
+    """Attach a base64 data URI to each embeddable figure.
+
+    ``None`` when the figures would not fit the page budget: their sizes are
+    summed first, so an oversized file is never read into memory to find out.
+    """
+    sizes = [
+        (run_dir / figure["name"]).stat().st_size
+        for figure in figures
+        if figure["embeddable"]
+    ]
+    if sum(sizes) * 4 // 3 > EMBED_BUDGET_BYTES:
+        return None
     embedded = []
     for figure in figures:
         item = dict(figure)
@@ -1354,10 +1367,12 @@ def build_dashboard(
         raise DashboardError(f"Refusing to overwrite the run file {output.name}")
     payload = project_run(run, output, checks=checks, study_summary=study_summary)
     template = TEMPLATE_PATH.read_text(encoding="utf-8")
-    embedded = dict(payload, figures=embed_figures(run_dir, payload["figures"]))
-    embedded["figures_mode"] = "embedded"
-    page = render_html(embedded, template)
-    if len(page.encode("utf-8")) > EMBED_BUDGET_BYTES:
+    figures = embed_figures(run_dir, payload["figures"])
+    page = None
+    if figures is not None:
+        embedded = dict(payload, figures=figures, figures_mode="embedded")
+        page = render_html(embedded, template)
+    if page is None or len(page.encode("utf-8")) > EMBED_BUDGET_BYTES:
         LOGGER.info(
             "Page exceeds %d bytes with figures; linking them", EMBED_BUDGET_BYTES
         )
@@ -1410,8 +1425,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         path = build_dashboard(
             args.run_dir, output, checks=checks, study_summary=args.study_summary
         )
-    except (DashboardError, FileNotFoundError, json.JSONDecodeError) as error:
+    except (DashboardError, OSError, json.JSONDecodeError) as error:
         print(f"error: {error}", file=sys.stderr)
+        return 2
+    except (ValueError, KeyError, TypeError, ArithmeticError) as error:
+        # A run file of the wrong shape is unusable input, not a crash.
+        print(
+            f"error: a run file has an unexpected shape ({type(error).__name__}: {error})",
+            file=sys.stderr,
+        )
         return 2
     print(path)
     return 0

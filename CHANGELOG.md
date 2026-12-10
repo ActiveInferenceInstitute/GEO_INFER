@@ -40,7 +40,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   after the stages, with a `READY` line and `OUTPUT/server.pid`), `--serve-only`
   (serve an earlier run without running a stage), `--port`, `--open` and
   `--json` (one JSON object as the last line). There is no option for another
-  host. `local_check.json` gains `exit_code`, `dashboard` and `next_steps`.
+  host. `local_check.json` gains `exit_code`, `dashboard`, `next_steps` and
+  `optional_files_missing` (the MP4 when `ffmpeg` is absent). The server serves
+  only files that resolve inside `OUTPUT`, answers a foreign `Host` with 421 and
+  listens as soon as its port is bound; a run first removes the previous
+  dashboard, manifest and figures, and never deletes a `retained/` folder it did
+  not make. The dashboard's sections draw independently, so one failure shows an
+  alert instead of blanking the page, and its slider has an accessible name.
 - The Cascadia example checks its GNN export against the repository's pin.
   Every run records `gnn_pin` in `run_manifest.json` (the pin, the export
   record's revision and tag, `matches` and `problems`), and the export record

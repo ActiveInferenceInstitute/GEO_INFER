@@ -209,7 +209,15 @@ only the optional MP4 is skipped.
 | `--json` | Print one JSON object as the last line of standard output (with a server, after the `READY` line) |
 
 The server binds the loopback address only. There is no option to choose
-another host, and abbreviated option names are rejected.
+another host, and abbreviated option names are rejected. It listens as soon as
+the port is bound, so the port stays reserved while the stages run. It serves
+only regular files that resolve inside `OUTPUT` (a symlink to somewhere else, a
+directory listing and a path with a NUL byte are refused with 404 or 400), only
+to a `Host` header naming `127.0.0.1` or `localhost` on its own port (421
+otherwise, against DNS rebinding), and answers `/` with a redirect to the
+dashboard. Every run first removes the previous `dashboard.html`, run manifest
+and `homing/figures/`, so a rerun without figures never shows an older run's
+pictures, and `OUTPUT/retained/` is replaced only when this check made it.
 
 | Exit status | Meaning |
 | --- | --- |
