@@ -23,7 +23,7 @@ PlaceInterface(
 |-----------|------|---------|-------------|
 | `location` | `str` | `"del_norte"` | Location key (`"del_norte"` or `"cascadia"`) |
 | `config` | `Optional[Dict]` | `None` | Override configuration; replaces preset defaults |
-| `output_dir` | `Optional[str]` | `None` | Output directory path; defaults to `locations/<location>/output/` |
+| `output_dir` | `Optional[str]` | `None` | Output directory path; defaults to `./<location>_output` under the current working directory |
 | `counties` | `Optional[List[str]]` | `None` | County filter for Cascadia (format: `"STATE:County"`) |
 
 **Raises**: `ValueError` if location key is not in `LOCATION_PRESETS`.
@@ -121,11 +121,11 @@ Data quality validation and provenance tracking. Bridges GEO-INFER-DATA module w
 
 ### Methods
 
-#### `validate_dataset(data: Any, name: str = "") -> Dict`
+#### `validate_dataset(data: Any, name: str = "unnamed") -> Dict`
 
 Validate dataset quality. Returns completeness and anomaly metrics.
 
-#### `log_provenance(name: str, metadata: Dict) -> None`
+#### `log_provenance(source_name: str, metadata: Optional[Dict] = None) -> None`
 
 Record provenance metadata for a data processing step.
 
@@ -150,7 +150,7 @@ Temporal trend detection and anomaly analysis. Bridges GEO-INFER-TIME module whe
 
 Analyze tide gauge data for sea-level trends.
 
-#### `analyze_seismic_rates(seismic_data: Dict) -> Dict`
+#### `analyze_seismic_rates(csz_data: Dict) -> Dict`
 
 Analyze seismic event rates for temporal patterns.
 
@@ -215,7 +215,7 @@ Re-exported H3 v4 functions for convenience:
 | `cell_to_children(cell, resolution)` | Get child cells |
 | `compact_cells(cells)` | Compact cell set |
 | `uncompact_cells(cells, resolution)` | Uncompact to resolution |
-| `estimate_cell_count(polygon, resolution)` | Estimate fill count |
+| `estimate_cell_count(area_km2, resolution)` | Estimate the number of cells covering an area |
 
 ---
 

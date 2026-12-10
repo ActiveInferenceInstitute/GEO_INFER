@@ -101,7 +101,8 @@ reports a pin that is unreadable, mis-shaped or off the reviewed upstream as
 its `pin-*` findings, which fail the arm. The importer pin is not the
 release-facing companion identity in `.github/companion-releases.json`
 (schema `geo-infer-companion-releases/v1`, GNN `5.0.1` and FEP_Formal `2.1.0`
-for GEO-INFER `0.4.0`): a reviewed importer pin may run ahead of the published
+for GEO-INFER `0.4.0` at this receipt; the current target is `0.5.1`): a
+reviewed importer pin may run ahead of the published
 companion, and neither file substitutes for the other. GNN `main` usually runs
 ahead of the pin, so bumping is a deliberate, reviewed companion-revision
 decision, never automatic:

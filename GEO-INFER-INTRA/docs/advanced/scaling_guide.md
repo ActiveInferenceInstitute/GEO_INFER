@@ -263,7 +263,7 @@ services:
 
 ### Compute Cost Reduction
 
-1. **Right-size H3 resolution** -- resolution 7 produces ~100x fewer cells than resolution 9
+1. **Right-size H3 resolution** -- resolution 7 produces ~49x fewer cells than resolution 9 (each H3 resolution step nests ~7 cells, so two steps is 7² = 49)
 2. **Pre-filter before analysis** -- apply spatial and temporal filters before expensive computations
 3. **Cache intermediate results** -- store GP fitted models rather than refitting
 4. **Use spot/preemptible instances** -- batch analysis workloads tolerate interruption

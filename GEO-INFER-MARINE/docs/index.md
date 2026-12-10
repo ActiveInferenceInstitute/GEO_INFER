@@ -95,4 +95,4 @@ Core dependencies: `numpy`, `xarray`, and `netCDF4` (for NetCDF file I/O).
 
 ## Version
 
-Current version: `0.2.0`
+Current version: `0.5.1`

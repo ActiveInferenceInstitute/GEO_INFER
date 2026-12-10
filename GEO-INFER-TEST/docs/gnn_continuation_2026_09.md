@@ -1,5 +1,8 @@
 # Paired model contracts and regional evidence
 
+Historical receipt. See [the gate guide](gate.md#gnn-companion-conformance) for
+the current companion pin and paired-conformance contract.
+
 This continuation starts at GEO `634b61b9` and GNN `92255b125`. Both isolated
 worktrees were clean. The original concurrently edited repositories were
 preserved. GNN includes the explicitly documented prior fleet ancestry.

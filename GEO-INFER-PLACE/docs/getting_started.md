@@ -22,7 +22,7 @@ Verify the installation:
 ```python
 import geo_infer_place
 print(geo_infer_place.__version__)
-# 1.1.0
+# 0.5.1
 ```
 
 ## Core Concepts

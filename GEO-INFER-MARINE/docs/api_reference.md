@@ -69,7 +69,7 @@ CoastalAnalyzer(config: Optional[Dict] = None)
 
 #### `assess_coastal_vulnerability(elevation: xr.DataArray, sea_level: xr.DataArray, wave_height: Optional[xr.DataArray] = None) -> xr.Dataset`
 
-Assess coastal vulnerability to sea-level rise. Vulnerability is computed as `1 / (relative_elevation + 1)`, amplified by wave height.
+Assess coastal vulnerability to sea-level rise. Relative elevation is computed as `elevation - sea_level`, then clipped at a minimum of 0; the vulnerability index is `1 / (clip(relative_elevation, min=0) + 1)`. If `wave_height` is supplied, the index is multiplied by `(1 + wave_height / 10)`. The final index is clipped to `[0, 1]`.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|

@@ -1,5 +1,12 @@
 # GEO-INFER Module Catalog
 
+> **Historical assessment document.** This catalog predates the current
+> 45-module workspace: it covers 18 modules and its diagrams were truncated
+> during an earlier conversion. For the current inventory use the
+> [module catalog](../modules/index.md) and the root
+> [README module index](../../../README.md#module-index); for current
+> architecture guidance see [architecture/index.md](index.md).
+
 ## Overview
 This document provides a catalog of all modules within the GEO-INFER framework, including their purposes, key capabilities, and their relationships to other modules. This serves as a reference for understanding the overall architecture and finding the appropriate modules for specific tasks.
 

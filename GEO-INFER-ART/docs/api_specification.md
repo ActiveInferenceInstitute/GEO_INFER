@@ -170,7 +170,7 @@ Caching, parallel execution, benchmarking, and adaptive resolution search.
 ```python
 cached_execution(func, args=(), kwargs=None) -> Any
 parallel_execution(func, parameter_sets: list[dict], max_workers=None) -> list
-benchmark_function(func, args=(), iterations: int = 5) -> dict
+benchmark_function(func, args=(), iterations: int = 10) -> dict
 optimize_resolution(target_time: float = 1.0, min_resolution: int = 100, ...) -> int
 memory_efficient_processing(data: np.ndarray, chunk_size: int = 1000) -> np.ndarray
 create_performance_report() -> dict

@@ -45,12 +45,6 @@ geo_infer_civ/
     civic_engagement.py  -- AttendanceTracker, PublicCommentAnalyzer, VoterTurnoutModel
     participation.py     -- ParticipationAnalyzer, EngagementScore, RepresentationReport
     policy_analysis.py   -- CostBenefitAnalyzer, StakeholderImpact, EquityScore
-  models/
-    engagement_models.py -- Data models for civic engagement
-  api/
-    endpoints.py         -- REST API for civic analytics
-  utils/
-    data_loader.py       -- Census and election data loading
 ```
 
 ## Quick Start

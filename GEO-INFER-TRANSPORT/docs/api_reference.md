@@ -99,7 +99,7 @@ RoutingEngine(
 | `modes` | `Optional[List[str]]` | `["car"]` | Transport modes |
 | `real_time_traffic` | `bool` | `False` | Enable traffic-adjusted routing |
 
-There is no emissions-aware routing in this module; emissions calculation lives in GEO-INFER-LOG, and the optional `log` extra only enables the critical-links integration in `TransportNetwork.analyze_connectivity(method="critical_links")`.
+`route()` accepts any `OptimizationCriteria` value: `"time"`, `"distance"`, `"cost"`, or `"emissions"`, selecting the graph weight `travel_time`, `length`, `cost`, or `emissions`. This module does not compute emissions values; emissions calculation lives in GEO-INFER-LOG, and the optional `log` extra only enables the critical-links integration in `TransportNetwork.analyze_connectivity(method="critical_links")`.
 
 ### Methods
 
@@ -111,7 +111,7 @@ Calculate a route between two points.
 |-----------|------|---------|-------------|
 | `origin` | `Dict` | -- | Origin point: `{node_id: str}` or `{lat, lon}` |
 | `destination` | `Dict` | -- | Destination point |
-| `optimization` | `str` | `"time"` | `"time"` or `"distance"` |
+| `optimization` | `str` | `"time"` | `"time"`, `"distance"`, `"cost"`, or `"emissions"` |
 
 `route()` takes only the three parameters above; there are no mode-selection, exclusion-list, or intermediate-waypoint parameters, and routing follows the edge set of the underlying graph.
 

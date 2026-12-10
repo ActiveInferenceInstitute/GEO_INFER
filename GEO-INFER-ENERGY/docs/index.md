@@ -88,8 +88,10 @@ GEO-INFER-ENERGY/
 
 ## Dependencies
 
-Core dependencies are `numpy` and `xarray` only. Optional spatial extras such as `geopandas` and `h3` enable spatial operations when available.
+Core dependencies are `numpy` and `xarray` only. Optional spatial packages
+`geopandas` and `h3` are declared in the `dev` extra for tests and examples; the
+runtime package does not import them.
 
 ## Version
 
-Current version: `0.3.0`
+Current version: `0.5.1`

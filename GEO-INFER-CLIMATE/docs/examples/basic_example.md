@@ -235,7 +235,6 @@ Result: Statistically significant warming trend (p < 0.05)
 
 --- Annual Temperature Trend (Mann-Kendall) ---
 Trend: increasing
-Sen's slope: 0.01798 deg C/year
 ```
 
 The analysis confirms a statistically significant warming trend of approximately 0.18 deg C per decade, with increasing warm anomaly frequency in recent decades.

@@ -14,11 +14,11 @@ Required:
 
 - `numpy` -- Numerical array operations
 - `scipy` -- Statistical tests (linregress, distributions)
-- `pandas` -- Tabular data handling
 - `xarray` -- Multi-dimensional climate data arrays
 
-Optional (for tests and data loading):
+Optional (examples, tests, and data loading):
 
+- `pandas` -- Tabular data handling in the examples; part of the `dev` extra
 - `netCDF4` -- NetCDF file reading
 - `cfgrib` -- GRIB file reading (requires eccodes); optional `grib` extra
 - `geopandas`, `h3`, `shapely` -- used by the test fixtures
