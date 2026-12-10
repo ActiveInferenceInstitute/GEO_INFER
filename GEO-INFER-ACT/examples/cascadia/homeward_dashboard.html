@@ -132,6 +132,45 @@ button[data-playing="true"] { background: var(--ink); color: var(--bg); border-c
 .gloss { margin: 12px 0 0; }
 .gloss dt { color: var(--ink); font-weight: 600; margin-top: 10px; }
 .gloss dd { margin: 2px 0 0; color: var(--ink-2); max-width: 70ch; }
+
+/* Journey */
+.journey-bar { display: flex; height: 24px; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; background: var(--bg); }
+.journey-bar i { display: block; height: 100%; min-width: 3px; border-right: 1px solid var(--bg); }
+.journey-bar i:last-child { border-right: 0; }
+.journey-events { position: relative; margin: 0 0 14px; }
+.journey-events .ev { position: absolute; top: 0; width: 0; border-left: 1px solid var(--ink-2); }
+.journey-events .ev span { position: absolute; bottom: 0; left: 0; padding-left: 6px; font-size: 12.5px; line-height: 17px; color: var(--ink-2); white-space: nowrap; }
+.journey-events .ev.flip span { left: auto; right: 0; padding-left: 0; padding-right: 6px; text-align: right; }
+.journey-events .ev b { color: var(--ink); font-weight: 600; }
+.journey-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: leg; }
+.journey-list li { display: grid; grid-template-columns: 14px 1fr; gap: 0 12px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; }
+.journey-list .sw { width: 14px; height: 14px; margin-top: 4px; border-radius: 3px; border: 1px solid var(--ink-3); }
+.journey-list .when { font-weight: 600; }
+.journey-list .when span { color: var(--ink-2); font-weight: 400; }
+.journey-list p { margin: 2px 0 0; color: var(--ink-2); font-size: 14.5px; max-width: 74ch; }
+
+/* How the fish decides */
+.loop { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 820px) { .loop { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); } }
+.loop svg { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; }
+.loop .lp-box { fill: var(--surface-2); stroke: var(--ink); stroke-width: 1.5; }
+.loop .lp-world { stroke: var(--ink-3); stroke-dasharray: 6 4; }
+.loop .lp-t { fill: var(--ink); font: 650 16px var(--font); }
+.loop .lp-s { fill: var(--ink-2); font: 13.5px var(--font); }
+.loop .lp-n { fill: var(--ink); font: 700 13px var(--font); }
+.loop .lp-ar { stroke: var(--ink-2); stroke-width: 1.8; fill: none; }
+.loop .lp-head { fill: var(--ink-2); }
+.loop .lp-key { fill: var(--ink-3); font: 12.5px var(--font); }
+.loop ol { margin: 0; padding: 0 0 0 22px; color: var(--ink-2); font-size: 15px; }
+.loop ol li { margin: 0 0 10px; max-width: 64ch; }
+.loop ol li b { color: var(--ink); font-weight: 600; }
+
+/* Study conditions */
+.conditions { margin: 14px 0 16px; display: grid; gap: 8px; }
+.conditions > div { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.conditions dt { font-weight: 600; }
+.conditions dd { margin: 2px 0 0; color: var(--ink-2); font-size: 14.5px; max-width: 80ch; }
+.conditions dd.chg { color: var(--ink-3); font-size: 13px; }
 .render-error { border: 1px solid var(--bad); border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; }
 .slider { flex: 1 1 200px; display: grid; gap: 2px; min-width: 160px; }
 .btns { display: flex; gap: 8px; }
@@ -229,7 +268,7 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-num
 .figs { display: grid; gap: 8px; margin-top: 8px; }
 .figs details { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; background: var(--surface-2); }
 .figs summary { padding: 8px 0; color: var(--ink); }
-.figs img { display: block; width: 100%; max-width: 980px; height: auto; margin: 2px 0 12px; border-radius: 6px; background: #fff; }
+.figs img { display: block; width: 100%; max-width: 980px; height: auto; margin: 2px 0 12px; padding: 10px; border-radius: 8px; background: #fff; }
 .figlinks { margin: 10px 0 0; padding-left: 20px; color: var(--ink-2); font-size: 14px; }
 .figlinks li { margin: 0 0 6px; }
 .cols { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
@@ -307,7 +346,7 @@ footer { border-top: 1px solid var(--line); padding: 16px 0 32px; color: var(--i
     <h1>Homeward: results of one salmon's run home</h1>
     <p class="sub" id="subtitle"></p>
     <nav aria-label="Sections">
-      <a href="#verdict">Verdict</a><a href="#map">Map</a><a href="#series">Time series</a><a href="#checks">Checks</a><a href="#model">Model</a><a href="#study">Seed study</a><a href="#files">Files</a><a href="#scope">Scope</a>
+      <a href="#verdict">Verdict</a><a href="#journey">Journey</a><a href="#map">Map</a><a href="#loop">How it decides</a><a href="#series">Time series</a><a href="#checks">Checks</a><a href="#model">Model</a><a href="#study">Seed study</a><a href="#files">Files</a><a href="#scope">Scope</a>
     </nav>
   </div>
 </header>
@@ -329,6 +368,14 @@ footer { border-top: 1px solid var(--line); padding: 16px 0 32px; color: var(--i
   <p class="chips-title" id="chips-digests-title">Data and model digests (SHA-256, first 12 characters)</p>
   <ul class="chips" id="chips-digests" aria-labelledby="chips-digests-title"></ul>
   <details><summary>Full digests and flow-line source</summary><dl class="digests" id="digests"></dl></details>
+</section>
+
+<section class="card" id="journey" aria-labelledby="h-journey">
+  <h2 id="h-journey">The journey</h2>
+  <p class="caption">Where the fish really was, step by step, grouped by the kind of water it was in. This is what the simulation knows and the fish does not: the fish only senses cues and infers its position, which the map and charts below show. The marks give the earliest step any path could reach home, the step the fish enters the natal stream, and the step it reaches home.</p>
+  <div class="journey-bar" id="journey-bar" aria-hidden="true"></div>
+  <div class="journey-events" id="journey-events" aria-hidden="true"></div>
+  <ol class="journey-list" id="journey-list" aria-label="The journey in stages"></ol>
 </section>
 
 <section class="card" id="map" aria-labelledby="h-map">
@@ -363,6 +410,59 @@ footer { border-top: 1px solid var(--line); padding: 16px 0 32px; color: var(--i
   <details><summary>Cell table for this step</summary>
     <div class="scroll"><table class="tbl" id="cell-table"><caption>Every cell, its role and the belief shown on the map</caption><thead><tr><th scope="col">Cell</th><th scope="col">Role</th><th scope="col" class="num">Belief</th><th scope="col" class="num">Reachable from step</th><th scope="col">Fish</th></tr></thead><tbody></tbody></table></div>
   </details>
+</section>
+
+<section class="card" id="loop" aria-labelledby="h-loop">
+  <h2 id="h-loop">How the fish decides, one step at a time</h2>
+  <p class="caption">The same six moves repeat at every step. The dashed boxes belong to the simulated world, which the fish cannot see; the solid boxes are the fish's own model and choices. Active inference is the choice of belief update and action scoring in boxes 3 to 5.</p>
+  <div class="loop">
+    <svg viewBox="0 0 400 624" role="img" aria-labelledby="loop-title loop-desc">
+      <title id="loop-title">The loop the fish runs at every step</title>
+      <desc id="loop-desc">Six boxes joined by downward arrows, with a return arrow from the last to the first. The world holds the fish's cell and produces a cue. The fish updates its belief from the cue, scores each action by expected free energy, weighs the scores with its habit prior and takes the most probable action. The action moves the fish to a new cell and the loop repeats.</desc>
+      <rect class="lp-box lp-world" x="20" y="12" width="300" height="72" rx="10"/>
+      <circle class="lp-box" cx="46" cy="48" r="13"/><text class="lp-n" x="46" y="53" text-anchor="middle">1</text>
+      <text class="lp-t" x="70" y="38">A cell of the river network</text>
+      <text class="lp-s" x="70" y="57">Hidden: only the simulation knows</text>
+      <text class="lp-s" x="70" y="74">where the fish really is</text>
+      <path class="lp-ar" d="M170 84V98"/><path class="lp-head" d="M163 96h14l-7 11z"/>
+      <rect class="lp-box lp-world" x="20" y="108" width="300" height="72" rx="10"/>
+      <circle class="lp-box" cx="46" cy="144" r="13"/><text class="lp-n" x="46" y="149" text-anchor="middle">2</text>
+      <text class="lp-t" x="70" y="134">A cue</text>
+      <text class="lp-s" x="70" y="153">A noisy habitat reading and a noisy</text>
+      <text class="lp-s" x="70" y="170">odor reading, drawn through A</text>
+      <path class="lp-ar" d="M170 180V194"/><path class="lp-head" d="M163 192h14l-7 11z"/>
+      <rect class="lp-box" x="20" y="204" width="300" height="72" rx="10"/>
+      <circle class="lp-box" cx="46" cy="240" r="13"/><text class="lp-n" x="46" y="245" text-anchor="middle">3</text>
+      <text class="lp-t" x="70" y="230">Update the belief</text>
+      <text class="lp-s" x="70" y="249">Prior and cue give the posterior</text>
+      <text class="lp-s" x="70" y="266">over cells (Bayes' rule)</text>
+      <path class="lp-ar" d="M170 276V290"/><path class="lp-head" d="M163 288h14l-7 11z"/>
+      <rect class="lp-box" x="20" y="300" width="300" height="72" rx="10"/>
+      <circle class="lp-box" cx="46" cy="336" r="13"/><text class="lp-n" x="46" y="341" text-anchor="middle">4</text>
+      <text class="lp-t" x="70" y="326">Score each action</text>
+      <text class="lp-s" x="70" y="345">Expected free energy: risk plus</text>
+      <text class="lp-s" x="70" y="362">ambiguity, from B, A and C</text>
+      <path class="lp-ar" d="M170 372V386"/><path class="lp-head" d="M163 384h14l-7 11z"/>
+      <rect class="lp-box" x="20" y="396" width="300" height="72" rx="10"/>
+      <circle class="lp-box" cx="46" cy="432" r="13"/><text class="lp-n" x="46" y="437" text-anchor="middle">5</text>
+      <text class="lp-t" x="70" y="422">Weigh the scores</text>
+      <text class="lp-s" x="70" y="441">With the habit prior E, this gives</text>
+      <text class="lp-s" x="70" y="458">each action a probability</text>
+      <path class="lp-ar" d="M170 468V482"/><path class="lp-head" d="M163 480h14l-7 11z"/>
+      <rect class="lp-box" x="20" y="492" width="300" height="72" rx="10"/>
+      <circle class="lp-box" cx="46" cy="528" r="13"/><text class="lp-n" x="46" y="533" text-anchor="middle">6</text>
+      <text class="lp-t" x="70" y="518">Take the likeliest action</text>
+      <text class="lp-s" x="70" y="537">Hold, downstream, upstream or turn;</text>
+      <text class="lp-s" x="70" y="554">the most probable one is taken</text>
+      <path class="lp-ar" d="M320 528H372V48H331"/><path class="lp-head" d="M333 41v14l-12-7z"/>
+      <text class="lp-key" x="358" y="288" text-anchor="middle" transform="rotate(-90 358 288)">the action moves the fish (B)</text>
+      <rect class="lp-box lp-world" x="20" y="584" width="26" height="12" rx="3"/>
+      <text class="lp-key" x="56" y="594">The simulated world: the fish cannot see it</text>
+      <rect class="lp-box" x="20" y="604" width="26" height="12" rx="3"/>
+      <text class="lp-key" x="56" y="614">The fish: its model and its choices</text>
+    </svg>
+    <ol id="loop-list" aria-label="The six moves in words"></ol>
+  </div>
 </section>
 
 <section class="card" id="series" aria-labelledby="h-series">
@@ -444,7 +544,7 @@ footer { border-top: 1px solid var(--line); padding: 16px 0 32px; color: var(--i
       <dt>H3 cell, GNN</dt>
       <dd>An H3 cell is one hexagon of a global grid; each cell of the model is a real one. GNN (Generalized Notation Notation) is the text specification the model is compiled from; its tag and revision are in the software chips.</dd>
     </dl>
-    <p class="hint">Next: the retained seed study and how to vary a run are described in <code>GEO-INFER-ACT/docs/cascadia_river_homing.md</code>, and this page in <code>GEO-INFER-ACT/docs/cascadia_dashboard.md</code>.</p>
+    <p class="hint">Next: the full walk-through of the simulation, the model and how active inference is used is in <code>docs/examples/homeward/README.md</code> in the GEO_INFER repository. The retained seed study and how to vary a run are described in <code>GEO-INFER-ACT/docs/cascadia_river_homing.md</code>, and this page in <code>GEO-INFER-ACT/docs/cascadia_dashboard.md</code>.</p>
   </details>
 </section>
 
@@ -875,9 +975,22 @@ function drawCharts() {
     { step: D.events.entered_natal_step, label: 'creek ' + D.events.entered_natal_step, anchor: 'end', dash: '5 3' },
     { step: D.events.reached_home_step, label: 'home ' + D.events.reached_home_step, anchor: 'start', dash: null },
   ].filter((e) => e.step !== null && e.step !== undefined);
+  // Event labels sit above the first chart. Where two would overlap, the later one moves up a row.
+  const labelRows = [];
+  for (const e of events) {
+    const width = e.label.length * 6.8 + 6;
+    const from = e.anchor === 'end' ? x(e.step) - 4 - width : x(e.step) + 4;
+    e.span = [from, from + width];
+    let row = 0;
+    while (labelRows.some((o) => o.row === row && e.span[0] < o.span[1] + 4 && o.span[0] < e.span[1] + 4)) row += 1;
+    e.row = row;
+    labelRows.push(e);
+  }
+  const rowGap = 14;
+  const extraTop = events.length ? Math.max(...events.map((e) => e.row)) * rowGap : 0;
   const chosen = (key) => S.policies.map((p, i) => p[S.action[i]][key]);
   const defs = [
-    { id: 'chart-a', h: 150, max: 1, ticks: [0, 0.5, 1], fmt: (v) => v.toFixed(1), label: true,
+    { id: 'chart-a', h: 150 + extraTop, max: 1, ticks: [0, 0.5, 1], fmt: (v) => v.toFixed(1), label: true,
       series: [{ key: 'home', color: COLORS.home, width: 2.4, values: S.mass_home, name: 'home' }, { key: 'natal', color: COLORS.natal, width: 2.4, values: S.mass_natal, name: natalName },
         { key: 'trueMass', color: COLORS.trueMass, width: 1.6, values: S.mass_true, name: 'true cell' }] },
     { id: 'chart-b', h: 130, series: [{ key: 'fe', color: COLORS.fe, width: 2.4, values: S.free_energy, name: 'free energy' }, { key: 'entropy', color: COLORS.entropy, width: 2.4, values: S.posterior_entropy, name: 'belief entropy' }] },
@@ -887,7 +1000,7 @@ function drawCharts() {
     const svg = $(def.id);
     clear(svg);
     svg.setAttribute('width', w); svg.setAttribute('height', def.h); svg.setAttribute('viewBox', '0 0 ' + w + ' ' + def.h);
-    const top = margin.t + (def.label ? 16 : 0), bottom = def.h - margin.b;
+    const top = margin.t + (def.label ? 16 + extraTop : 0), bottom = def.h - margin.b;
     const maxValue = def.max !== undefined ? def.max : niceMax(Math.max(...def.series.flatMap((q) => q.values.filter(Number.isFinite))));
     const ticks = def.ticks || [0, maxValue / 2, maxValue];
     const y = (v) => bottom - (v / maxValue) * (bottom - top);
@@ -896,8 +1009,9 @@ function drawCharts() {
       svg.append(s('text', { x: margin.l - 6, y: y(t), 'text-anchor': 'end', 'dominant-baseline': 'middle' }, def.fmt ? def.fmt(t) : (Math.round(t * 100) / 100).toString()));
     }
     for (const e of events) {
-      svg.append(s('line', { x1: x(e.step), x2: x(e.step), y1: top - (def.label ? 14 : 0), y2: bottom, stroke: '#5a5a62', 'stroke-width': 1, 'stroke-dasharray': e.dash }));
-      if (def.label) svg.append(s('text', { x: x(e.step) + (e.anchor === 'end' ? -4 : 4), y: top - 8, 'text-anchor': e.anchor }, e.label));
+      const labelY = top - 8 - e.row * rowGap;
+      svg.append(s('line', { x1: x(e.step), x2: x(e.step), y1: def.label ? labelY - 6 : top, y2: bottom, stroke: '#5a5a62', 'stroke-width': 1, 'stroke-dasharray': e.dash }));
+      if (def.label) svg.append(s('text', { x: x(e.step) + (e.anchor === 'end' ? -4 : 4), y: labelY, 'text-anchor': e.anchor }, e.label));
     }
     const dots = [];
     for (const q of def.series) {
@@ -907,8 +1021,8 @@ function drawCharts() {
       const dot = s('circle', { r: 4.5, fill: q.color, stroke: '#000', 'stroke-width': 2 });
       dots.push({ dot, q });
     }
-    const sel = s('line', { y1: top - (def.label ? 14 : 0), y2: bottom, stroke: '#f2f2f2', 'stroke-width': 1.5 });
-    const hov = s('line', { y1: top - (def.label ? 14 : 0), y2: bottom, stroke: '#b9b9c0', 'stroke-width': 1, display: 'none' });
+    const sel = s('line', { y1: top - (def.label ? 14 + extraTop : 0), y2: bottom, stroke: '#f2f2f2', 'stroke-width': 1.5 });
+    const hov = s('line', { y1: top - (def.label ? 14 + extraTop : 0), y2: bottom, stroke: '#b9b9c0', 'stroke-width': 1, display: 'none' });
     svg.append(sel, hov);
     for (const d of dots) svg.append(d.dot);
     charts.panels.push({ sel, hov, dots, y });
@@ -1113,6 +1227,85 @@ function renderModel() {
   links.append(m.consistent ? 'Its sizes agree with the run.' : 'Its sizes differ from the run: ' + m.problems.join('; ') + '.');
 }
 
+/* ---------- journey: the true cell's kind of water, step by step ---------- */
+function legFill(role) {
+  const r = ROLE[role] || { color: '#8f8f98', hatch: null };
+  if (r.hatch === null) return r.color;
+  return 'repeating-linear-gradient(' + r.hatch + 'deg,' + r.color + ' 0 3px,#000 3px 6px)';
+}
+function journeyLegs() {
+  const roles = D.steps.true_state.map((i) => cells[i].role);
+  const legs = [];
+  roles.forEach((role, i) => {
+    const last = legs[legs.length - 1];
+    if (last && last.role === role) last.end = i; else legs.push({ role, start: i, end: i });
+  });
+  return legs;
+}
+function journeyEvents() {
+  const E = D.events;
+  return [
+    { step: E.home_lower_bound_steps, text: 'earliest home: ' },
+    { step: E.entered_natal_step, text: 'natal stream: ' },
+    { step: E.reached_home_step, text: 'home: ' },
+  ].filter((e) => e.step !== null && e.step !== undefined && e.step >= 0 && e.step < N);
+}
+function drawJourneyBar() {
+  const bar = $('journey-bar'), box = $('journey-events');
+  clear(bar); clear(box);
+  for (const leg of journeyLegs()) bar.append(h('i', { style: 'width:' + ((leg.end - leg.start + 1) / N * 100) + '%;background:' + legFill(leg.role) }));
+  const width = Math.max(240, box.getBoundingClientRect().width || bar.getBoundingClientRect().width);
+  const events = journeyEvents().sort((a, b) => b.step - a.step);
+  const rowH = 18;
+  events.forEach((e, row) => {
+    const left = (e.step + 0.5) / N * width;
+    const label = e.text + e.step;
+    const room = label.length * 6.6 + 14;
+    const flip = left + room > width && left - room >= 0;
+    box.append(h('div', { class: 'ev' + (flip ? ' flip' : ''), style: 'left:' + ((e.step + 0.5) / N * 100) + '%;height:' + ((row + 1) * rowH) + 'px' }, h('span', {}, label)));
+  });
+  box.style.height = (events.length * rowH + 2) + 'px';
+}
+function renderJourney() {
+  const S = D.steps, E = D.events;
+  const list = $('journey-list');
+  clear(list);
+  for (const leg of journeyLegs()) {
+    const count = leg.end - leg.start + 1;
+    const counts = actions.map((name, a) => [name, S.action.slice(leg.start, leg.end + 1).filter((x) => x === a).length]).filter((x) => x[1] > 0);
+    const range = count === 1 ? 'Step ' + leg.start : 'Steps ' + leg.start + ' to ' + leg.end;
+    const clock = hours === null ? '' : ' (' + hrs(leg.start) + (count === 1 ? '' : ' to ' + hrs(leg.end)) + ')';
+    const notes = [];
+    if (leg.start === 0) notes.push('The run starts here, in ' + cellName(cells[S.true_state[0]]) + '.');
+    if (E.home_lower_bound_steps >= leg.start && E.home_lower_bound_steps <= leg.end) notes.push('Step ' + E.home_lower_bound_steps + ' is the earliest any path along the network could have reached home.');
+    if (leg.start > 0 && E.entered_natal_step === leg.start) notes.push('The fish enters the natal stream at step ' + leg.start + '.');
+    else if (leg.start > 0 && E.entered_river_step === leg.start) notes.push('The fish leaves the sea at step ' + leg.start + '.');
+    if (E.reached_home_step >= leg.start && E.reached_home_step <= leg.end) notes.push('It reaches home at step ' + E.reached_home_step + (hours === null ? '' : ' (' + hrs(E.reached_home_step) + ')') + '.');
+    const text = count + (count === 1 ? ' step' : ' steps') + '. Actions taken: ' + counts.map((x) => x[0] + ' ' + x[1]).join(', ') + (count === 1 ? '. At this step' : '. At the last of these steps') + ' the fish put ' +
+      pct(S.mass_true[leg.end]) + ' of its belief on its true cell.';
+    list.append(h('li', {}, h('span', { class: 'sw', style: 'background:' + legFill(leg.role), 'aria-hidden': 'true' }),
+      h('div', {}, h('div', { class: 'when' }, roleName(leg.role), ' ', h('span', {}, range + clock)), h('p', {}, text + (notes.length ? ' ' + notes.join(' ') : '')))));
+  }
+}
+
+/* ---------- the decision loop, in words ---------- */
+function renderLoop() {
+  const m = D.model, c = m.counts;
+  const num = (x, word) => (x === null || x === undefined ? 'several ' + word : x + ' ' + word);
+  const habit = m.habit.filter((p) => p.fraction).map((p) => p.label + ' ' + p.fraction).join(', ');
+  const items = [
+    ['Where the fish is. ', 'One of ' + num(c.states, 'H3 cells') + ' of the river network. Only the simulation knows which; the fish never reads it.'],
+    ['What it senses. ', 'One of ' + num(c.observations, 'cues') + ': a habitat reading and an odor reading, both noisy. The matrix A says how noisy.'],
+    ['What it believes. ', 'The prior is the last belief moved through the transition matrix B by the action taken (the first prior is D). The posterior reweighs the prior by how well each cell explains the cue. The free energy on the charts is how surprising the cue was.'],
+    ['How it scores actions. ', 'For each of the ' + (c.actions === null || c.actions === undefined ? 'available' : c.actions) + ' actions it predicts the next cell through B and the cue through A, then adds risk (predicted cues against the preferences C) and ambiguity (how uninformative those cues are). Lower expected free energy is better.'],
+    ['How it weighs them. ', 'The scores and the habit prior E' + (habit ? ' (' + habit + ')' : '') + ' together give each action a probability: the Prob. column beside the map.'],
+    ['What it does. ', 'It takes the most probable action. B then moves the true fish, with chance set by the process seed, and the loop repeats for ' + N + ' steps.'],
+  ];
+  const list = $('loop-list');
+  clear(list);
+  for (const [lead, body] of items) list.append(h('li', {}, h('b', {}, lead), body));
+}
+
 /* ---------- study ---------- */
 function renderStudy() {
   const body = $('study-body');
@@ -1137,7 +1330,19 @@ function renderStudy() {
       td('Identity gap', 'num', sci(r.max_pymdp_identity_gap)), td('Decision margin', 'num', sci(r.min_decision_margin))));
   }
   t.append(tb);
+  const notes = st.condition_notes || {};
+  const described = st.rows.filter((r) => notes[r.condition]);
+  if (described.length) {
+    body.append(h('h3', { class: 'group-title' }, 'What each condition changes'));
+    const dl = h('dl', { class: 'conditions' });
+    for (const r of described) {
+      const note = notes[r.condition];
+      dl.append(h('div', {}, h('dt', {}, h('code', {}, r.condition)), h('dd', {}, note.summary), h('dd', { class: 'chg' }, 'Changes: ' + note.changes + '.')));
+    }
+    body.append(dl);
+  }
   body.append(t);
+  body.append(h('p', { class: 'hint' }, 'Largest identity gap: the biggest difference, in nats, between pymdp’s expected free energy and risk plus ambiguity computed independently; a study run qualifies only below 1e-5. Smallest decision margin: the smallest gap at any step between the two most probable actions, so a value near zero means the fish was almost undecided at some step.'));
   body.append(h('p', { class: 'hint' }, 'Runs that never reached home are right-censored: they count at the last observed step, so the restricted mean is a floor, not an estimate of the true mean.'));
   const v = st.versions || {};
   const rec = ['native_claim_ready', 'qualified', 'complete'].filter((k) => st[k] !== null && st[k] !== undefined).map((k) => k + ' = ' + st[k]);
@@ -1210,7 +1415,7 @@ function guard(name, fn) {
   }
 }
 function init() {
-  guard('header', renderHeader); guard('verdict', renderVerdict); guard('checks', renderChecks); guard('model', renderModel);
+  guard('header', renderHeader); guard('verdict', renderVerdict); guard('journey', () => { renderJourney(); drawJourneyBar(); }); guard('decision loop', renderLoop); guard('checks', renderChecks); guard('model', renderModel);
   guard('seed study', renderStudy); guard('files', renderFiles); guard('scope', renderScope); guard('series table', buildSeriesTable);
   guard('map', () => { buildMap(); buildLegend(); });
   const slider = $('step');
@@ -1227,7 +1432,7 @@ function init() {
   guard('readout', () => setStep(Math.min(start, N - 1), false));
   guard('charts', drawCharts);
   let pending = null;
-  const relayout = () => { if (pending) cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { pending = null; layoutMap(); updateMap(); drawCharts(); }); };
+  const relayout = () => { if (pending) cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { pending = null; layoutMap(); updateMap(); drawCharts(); drawJourneyBar(); }); };
   window.addEventListener('resize', relayout);
   if (typeof ResizeObserver === 'function') new ResizeObserver(relayout).observe($('charts'));
   document.documentElement.dataset.ready = failures ? 'partial' : 'true';
