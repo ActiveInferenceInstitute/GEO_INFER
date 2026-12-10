@@ -647,6 +647,7 @@ function renderVerdict() {
   const parts = [v.passed + ' of ' + v.total + ' checks passed'];
   if (v.failed.length) parts.push('Failed: ' + v.failed.join('; '));
   if (!v.local_checks_given) parts.push('The local_check stages were not supplied, so this covers the run’s own checks only.');
+  if (v.local_checks_given && !v.dashboard_stage_counted) parts.push('This page was built before its own dashboard stage was recorded; rebuilding from local_check.json adds it.');
   $('verdict-detail').textContent = parts.map((x) => x.replace(/\.$/, '')).join('. ') + '.';
 
   const e = D.events;
