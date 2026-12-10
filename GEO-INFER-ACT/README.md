@@ -181,7 +181,14 @@ See [GNN interchange](docs/gnn_interchange.md) for released producer commands.
   through `run_gnn_inference` (`geo_infer_act.runners.closed_loop`).
 - `examples/cascadia/data/` holds the rendered GNN source, state IDs, typed
   network sidecar, the artifact exported by GNN's strict exporter, and its
-  export provenance; runs without `--gnn-repo` refuse stale fixtures.
+  export provenance; runs without `--gnn-repo` refuse stale fixtures. The
+  export is from GNN v6.0.0, the revision pinned in `.github/gnn-pair.json`;
+  each run records the comparison as `gnn_pin` in its manifest, and
+  `--refresh-fixtures` is refused from any other revision or a dirty checkout.
+- `examples/cascadia/local_check.py` runs the example and its checks in one
+  command and can serve an offline results page,
+  `examples/cascadia/homeward_dashboard.py`, on 127.0.0.1 with `--serve`. See
+  `docs/cascadia_river_homing.md` and `docs/cascadia_dashboard.md`.
 - `geo_infer_act.core.efe_decomposition` evaluates risk and ambiguity and the
   exact relation to pymdp 1.0.5's score; see `docs/cascadia_river_homing.md`.
 - `examples/cascadia/cascadia_study.py` compares declared seed grids under

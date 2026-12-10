@@ -24,8 +24,10 @@
 - `test_active_sensing_trajectories.py`
 - `test_bayeux_backend.py`
 - `test_cascadia_clean_start.py`
+- `test_cascadia_dashboard.py`
 - `test_cascadia_diagnostics.py`
 - `test_cascadia_explorer.py`
+- `test_cascadia_gnn_pin.py`
 - `test_cascadia_local_check.py`
 - `test_cascadia_river_homing.py`
 - `test_cascadia_study.py`
@@ -45,6 +47,18 @@
 uv run python -m pytest GEO-INFER-ACT/tests/integration
 ```
 
+
+## Cascadia Test Contracts
+
+- Load example modules with `importlib.util.spec_from_file_location`; the
+  packaging validator rejects a plain `import` of a sibling example module.
+- `test_cascadia_local_check.py` checks `AGENT_PROMPT.md` against the
+  `local_check.py` parser, the repository paths and the dashboard headings;
+  `test_cascadia_dashboard.py` ties `REFERENCE_RUN` to
+  `local_check.EXPECTED_EVENTS`. Change the prompt, the parser, the template
+  and the reference events together.
+- Write run outputs to `tmp_path` or a new directory, never to
+  `examples/cascadia/data/`. Server tests bind 127.0.0.1 only.
 
 ## Integration Notes
 

@@ -24,6 +24,7 @@
 - `0_4_method_review.md`
 - `active_inference_overview.md`
 - `api_schema.yaml`
+- `cascadia_dashboard.md`
 - `cascadia_diagnostics.md`
 - `cascadia_model_matrix.md`
 - `cascadia_model_mismatch.md`

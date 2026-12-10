@@ -61,6 +61,16 @@ def load_example(name: str):
     return module
 
 
+def homing_module():
+    """The ``cascadia_homing`` module that ``local_check`` imports when it runs.
+
+    ``local_check`` imports it by name at call time, so the entry in
+    ``sys.modules`` is the one a test must patch; it is loaded from its file
+    when nothing has imported it yet.
+    """
+    return sys.modules.get("cascadia_homing") or load_example("cascadia_homing")
+
+
 @pytest.fixture(scope="module")
 def local_check():
     """``local_check.py`` loaded from its file, with its sibling imports resolvable."""
@@ -102,7 +112,7 @@ def failing_check(local_check, tmp_path_factory):
     real example, so ``reference_events`` and ``gnn_provenance`` fail while the
     run itself completes.
     """
-    homing = importlib.import_module("cascadia_homing")
+    homing = homing_module()
     tampered = json.loads(COMMITTED_EXPORT.read_text(encoding="utf-8"))
     tampered["gnn_revision"] = "0" * 40
     output = tmp_path_factory.mktemp("failing") / "run"
@@ -325,7 +335,7 @@ def test_an_unbuildable_dashboard_is_a_clear_failure_and_no_stale_page_remains(
     local_check, tmp_path, monkeypatch
 ):
     """When homing writes nothing, the dashboard stage says so and no old page stays."""
-    homing = importlib.import_module("cascadia_homing")
+    homing = homing_module()
     monkeypatch.setattr(homing, "DEFAULT_CONFIG", tmp_path / "absent.yaml")
     output = tmp_path / "out"
     (output / "homing").mkdir(parents=True)

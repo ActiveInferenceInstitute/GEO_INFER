@@ -456,19 +456,53 @@ declared assumptions, not parameters fitted to fish telemetry.
 
 ```bash
 uv sync --package geo-infer-act --extra examples --extra gnn
-uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve
 ```
 
-- `local_check.py` runs the example from its committed fixtures, compares it
-  with the documented reference events (entry at step 23, home at step 26,
-  proven lower bound 13), checks the figures and re-validates the retained
-  2026-10-12 seed study. It needs no GNN checkout or Lean toolchain. Its
-  `preflight` stage turns a missing package, wrong pymdp version or damaged
-  checkout into the install command instead of a traceback.
+- `local_check.py` runs the example from its committed fixtures and prints one
+  `PASS` or `FAIL` line per stage: `preflight`, `homing`, `reference_events`
+  (entry at step 23, home at step 26, proven lower bound 13), `gnn_provenance`,
+  `figures`, `retained_study` (re-validates the 2026-10-12 seed study) and
+  `dashboard`. It needs no GNN checkout or Lean toolchain. `preflight` turns a
+  missing package, wrong pymdp version or damaged checkout into the install
+  command instead of a traceback. Exit status 0 means every stage passed, 1 a
+  stage failed (the dashboard still shows it) and 2 that the machine is not
+  ready or the arguments are unusable.
+- `--serve` then serves `OUTPUT/dashboard.html` on 127.0.0.1 (port 8765, or
+  `--port N`; `--port 0` picks a free one) until Ctrl-C or SIGTERM and writes
+  `OUTPUT/server.pid`. `--serve-only` serves an earlier run without running a
+  stage, `--open` also asks a browser to open the URL and `--json` prints one
+  JSON object as the last line. There is no option for another host.
+- `homeward_dashboard.py RUN_DIR --output FILE [--checks local_check.json]`
+  builds the same page for any run directory. The page is one offline,
+  deterministic HTML file: verdict, a typed H3 map with a step slider, belief
+  and free-energy series, the run's checks recomputed from its files, the GNN
+  model, the retained seed study and the file digests. Its only third-party
+  import is `h3`.
+- The committed fixtures were exported by GNN v6.0.0, the revision pinned in
+  `.github/gnn-pair.json`. Each run records the comparison as `gnn_pin` in
+  `run_manifest.json`, and `--refresh-fixtures` is refused unless `--gnn-repo`
+  is a clean checkout at the pinned revision.
 - [`AGENT_PROMPT.md`](AGENT_PROMPT.md) is one prompt that gets a coding agent
-  from a clean machine to a verified run and a plain-language report.
+  from a clean machine to a verified run, a served dashboard and a
+  plain-language report.
 - Full method, limits, study design and cross-repository ownership:
-  [`docs/cascadia_river_homing.md`](../../docs/cascadia_river_homing.md).
+  [`docs/cascadia_river_homing.md`](../../docs/cascadia_river_homing.md); the
+  results page: [`docs/cascadia_dashboard.md`](../../docs/cascadia_dashboard.md).
+""",
+    "GEO-INFER-ACT/tests/integration": """
+## Cascadia river-homing tests
+
+- `test_cascadia_river_homing.py` runs the reference example and pins its
+  events; `test_cascadia_gnn_pin.py` covers the GNN pin verdict in the run
+  manifest and the refusal to refresh fixtures from another revision;
+  `test_cascadia_dashboard.py` covers the offline results page;
+  `test_cascadia_local_check.py` and `test_cascadia_clean_start.py` cover the
+  one-command check, its server, the agent prompt and its failure messages.
+- The seed-study files (`test_cascadia_study*.py`, `test_cascadia_explorer.py`,
+  `test_cascadia_diagnostics.py`) cover design, custody, display and scores.
+- The focused command is in
+  [`docs/cascadia_river_homing.md`](../../docs/cascadia_river_homing.md#checks).
 """,
     "research/measurement-quality": """
 ## Synthetic measurement-quality probe
@@ -697,19 +731,49 @@ DIRECTORY_AGENT_NOTES: dict[str, str] = {
 
 - `local_check.py` is the acceptance check for this example; run it after any
   change here. Its expected events (entry step 23, home step 26, lower bound 13)
-  come from `docs/cascadia_river_homing.md` and
-  `tests/integration/test_cascadia_river_homing.py`; change all three together
+  live in four places: `local_check.EXPECTED_EVENTS`,
+  `homeward_dashboard.REFERENCE_RUN` (`test_cascadia_dashboard.py` ties the
+  two), `docs/cascadia_river_homing.md` and
+  `tests/integration/test_cascadia_river_homing.py`; change all four together
   and only for a stated model change.
 - `data/` holds committed fixtures and retained study editions. Never rewrite
-  them to make a run pass; `--refresh-fixtures` needs a GNN checkout and is a
-  deliberate fixture update. Study and run outputs go to a new directory.
-- Keep `AGENT_PROMPT.md` aligned with the commands in `local_check.py` and the
-  install extras in `GEO-INFER-ACT/pyproject.toml`; a test checks both.
+  them to make a run pass. `--refresh-fixtures` is a deliberate fixture update
+  and is refused unless `--gnn-repo` is a clean checkout at the revision in
+  `.github/gnn-pair.json`; make that checkout with
+  `git -C <gnn> worktree add --detach <path> <tag>`, and bump the pin before
+  refreshing from a later release. Study and run outputs go to a new directory.
+- `gnn_pin` in `run_manifest.json` and the `gnn_provenance` stage compare the
+  export record's revision and clean flag with the pin; they do not
+  authenticate the GNN source. A tag difference alone is not a failure.
+- Keep `AGENT_PROMPT.md` aligned with the `local_check.py` parser, the
+  dashboard's `h2` headings and the install extras in
+  `GEO-INFER-ACT/pyproject.toml`; `test_cascadia_local_check.py` fails when the
+  prompt names an option, path or heading that does not exist.
 - `local_check.py` imports the example only after `preflight` passes; add any
-  new third-party import to `REQUIRED_IMPORTS`. `export_with_gnn` probes the
-  GNN interpreter first and raises a `RuntimeError` naming the fix.
+  new third-party import to `REQUIRED_IMPORTS`. Exit statuses are 0 (all stages
+  passed), 1 (a stage failed) and 2 (not ready, or unusable arguments). The
+  server binds 127.0.0.1 only and has no host option. `export_with_gnn` probes
+  the GNN interpreter first and raises a `RuntimeError` naming the fix.
+- `homeward_dashboard.py` stays offline and deterministic: no network request or
+  external resource, no clock, no `innerHTML`, non-finite numbers as `null`,
+  an atomic write, and no overwrite of a run input. Every number on the page
+  comes from the run files except `REFERENCE_RUN`, which the page labels as an
+  expected value. Its only third-party import is `h3`.
 - Keep claims at the strength of a finite illustrative model: no ecological,
   float32 or Lean claim follows from a local run.
+""",
+    "GEO-INFER-ACT/tests/integration": """
+## Cascadia Test Contracts
+
+- Load example modules with `importlib.util.spec_from_file_location`; the
+  packaging validator rejects a plain `import` of a sibling example module.
+- `test_cascadia_local_check.py` checks `AGENT_PROMPT.md` against the
+  `local_check.py` parser, the repository paths and the dashboard headings;
+  `test_cascadia_dashboard.py` ties `REFERENCE_RUN` to
+  `local_check.EXPECTED_EVENTS`. Change the prompt, the parser, the template
+  and the reference events together.
+- Write run outputs to `tmp_path` or a new directory, never to
+  `examples/cascadia/data/`. Server tests bind 127.0.0.1 only.
 """,
     "research/measurement-quality": """
 ## Probe Custody
@@ -950,7 +1014,14 @@ See [GNN interchange](docs/gnn_interchange.md) for released producer commands.
   through `run_gnn_inference` (`geo_infer_act.runners.closed_loop`).
 - `examples/cascadia/data/` holds the rendered GNN source, state IDs, typed
   network sidecar, the artifact exported by GNN's strict exporter, and its
-  export provenance; runs without `--gnn-repo` refuse stale fixtures.
+  export provenance; runs without `--gnn-repo` refuse stale fixtures. The
+  export is from GNN v6.0.0, the revision pinned in `.github/gnn-pair.json`;
+  each run records the comparison as `gnn_pin` in its manifest, and
+  `--refresh-fixtures` is refused from any other revision or a dirty checkout.
+- `examples/cascadia/local_check.py` runs the example and its checks in one
+  command and can serve an offline results page,
+  `examples/cascadia/homeward_dashboard.py`, on 127.0.0.1 with `--serve`. See
+  `docs/cascadia_river_homing.md` and `docs/cascadia_dashboard.md`.
 - `geo_infer_act.core.efe_decomposition` evaluates risk and ambiguity and the
   exact relation to pymdp @PYMDP@'s score; see `docs/cascadia_river_homing.md`.
 - `examples/cascadia/cascadia_study.py` compares declared seed grids under
@@ -1288,7 +1359,12 @@ def module_agent_notes(path: Path, module: ModuleInfo | None) -> str:
   identical numbers.
 - After changing the network selection, model, or GNN rendering, rerun
   `examples/cascadia/cascadia_homing.py` with `--gnn-repo`, `--gnn-python` and
-  `--refresh-fixtures`, then refresh the FEP_Formal slice fixtures.
+  `--refresh-fixtures`, then refresh the FEP_Formal slice fixtures. The GNN
+  checkout must be clean and at the revision in `.github/gnn-pair.json`
+  (`git worktree add --detach <path> <tag>`); the refresh is refused otherwise.
+- `examples/cascadia/local_check.py`, `AGENT_PROMPT.md` and the
+  `homeward_dashboard.html` headings are tested together: change them in one
+  edit, run `local_check.py`, and keep the dashboard offline and deterministic.
 - `run_closed_loop` must keep replaying the full record through
   `run_gnn_inference` and raise on any disagreement.
 - Seed studies must export each assumption condition through GNN, retain every

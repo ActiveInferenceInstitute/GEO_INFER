@@ -22,6 +22,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   retained archive and a writable output directory, and names the install
   command when one fails. Its tests cover a missing ffmpeg, a rerun into the
   same output and a failed preflight.
+- The Cascadia example has an offline results dashboard,
+  `GEO-INFER-ACT/examples/cascadia/homeward_dashboard.py` with its template
+  `homeward_dashboard.html`. It turns a run directory into one HTML file: the
+  verdict, a typed H3 map with a step slider and a prior light-cone toggle, the
+  belief, free-energy and risk-plus-ambiguity series, eleven checks recomputed
+  from the saved files, the GNN v1 model, the retained 2026-10-12 seed study as
+  recorded and the file digests. The page makes no network request, carries no
+  clock, so two builds into one directory are byte-identical, and is written
+  atomically. `docs/cascadia_dashboard.md` documents it and
+  `tests/integration/test_cascadia_dashboard.py` tests it, including escaping
+  and the offline contract. It shows what the run files contain and does not
+  rerun the model or check the Lean proof.
+- `local_check.py` gains a `gnn_provenance` stage and a `dashboard` stage, which
+  writes `OUTPUT/dashboard.html` even after another stage failed, so a failing
+  run shows its failure. New options: `--serve` (serve `OUTPUT` on 127.0.0.1
+  after the stages, with a `READY` line and `OUTPUT/server.pid`), `--serve-only`
+  (serve an earlier run without running a stage), `--port`, `--open` and
+  `--json` (one JSON object as the last line). There is no option for another
+  host. `local_check.json` gains `exit_code`, `dashboard` and `next_steps`.
+- The Cascadia example checks its GNN export against the repository's pin.
+  Every run records `gnn_pin` in `run_manifest.json` (the pin, the export
+  record's revision and tag, `matches` and `problems`), and the export record
+  gains `gnn_tag`. `--refresh-fixtures` now raises a `RuntimeError` and writes
+  nothing unless `--gnn-repo` is at the revision in `.github/gnn-pair.json`
+  with no uncommitted change under `src`, `pyproject.toml` or `uv.lock`. The
+  comparison covers identities and does not authenticate the GNN source. `tests/integration/test_cascadia_gnn_pin.py`
+  covers it.
 
 ### Changed
 
@@ -77,6 +104,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   PyMC integration also runs its four chains in-process (`cores=1`): PyMC
   forks worker processes on Linux, and forking after ACT's bayeux backend has
   loaded JAX can deadlock.
+- The Cascadia reference fixtures were re-exported by GNN v6.0.0
+  (`574a43ed25670d52e1e6c0a8418ab25cb2f47041`, the revision in
+  `.github/gnn-pair.json`) instead of `d20b76a5486592b1e7ee8a36029cea0f14c4f052`.
+  The artifact's canonical digest `50810e9083d6...` is unchanged, as are the GNN
+  source, state IDs, domain sidecar and artifact files; only
+  `smith_river_homing.export.json` changed (revision, `gnn_tag`, and the GNN
+  interpreter and H3 versions). The reference events (entry at step 23, home at
+  step 26, lower bound 13) did not move. A consumer that copies the export
+  record, such as a FEP_Formal slice that records the GNN revision, still holds
+  the earlier revision until it is refreshed.
+- `local_check.py` exits 2, not 1, when `preflight` fails or the arguments are
+  unusable (an unknown option, a busy or out-of-range port, `--port` without a
+  serve option, `--serve-only` with no dashboard); 1 now means that a stage
+  failed. `AGENT_PROMPT.md` is rewritten as one prompt that installs, runs
+  `local_check.py --json`, serves the dashboard in the background, checks it
+  with `curl`, and reports a section-by-section walk through the page. It drops
+  the optional second `uv sync` and test step; the tests stay in
+  `docs/cascadia_river_homing.md`. `test_cascadia_local_check.py` checks the
+  prompt against the parser, the repository paths and the dashboard headings.
+- The reference events of the Cascadia example now live in four places that
+  change together: `local_check.EXPECTED_EVENTS`, `homeward_dashboard.REFERENCE_RUN`
+  (a test ties the two), `docs/cascadia_river_homing.md` and
+  `test_cascadia_river_homing.py`.
 
 ### Fixed
 
@@ -117,6 +167,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The packaged agent skills bundle (`geo_infer_api/agent_skills.json`) is
   regenerated. It still carried the root `SKILL.md` text from before the
   manuscript moved to `docs/manuscript/`.
+- `cascadia_homing.run` no longer raises `FileNotFoundError` after the run when
+  the committed `smith_river_homing.export.json` is absent: the manifest's
+  `gnn_export` is `null` and `gnn_pin` reports the record as missing.
+- The `homing` stage of `local_check.py` deletes `OUTPUT/dashboard.html` and
+  `OUTPUT/homing/run_manifest.json` before it runs, so a failed rerun into the
+  same directory cannot leave an earlier run or dashboard that looks current.
 
 ### Security
 

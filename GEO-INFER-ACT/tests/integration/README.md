@@ -7,8 +7,10 @@ Integration workspace within `GEO-INFER-ACT`.
 - `test_active_sensing_trajectories.py`
 - `test_bayeux_backend.py`
 - `test_cascadia_clean_start.py`
+- `test_cascadia_dashboard.py`
 - `test_cascadia_diagnostics.py`
 - `test_cascadia_explorer.py`
+- `test_cascadia_gnn_pin.py`
 - `test_cascadia_local_check.py`
 - `test_cascadia_river_homing.py`
 - `test_cascadia_study.py`
@@ -54,6 +56,19 @@ Integration workspace within `GEO-INFER-ACT`.
 uv run python -m pytest GEO-INFER-ACT/tests/integration
 ```
 
+
+## Cascadia river-homing tests
+
+- `test_cascadia_river_homing.py` runs the reference example and pins its
+  events; `test_cascadia_gnn_pin.py` covers the GNN pin verdict in the run
+  manifest and the refusal to refresh fixtures from another revision;
+  `test_cascadia_dashboard.py` covers the offline results page;
+  `test_cascadia_local_check.py` and `test_cascadia_clean_start.py` cover the
+  one-command check, its server, the agent prompt and its failure messages.
+- The seed-study files (`test_cascadia_study*.py`, `test_cascadia_explorer.py`,
+  `test_cascadia_diagnostics.py`) cover design, custody, display and scores.
+- The focused command is in
+  [`docs/cascadia_river_homing.md`](../../docs/cascadia_river_homing.md#checks).
 
 ## Documentation Notes
 
