@@ -190,6 +190,54 @@ def test_pooling_curve_matches_exact_cost_thresholds_and_interpolation():
             )
 
 
+def test_zone_certificate_replays_actual_rows_and_rejects_changed_claims(monkeypatch):
+    from copy import deepcopy
+    from fractions import Fraction
+    import json
+    from pathlib import Path
+    import runpy
+
+    example = (
+        Path(__file__).resolve().parents[2] / "examples" / "flood_warning_zones.py"
+    )
+    api = runpy.run_path(str(example))
+    counts = api["synthetic_counts"]()
+    make, check = api["warning_certificate"], api["verify_warning_certificate"]
+    ratio = Fraction(4)
+    certificate = json.loads(json.dumps(make(counts, ratio)))
+    tie_ratio = Fraction(10, 3)
+    tied = make(counts, tie_ratio)
+    # Prohibit the fitting routine during the independent replay.
+    monkeypatch.delattr(FloodDroughtAnalyzer, "score_flood_warnings")
+    assert check(counts, ratio, certificate) == (13, 22)
+    tie_row = next(
+        p for p in tied["policies"] if (p["zone"], p["reading"]) == ("Upper", "quiet")
+    )
+    assert tie_row["action"] == "wait"
+    tie_row["action"] = "warn"
+    assert check(counts, tie_ratio, tied)[1] > 0
+    for field, value in (("action", "wait"), ("cell_loss", "0"), ("zone_loss", "0")):
+        altered = deepcopy(certificate)
+        row = next(
+            p
+            for p in altered["policies"]
+            if (p["zone"], p["reading"]) == ("Upper", "quiet")
+        )
+        row[field] = value
+        with pytest.raises(ValueError):
+            check(counts, ratio, altered)
+    with pytest.raises(ValueError, match="ratio"):
+        check(counts, Fraction(1, 2), certificate)
+    altered = deepcopy(certificate)
+    altered["cell_to_zone"]["A"] = "Lower"
+    with pytest.raises(ValueError, match="map"):
+        check(counts, ratio, altered)
+    with pytest.raises(ValueError, match="omits"):
+        check(counts, ratio, {**certificate, "policies": certificate["policies"][:-1]})
+    with pytest.raises(ValueError, match="repeated"):
+        check(counts, ratio, {**certificate, "policies": certificate["policies"] * 2})
+
+
 def test_warning_losses_align_outcome_labels_and_preserve_zero_support():
     counts = xr.DataArray(
         [[0, 0], [2, 3], [1, 4]],

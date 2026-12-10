@@ -55,6 +55,38 @@ the exact values at all cell and pooled-row thresholds by straight lines.
 The vertical axis gives total extra loss on the 40 cases in units of one
 false alarm. Divide by 40 for the increase per case.
 
+## Replay the zone policy
+
+The certificate records the deterministic map from each gauge cell to its
+reporting zone, the cost ratio, and one attaining action for every zone and
+reading. At ratio 4 its four rows give the following decomposition.
+
+| Zone | Reading | Shared action | Minimum cell loss | Loss of shared action | Extra loss |
+| --- | --- | --- | ---: | ---: | ---: |
+| Upper | Quiet | Warn | 6 | 10 | 4 |
+| Upper | High | Warn | 2 | 7 | 5 |
+| Lower | Quiet | Wait | 4 | 4 | 0 |
+| Lower | High | Warn | 1 | 1 | 0 |
+| **All cases** | | | **13** | **22** | **9** |
+
+Generate a JSON certificate and replay it from the repository root. The
+replay reads the original 40 cases, verifies the cell-to-zone assignment
+and requested cost ratio, and sums both possible action costs on each
+group. It checks that the recorded action attains the smaller sum and
+that the reported cell loss equals the sum of the individual minima.
+Either action can certify a tie. A changed cost or policy, or a missing
+group, produces an error if the claims fail these checks.
+
+```bash
+uv run --frozen --package geo-infer-water --no-default-groups python GEO-INFER-WATER/examples/flood_warning_zones.py --cost-ratio 4 --certificate warning-policy.json
+uv run --frozen --package geo-infer-water --no-default-groups python GEO-INFER-WATER/examples/flood_warning_zones.py --cost-ratio 4 --verify-certificate warning-policy.json
+```
+
+The replay prints `Verified cell loss 13, zone loss 22, extra loss 9.`
+The JSON stores exact reduced fractions as strings in units of one false
+alarm. For instance, the same two commands with `--cost-ratio 1/2` give
+equality at 9/2 total units for each policy.
+
 ## Run the calculation
 
 Run these commands from the repository root with Python 3.12 and uv.

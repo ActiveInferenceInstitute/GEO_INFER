@@ -14,6 +14,8 @@ Examples workspace within `GEO-INFER-WATER`.
 - `basic_water_analysis.py:main` (function)
 - `flood_warning_zones.py:synthetic_counts` (function)
 - `flood_warning_zones.py:compare_resolutions` (function)
+- `flood_warning_zones.py:warning_certificate` (function)
+- `flood_warning_zones.py:verify_warning_certificate` (function)
 - `flood_warning_zones.py:pooling_curve` (function)
 - `flood_warning_zones.py:save_figure` (function)
 - `flood_warning_zones.py:main` (function)
