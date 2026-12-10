@@ -205,6 +205,8 @@ def test_zone_certificate_replays_actual_rows_and_rejects_changed_claims(monkeyp
     make, check = api["warning_certificate"], api["verify_warning_certificate"]
     ratio = Fraction(4)
     certificate = json.loads(json.dumps(make(counts, ratio)))
+    shipped = example.parents[2] / "docs/guides/flood-warning-zones-certificate.json"
+    assert json.loads(shipped.read_text(encoding="utf-8")) == certificate
     tie_ratio = Fraction(10, 3)
     tied = make(counts, tie_ratio)
     # Prohibit the fitting routine during the independent replay.

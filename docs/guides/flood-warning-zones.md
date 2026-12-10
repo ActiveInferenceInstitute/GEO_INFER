@@ -83,7 +83,8 @@ uv run --frozen --package geo-infer-water --no-default-groups python GEO-INFER-W
 ```
 
 The replay prints `Verified cell loss 13, zone loss 22, extra loss 9.`
-The JSON stores exact reduced fractions as strings in units of one false
+The [worked JSON certificate](flood-warning-zones-certificate.json) can be
+passed directly to `--verify-certificate`. The JSON stores exact reduced fractions as strings in units of one false
 alarm. For instance, the same two commands with `--cost-ratio 1/2` give
 equality at 9/2 total units for each policy.
 
