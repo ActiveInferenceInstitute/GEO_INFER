@@ -1,0 +1,40 @@
+{
+  "format": "geo-infer-water/warning-pooling/v1",
+  "miss_cost_per_false_alarm": "4",
+  "cell_to_zone": {
+    "A": "Upper",
+    "B": "Upper",
+    "C": "Lower",
+    "D": "Lower"
+  },
+  "policies": [
+    {
+      "zone": "Lower",
+      "reading": "quiet",
+      "action": "wait",
+      "cell_loss": "4",
+      "zone_loss": "4"
+    },
+    {
+      "zone": "Lower",
+      "reading": "high",
+      "action": "warn",
+      "cell_loss": "1",
+      "zone_loss": "1"
+    },
+    {
+      "zone": "Upper",
+      "reading": "quiet",
+      "action": "warn",
+      "cell_loss": "6",
+      "zone_loss": "10"
+    },
+    {
+      "zone": "Upper",
+      "reading": "high",
+      "action": "warn",
+      "cell_loss": "2",
+      "zone_loss": "7"
+    }
+  ]
+}

@@ -205,6 +205,8 @@ def test_zone_certificate_replays_actual_rows_and_rejects_changed_claims(monkeyp
     make, check = api["warning_certificate"], api["verify_warning_certificate"]
     ratio = Fraction(4)
     certificate = json.loads(json.dumps(make(counts, ratio)))
+    shipped = example.parents[2] / "docs/guides/flood-warning-zones-certificate.json"
+    assert json.loads(shipped.read_text(encoding="utf-8")) == certificate
     tie_ratio = Fraction(10, 3)
     tied = make(counts, tie_ratio)
     # Prohibit the fitting routine during the independent replay.
@@ -236,6 +238,62 @@ def test_zone_certificate_replays_actual_rows_and_rejects_changed_claims(monkeyp
         check(counts, ratio, {**certificate, "policies": certificate["policies"][:-1]})
     with pytest.raises(ValueError, match="repeated"):
         check(counts, ratio, {**certificate, "policies": certificate["policies"] * 2})
+
+
+def test_paid_lookup_matches_all_two_stage_warning_policies(monkeypatch):
+    from fractions import Fraction
+    from itertools import product
+    from pathlib import Path
+    import runpy
+
+    examples = Path(__file__).resolve().parents[2] / "examples"
+    monkeypatch.syspath_prepend(str(examples))
+    api = runpy.run_path(str(examples / "price_cell_location.py"))
+    counts = api["synthetic_counts"]()
+    ratio = Fraction(4)
+    certificate = api["warning_certificate"](counts, ratio)
+    # For each group enumerate two direct actions and four possible
+    # lookup-then-act rules on its two cells, scoring the original cases.
+    branches = []
+    for zone in ("Upper", "Lower"):
+        for reading in ("quiet", "high"):
+            cells = counts.sel(reading=reading).where(counts.zone == zone, drop=True)
+            rows = [
+                tuple(map(int, row))
+                for row in cells.sel(outcome=["dry", "flood"]).values
+            ]
+            n = sum(d + f for d, f in rows)
+            options = [(sum(d for d, _ in rows), 0), (sum(4 * f for _, f in rows), 0)]
+            for actions in product(("warn", "wait"), repeat=len(rows)):
+                warning = sum(
+                    d if action == "warn" else 4 * f
+                    for action, (d, f) in zip(actions, rows, strict=True)
+                )
+                options.append((warning, n))
+            branches.append(options)
+    plans = [
+        (sum(w for w, _ in plan), sum(c for _, c in plan))
+        for plan in product(*branches)
+    ]
+    assert len(plans) == 1296
+    for fee in map(Fraction, ("0", "1/4", "4/13", "1/3", "1/2", "1")):
+        groups = api["choose_refinements"](counts, certificate, ratio, fee)
+        purchased = sum(g.cases for g in groups if g.buy)
+        warning = sum(g.warning_loss for g in groups)
+        best = min((w + fee * c, c) for w, c in plans)
+        assert (warning + fee * purchased, purchased) == best
+    groups = api["choose_refinements"](counts, certificate, ratio, Fraction(1, 3))
+    assert [(g.zone, g.reading, g.cases) for g in groups if g.buy] == [
+        ("Upper", "high", 10)
+    ]
+    assert sum(g.warning_loss for g in groups) == 17
+    empty = counts * 0
+    groups = api["choose_refinements"](
+        empty, api["warning_certificate"](empty, ratio), ratio, Fraction(0)
+    )
+    assert all(
+        g.threshold is None and not g.buy and g.warning_loss == 0 for g in groups
+    )
 
 
 def test_warning_losses_align_outcome_labels_and_preserve_zero_support():
