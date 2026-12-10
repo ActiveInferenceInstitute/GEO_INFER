@@ -39,6 +39,8 @@ from geo_infer_ops.core.orchestrator import Orchestrator
 ```python
 from geo_infer_ops.core.monitoring import record_request, start_metrics_server
 
+# The deployed app serves /metrics on its API port; this helper starts a
+# separate Prometheus listener when you need one.
 with start_metrics_server(port=9090) as metrics_port:
     record_request("space", "/h3/tessellate", 200, 0.12)
     record_error("space", "TimeoutError")

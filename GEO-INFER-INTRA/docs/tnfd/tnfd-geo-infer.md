@@ -48,7 +48,7 @@ graph TD
 The GEO-INFER project's foundational mission—to democratize access to geospatial intelligence for environmental decision-making—directly supports TNFD's objective to transform global financial flows toward nature-positive outcomes. Both initiatives recognize that effective nature-related risk management requires:
 
 1. **Location-specific Assessment Capabilities**: GEO-INFER's [spatial intelligence core](../../../GEO-INFER-SPACE/README.md) provides the technical infrastructure for TNFD's emphasis on location-based nature assessments
-2. **Scalable Data Integration**: The project's [distributed architecture](../architecture/system_integration.md) supports TNFD's vision of a Nature Data Public Facility
+2. **Scalable Data Integration**: The project's [current architecture overview](../architecture/overview.md) supports TNFD's vision of a Nature Data Public Facility
 3. **Multi-stakeholder Accessibility**: GEO-INFER's modular design enables both enterprise-scale implementations and SME-focused simplified interfaces
 4. **Real-time Monitoring and Assessment**: The framework's [IoT integration](../../../GEO-INFER-IOT/README.md) and [active inference capabilities](../active_inference_guide.md) support dynamic nature-related risk monitoring
 

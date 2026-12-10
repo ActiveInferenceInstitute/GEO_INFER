@@ -4,7 +4,7 @@ Reviewed: 2026-09-10
 Cadence: quarterly; next review due 2026-12.
 Method: CI-02 wave method (2026-09-07) — inventory exact pins, look up latest release per family, and for every available SAFE MAJOR a one-line release-note review plus an explicit decision (hold / bump candidate). Standing caveat: **release-note review precedes any bump** — no pin is changed by this receipt; it documents the review only.
 
-Scope inventoried from: `.github/workflows/{ci,gnn-interchange,import-probes,release}.yml`, `pyproject.toml` (quality extra + all extra), and `uv.lock` (locked dependency surface; ruff resolved 0.15.6, pytest resolved 8.4.1).
+Scope inventoried from: `.github/workflows/{ci,gnn-interchange,import-probes,release}.yml`, `pyproject.toml` (quality extra + all extra), and `uv.lock` (locked dependency surface; ruff resolved 0.15.6, pytest resolved 8.4.1 at review time; the current lock resolves pytest 9.0.3).
 
 ## Per-pin table
 
