@@ -128,7 +128,7 @@ button {
   border: 1px solid var(--line-strong); border-radius: 8px; min-height: 44px; min-width: 44px; padding: 0 14px; cursor: pointer;
 }
 button:hover { border-color: var(--ink-3); }
-button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button[data-playing="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .slider { flex: 1 1 200px; display: grid; gap: 2px; min-width: 160px; }
 .btns { display: flex; gap: 8px; }
 .btns button { flex: 1 1 auto; }
@@ -333,8 +333,8 @@ footer { border-top: 1px solid var(--line); padding: 16px 0 32px; color: var(--i
   <div class="map-grid">
     <div>
       <div class="controls" role="group" aria-label="Step controls">
-        <div class="btns"><button type="button" id="play" aria-pressed="false">Play</button><button type="button" id="prev" aria-label="Previous step">&#8592;</button><button type="button" id="next" aria-label="Next step">&#8594;</button></div>
-        <label class="slider"><span>Step <output id="step-out" for="step"></output></span><input type="range" id="step" min="0" max="0" value="0" step="1"></label>
+        <div class="btns"><button type="button" id="play" data-playing="false">Play</button><button type="button" id="prev" aria-label="Previous step">&#8592;</button><button type="button" id="next" aria-label="Next step">&#8594;</button></div>
+        <label class="slider"><span>Step <output id="step-out" for="step"></output></span><input type="range" id="step" min="0" max="0" value="0" step="1" aria-label="Step"></label>
       </div>
       <div class="toggles">
         <label><input type="checkbox" id="cone"> Prior light cone</label>
@@ -1000,16 +1000,17 @@ function setStep(step, announce) {
   state.step = step;
   $('step').value = String(step);
   $('step-out').textContent = step + ' of ' + (N - 1) + ' (' + hrs(step) + ')';
+  $('step').setAttribute('aria-valuetext', $('step-out').textContent);
   updateMap(); renderReadout(); updateCharts();
   if (announce) {
     const S = D.steps;
     $('ro-live').textContent = 'Step ' + step + ': true position ' + cells[S.true_state[step]].label + ', action ' + actions[S.action[step]] + ', belief on home ' + nf(S.mass_home[step], 3) + '.';
   }
 }
-function stop() { if (state.timer) clearInterval(state.timer); state.timer = null; state.playing = false; const b = $('play'); b.setAttribute('aria-pressed', 'false'); b.textContent = 'Play'; }
+function stop() { if (state.timer) clearInterval(state.timer); state.timer = null; state.playing = false; const b = $('play'); b.dataset.playing = 'false'; b.textContent = 'Play'; }
 function play() {
   if (state.step >= N - 1) setStep(0, false);
-  state.playing = true; const b = $('play'); b.setAttribute('aria-pressed', 'true'); b.textContent = 'Pause';
+  state.playing = true; const b = $('play'); b.dataset.playing = 'true'; b.textContent = 'Pause';
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   state.timer = setInterval(() => { if (state.step >= N - 1) { stop(); return; } setStep(state.step + 1, false); }, calm ? 1500 : 450);
 }

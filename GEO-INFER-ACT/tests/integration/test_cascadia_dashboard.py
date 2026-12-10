@@ -227,6 +227,17 @@ def test_page_renders_dynamic_text_without_innerhtml(page: str) -> None:
     assert "eval(" not in script
 
 
+def test_step_slider_has_an_accessible_name_and_play_state_is_one_signal(
+    page: str,
+) -> None:
+    """A label around an ``<output>`` names the output, not the slider."""
+    slider = re.search(r'<input type="range" id="step"[^>]*>', page)
+    assert slider is not None
+    assert 'aria-label="Step"' in slider.group(0)
+    assert "aria-valuetext" in page
+    assert "aria-pressed" not in page
+
+
 def test_page_has_every_section_in_order(page: str) -> None:
     sections = re.findall(r'<section class="card" id="([a-z]+)"', page)
     assert sections == [

@@ -10,6 +10,8 @@ __pycache__/
 /outputs/
 /output/
 /logs/
+# Homeward one-prompt run (GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md).
+/cascadia_outputs/
 # Example scripts write plots next to themselves.
 GEO-INFER-*/examples/outputs/
 

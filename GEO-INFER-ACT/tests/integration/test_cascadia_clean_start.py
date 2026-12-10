@@ -264,6 +264,8 @@ def test_missing_ffmpeg_skips_only_the_mp4(local_check, tmp_path, monkeypatch):
     assert local_check.main(["--output", str(output)]) == 0
     report = json.loads((output / "local_check.json").read_text("utf-8"))
     assert report["optional_files_present"] == []
+    assert report["optional_files_missing"] == ["belief_animation.mp4"]
+    assert "belief_animation.mp4 was not made" in local_check.render(report)
     assert [stage["stage"] for stage in report["stages"]] == [
         "preflight",
         "homing",

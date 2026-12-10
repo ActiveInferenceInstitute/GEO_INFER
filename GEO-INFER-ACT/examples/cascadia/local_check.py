@@ -408,6 +408,9 @@ def run_check(output: Path, *, figures: bool = True) -> dict[str, Any]:
         state["optional"] = [
             name for name in OPTIONAL_FIGURES if (folder / name).is_file()
         ]
+        state["optional_missing"] = [
+            name for name in OPTIONAL_FIGURES if name not in state["optional"]
+        ]
         return figure_problems(folder)
 
     def retained_study() -> list[str]:
@@ -442,6 +445,7 @@ def run_check(output: Path, *, figures: bool = True) -> dict[str, Any]:
         "output": str(output),
         "dashboard": str(state["dashboard"]) if "dashboard" in state else None,
         "optional_files_present": state.get("optional", []),
+        "optional_files_missing": state.get("optional_missing", []),
         "stages": stages,
         "next_steps": next_steps(stages, output),
     }
@@ -463,6 +467,11 @@ def render(report: dict[str, Any]) -> str:
     ]
     for item in report["stages"]:
         lines.extend(f"      - {problem}" for problem in item["problems"])
+    lines.extend(
+        f"note: optional {name} was not made (it needs ffmpeg on PATH); "
+        "nothing else depends on it"
+        for name in report.get("optional_files_missing", [])
+    )
     if report.get("dashboard"):
         lines.append(f"dashboard at {report['dashboard']}")
     where = (

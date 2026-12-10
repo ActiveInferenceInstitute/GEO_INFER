@@ -689,6 +689,10 @@ def test_agent_prompt_commands_match_the_repository(local_check):
         in prompt
     )
     assert local_check.INSTALL_COMMAND in prompt
+    pinned_uv = tomllib.loads((ROOT / "uv.toml").read_text("utf-8"))["required-version"]
+    assert pinned_uv.startswith("==")
+    assert f"https://astral.sh/uv/{pinned_uv[2:]}/install.sh" in prompt
+    assert "astral.sh/uv/install.sh" not in prompt
     extras_in_install = set(re.findall(r"--extra (\w+)", local_check.INSTALL_COMMAND))
     assert extras_in_install <= extras
     expected = local_check.EXPECTED_EVENTS

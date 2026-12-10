@@ -220,9 +220,11 @@ another host, and abbreviated option names are rejected.
 `OUTPUT/local_check.json` holds `schema_version`
 (`geo-infer-act/cascadia-local-check/1`), `passed`, `exit_code`, `output`,
 `dashboard` (path or `null`),
-`optional_files_present`, `stages` (each with `stage`, `passed`, `problems` and
-`seconds`) and `next_steps`, sentences with exact commands and paths. The
-`--json` line carries the same keys except `optional_files_present`, plus
+`optional_files_present`, `optional_files_missing` (the MP4 when `ffmpeg` is
+absent; the text report prints a note for it), `stages` (each with `stage`,
+`passed`, `problems` and `seconds`) and `next_steps`, sentences with exact
+commands and paths. The `--json` line carries the same keys except
+`optional_files_present` and `optional_files_missing`, plus
 `dashboard_url` (`null` unless serving) and `server` (`host`, `port`, `url`,
 `pid`, `pid_file`, or `null`).
 

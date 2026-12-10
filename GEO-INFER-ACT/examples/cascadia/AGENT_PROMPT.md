@@ -28,17 +28,21 @@ and say what you could not verify.
 
 1. Prerequisites. Need: git, curl, and internet access to GitHub and PyPI, on
    macOS or Linux (on Windows use WSL). uv provisions Python itself.
-   If `uv` is missing, install it (curl -LsSf https://astral.sh/uv/install.sh | sh),
-   then put it on PATH for this shell (export PATH="$HOME/.local/bin:$PATH") and
-   confirm it with `uv --version`. ffmpeg is optional (it only adds an MP4).
-   The first install downloads JAX and pymdp (jaxlib alone is about 370 MB), so
-   allow several minutes and enough free disk.
+   If `uv` is missing, install the version the repository pins in `uv.toml`
+   (curl -LsSf https://astral.sh/uv/0.13.7/install.sh | sh), then put it on PATH
+   for this shell (export PATH="$HOME/.local/bin:$PATH") and confirm it with
+   `uv --version`. ffmpeg is optional (it only adds an MP4). The first install
+   downloads JAX and pymdp (jaxlib alone is about 370 MB), so allow several
+   minutes and about 3 GB of free disk. Every uv command prints a warning that
+   `uv.toml` and `[tool.uv]` in pyproject.toml both set `index` and
+   `constraint-dependencies`; it is harmless, so do not report it as a failure.
 
 2. Get the code:
    git clone --depth 1 https://github.com/ActiveInferenceInstitute/geo_infer
    cd geo_infer
    If a geo_infer directory already exists here, clone into a new directory name
-   instead of reusing or deleting it.
+   instead of reusing or deleting it, and `cd` into that directory: it is the
+   "repository root" in every later step.
 
 3. Install only what this example needs, with this one sync (uv provisions Python):
    uv sync --package geo-infer-act --extra examples --extra gnn
@@ -61,7 +65,9 @@ and say what you could not verify.
    safe. If the dashboard stage failed there is no page: skip steps 5 to 7.
 
 5. Serve the dashboard in the background. The server binds 127.0.0.1 only; its log
-   and its PID file stay inside cascadia_outputs:
+   and its PID file stay inside cascadia_outputs. If a server from an earlier
+   attempt of yours is still running there (cascadia_outputs/server.pid exists),
+   stop it first with `kill $(cat cascadia_outputs/server.pid)`:
    nohup uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --output cascadia_outputs --serve-only --port 8765 < /dev/null > cascadia_outputs/server.log 2>&1 &
    Wait for its READY line, then read the log:
    for i in 1 2 3 4 5 6 7 8 9 10; do grep -q -e '^READY' -e '^error' cascadia_outputs/server.log && break; sleep 1; done; cat cascadia_outputs/server.log
