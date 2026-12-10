@@ -239,6 +239,20 @@ def test_step_slider_has_an_accessible_name_and_play_state_is_one_signal(
     assert "aria-pressed" not in page
 
 
+def test_page_explains_its_terms_without_any_network_location(page: str) -> None:
+    """The glossary is static text in the scope section; it adds no link or URL."""
+    scope = page[page.index('id="scope"') :]
+    glossary = scope[scope.index('<dl class="gloss">') : scope.index("</dl>")]
+    for term in (
+        "Free energy",
+        "Expected free energy",
+        "Prior light cone",
+        "Proven lower bound",
+    ):
+        assert term in glossary
+    assert "http" not in glossary and "<a " not in glossary
+
+
 def test_page_has_every_section_in_order(page: str) -> None:
     sections = re.findall(r'<section class="card" id="([a-z]+)"', page)
     assert sections == [

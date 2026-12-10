@@ -9,6 +9,11 @@ writes nothing outside its own clone, apart from caches and installs under your
 home directory: uv's package cache, the Python that uv provisions, matplotlib's
 font cache (and uv itself, if it has to be installed).
 
+If your agent can fetch URLs, this one sentence is enough: "Open
+https://raw.githubusercontent.com/ActiveInferenceInstitute/GEO_INFER/main/GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md,
+read the fenced text block in it, and follow it exactly." The block below holds
+the same instructions in full, for agents that cannot fetch.
+
 What the example is: an adult salmon returns from the Pacific up the lower
 Smith River (Del Norte County, California) to its natal stream, Rowdy Creek. It
 never observes its position, only a noisy habitat cue and a noisy natal-odor
@@ -29,10 +34,13 @@ and say what you could not verify.
 
 1. Prerequisites. Need: git, curl, and internet access to GitHub and PyPI, on
    macOS or Linux (on Windows use WSL). uv provisions Python itself.
-   If `uv` is missing, install the version the repository pins in `uv.toml`
-   (curl -LsSf https://astral.sh/uv/0.13.7/install.sh | sh), then put it on PATH
-   for this shell (export PATH="$HOME/.local/bin:$PATH") and confirm it with
-   `uv --version`. ffmpeg is optional (it only adds an MP4). The first install
+   This repository pins uv to exactly 0.13.7 in `uv.toml`, and uv refuses any
+   other version, so check `uv --version` first. If uv is missing or reports
+   another version, install the pinned one
+   (curl -LsSf https://astral.sh/uv/0.13.7/install.sh | sh), put it first on PATH
+   for this shell (export PATH="$HOME/.local/bin:$PATH") and confirm
+   `uv --version` prints 0.13.7. That installs beside any other uv and removes
+   nothing. ffmpeg is optional (it only adds an MP4). The first install
    downloads JAX and pymdp (jaxlib alone is about 370 MB), so allow several
    minutes and about 3 GB of free disk. Every uv command prints a warning that
    `uv.toml` and `[tool.uv]` in pyproject.toml both set `index` and
@@ -171,6 +179,7 @@ and say what you could not verify.
 | Symptom | Cause and fix |
 | --- | --- |
 | `uv: command not found` | Run `export PATH="$HOME/.local/bin:$PATH"` after installing uv, or open a new shell. |
+| `Required uv version ==0.13.7 does not match the running version` | Another uv is first on PATH. Install the pinned one with the step 1 command and put `$HOME/.local/bin` first on PATH. |
 | Exit status 2 and `preflight` lists missing packages or a pymdp version other than 1.0.5 | Run the step 3 command from the repository root, then step 4 with `uv run --no-sync`. |
 | `retained archive ... not a zip file` | The checkout is damaged or incomplete; clone again. |
 | `cannot write to the output directory` | Pass `--output` a directory you can create and write. |

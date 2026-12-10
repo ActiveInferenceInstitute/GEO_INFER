@@ -81,7 +81,7 @@ and exit statuses are in
 | The model: GNN v1 specification | State, observation and action counts, the step length, and the A, B, C, D and E matrices by name, shape, meaning and common denominator, with the C preferences and the E habit as bars, parsed from the rendered source | `smith_river_homing.gnn.md`, `domain.json` |
 | The retained seed study | The 2026-10-12 edition exactly as recorded: grid, per-condition outcomes, the right-censoring note, the manifest flags including `native_claim_ready` and the software versions then and now. It is not re-run. | the committed study summary and manifest |
 | Files in the run directory | Every file with its size, SHA-256 and status against `run_manifest.json` (`verified`, `mismatch`, `manifest` for the manifest itself, or `unlisted`); the run's figures | the run directory |
-| What this does and does not establish | The strength of the claim, written from the run's own numbers | the other sections |
+| What this does and does not establish | The strength of the claim, written from the run's own numbers, and a collapsed glossary of the page's terms (belief, free energy, expected free energy with risk and ambiguity, light cone, lower bound, H3, GNN) as static text | the other sections |
 
 The page lists at most 500 files. Figure PNGs are embedded as collapsed
 `data:` images while the finished page stays under 6,000,000 bytes
