@@ -404,6 +404,7 @@ footer { border-top: 1px solid var(--line); padding: 16px 0 32px; color: var(--i
       <p class="when" id="ro-when"></p>
       <dl class="kv" id="ro-kv"></dl>
       <div class="act-table"><table class="tbl" id="ro-actions"><caption>One-step policies at this step</caption><thead><tr><th scope="col">Action</th><th scope="col" class="num">Risk</th><th scope="col" class="num"><span aria-hidden="true">Ambig.</span><span class="sr-only">Ambiguity</span></th><th scope="col" class="num">EFE</th><th scope="col" class="num"><span aria-hidden="true">Prob.</span><span class="sr-only">Policy probability</span></th></tr></thead><tbody></tbody></table></div>
+      <p class="hint" id="ro-why"></p>
       <p class="hint" id="ro-live" aria-live="polite"></p>
     </aside>
   </div>
@@ -890,6 +891,32 @@ function buildLegend() {
 /* ---------- readouts ---------- */
 function chosenTerms(step) { return D.steps.policies[step][D.steps.action[step]]; }
 
+const EFE_TIE = 0.0005; // expected free energy is shown to three decimals
+function policiesAt(step) { return D.steps.policies[step]; }
+function lowestEfe(step) { return Math.min(...policiesAt(step).map((p) => p.efe)); }
+function takenIsLowest(step) {
+  return policiesAt(step)[D.steps.action[step]].efe - lowestEfe(step) < EFE_TIE;
+}
+
+/* The fish takes the most probable action. The habit prior E weights each action's
+   score, so that is not always the action with the lowest expected free energy. */
+function whyThisAction(step) {
+  const taken = D.steps.action[step], P = policiesAt(step), low = lowestEfe(step);
+  const lowest = P.findIndex((p) => p.efe - low < EFE_TIE);
+  let same = 0;
+  for (let i = 0; i < N; i++) if (takenIsLowest(i)) same++;
+  const overall = ' Over the run the action taken had the lowest expected free energy, to three decimals, at ' + same + ' of ' + N + ' steps.';
+  if (P.every((p) => p.efe - low < EFE_TIE)) {
+    return 'All ' + P.length + ' actions have the same expected free energy (' + nf(low, 3) + '), so the habit prior E decides: ' +
+      actions[taken] + ' has the highest probability (' + nf(P[taken].probability, 3) + ').' + overall;
+  }
+  if (takenIsLowest(step)) {
+    return 'The action taken, ' + actions[taken] + ', has the lowest expected free energy (' + nf(P[taken].efe, 3) + ').' + overall;
+  }
+  return 'The lowest expected free energy is ' + actions[lowest] + ' (' + nf(P[lowest].efe, 3) + '), but the fish took ' + actions[taken] +
+    ', the most probable action (' + nf(P[taken].probability, 3) + '): the habit prior E weights the score of each action.' + overall;
+}
+
 function renderReadout() {
   const step = state.step, S = D.steps;
   const mass = beliefAt(step);
@@ -917,6 +944,7 @@ function renderReadout() {
       h('td', {}, actions[a], chosen ? ' (taken)' : ''), h('td', { class: 'num' }, nf(p.risk, 3)), h('td', { class: 'num' }, nf(p.ambiguity, 3)),
       h('td', { class: 'num' }, nf(p.efe, 3)), h('td', { class: 'num' }, nf(p.probability, 3))));
   });
+  $('ro-why').textContent = whyThisAction(step);
   const tbody = $('cell-table').tBodies[0];
   clear(tbody);
   for (const c of cells) {

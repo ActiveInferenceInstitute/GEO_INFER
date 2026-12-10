@@ -55,7 +55,7 @@ uv sync --package geo-infer-act --extra examples --extra gnn
 uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --output cascadia_outputs --json
 ```
 
-`--no-sync` stops uv from changing the environment the previous step built. `--output` puts everything under `cascadia_outputs` inside the clone, and `--json` makes the last line of output one JSON object that the agent can parse. The prompt says the run takes about one minute (34 seconds in the check behind these pages). It prints one `PASS` or `FAIL` line for each of the stages `preflight`, `homing`, `reference_events`, `gnn_provenance`, `figures`, `retained_study` and `dashboard`, then `PASSED` or `FAILED`.
+`--no-sync` stops uv from changing the environment the previous step built. `--output` puts everything under `cascadia_outputs` inside the clone, and `--json` makes the last line of output one JSON object that the agent can parse. The prompt says the run takes one to two minutes (31 to 37 seconds on an idle machine and 72 seconds on a busy one in the checks behind these pages). It prints one `PASS` or `FAIL` line for each of the stages `preflight`, `homing`, `reference_events`, `gnn_provenance`, `figures`, `retained_study` and `dashboard`, then `PASSED` or `FAILED`.
 
 The exit status carries meaning, and the prompt spells out what to do with each:
 

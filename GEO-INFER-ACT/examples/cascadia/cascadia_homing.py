@@ -1024,7 +1024,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             indent=1,
         )
     )
-    print(f"wrote {len(manifest['files'])} files under {args.output}")
+    print(
+        f"wrote {len(manifest['files'])} files and run_manifest.json under {args.output}"
+    )
     return 0
 
 

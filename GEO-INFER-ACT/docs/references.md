@@ -65,6 +65,10 @@
 ### pymdp
 
 - [GitHub](https://github.com/infer-actively/pymdp)
+- Heins, C., Millidge, B., Demekas, D., Klein, B., Friston, K., Couzin, I. D., &
+  Tschantz, A. (2022). pymdp: A Python library for active inference in discrete
+  state spaces. *Journal of Open Source Software*, 7(73), 4098.
+  [doi:10.21105/joss.04098](https://doi.org/10.21105/joss.04098)
 - GEO-INFER-ACT validates and uses `inferactively-pymdp==1.0.5` for categorical
   H3 active-inference runtime paths.
 
