@@ -20,6 +20,8 @@
 
 ## Local Contents
 
+- `flood-warning-zones.md`
+- `flood-warning-zones.svg`
 - `gnn-interoperability.md`
 - `research-workflow.md`
 
