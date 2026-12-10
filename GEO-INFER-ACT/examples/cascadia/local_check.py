@@ -150,7 +150,7 @@ DASHBOARD_MARKER = "homeward-dashboard-schema"
 MANIFEST_NAME = "run_manifest.json"
 REPORT_NAME = "local_check.json"
 PID_FILE_NAME = "server.pid"
-LOOPBACK_HOST = "0.0.0.0"
+LOOPBACK_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 READY_PREFIX = "READY"
 # Why a stage failed and what to do about it, shown under "next steps".
