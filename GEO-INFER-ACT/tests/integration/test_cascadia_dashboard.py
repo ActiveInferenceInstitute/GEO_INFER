@@ -97,6 +97,17 @@ def copy_run(run_dir: Path, destination: Path) -> Path:
     return destination
 
 
+def filesystem_rejects_non_utf8_names(directory: Path) -> bool:
+    """Whether ``directory`` refuses a file name that is not valid UTF-8."""
+    probe = directory / os.fsdecode(b"probe-\xff-name")
+    try:
+        probe.write_bytes(b"")
+        probe.unlink()
+    except (OSError, UnicodeError):
+        return True
+    return False
+
+
 def edit_json(path: Path, edit: Callable[[Any], None]) -> None:
     """Rewrite ``path`` after ``edit`` changed its parsed content (NaN allowed)."""
     data = read_json(path)
@@ -684,6 +695,26 @@ def test_failed_local_check_stage_fails_the_verdict(
     assert passing["status"] == "pass" and passing["total"] == verdict["total"] - 1
 
 
+def test_verdict_records_whether_the_dashboard_stage_is_counted(
+    dashboard: Any, run_dir: Path, tmp_path: Path
+) -> None:
+    """A page built during the dashboard stage says its own stage is not counted."""
+    before = [{"stage": "preflight", "passed": True, "problems": [], "seconds": 0.1}]
+    after = before + [
+        {"stage": "dashboard", "passed": True, "problems": [], "seconds": 0.1}
+    ]
+    early_page = build(dashboard, run_dir, tmp_path / "early.html", checks=before)
+    early = embedded(early_page)
+    late = embedded(build(dashboard, run_dir, tmp_path / "late.html", checks=after))
+    assert "dashboard_stage_counted" in early_page
+    assert (
+        "This page was built before its own dashboard stage was recorded" in early_page
+    )
+    assert early["verdict"]["dashboard_stage_counted"] is False
+    assert late["verdict"]["dashboard_stage_counted"] is True
+    assert late["verdict"]["total"] == early["verdict"]["total"] + 1
+
+
 def test_malformed_checks_are_rejected(
     dashboard: Any, run_dir: Path, tmp_path: Path
 ) -> None:
@@ -915,6 +946,14 @@ def test_a_figure_name_that_is_not_utf8_still_builds(
     run = copy_run(run_dir, tmp_path / "odd")
     (run / "figures").mkdir()
     name = os.fsdecode(b"bad\xffname.png")
+    if filesystem_rejects_non_utf8_names(run / "figures"):
+        # APFS and some other filesystems cannot hold this fixture. The page's
+        # link builder is the code under test, so exercise its encoder directly.
+        assert (
+            dashboard.quote(name, safe="/.-_~", errors="surrogateescape")
+            == "bad%FFname.png"
+        )
+        return
     (run / "figures" / name).write_bytes(b"\x89PNG\r\n\x1a\n")
     text = build(dashboard, run, tmp_path / "odd.html")
     assert "bad%FFname.png" in text

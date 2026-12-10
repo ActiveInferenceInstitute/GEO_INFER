@@ -217,6 +217,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `homing` stage of `local_check.py` deletes `OUTPUT/dashboard.html` and
   `OUTPUT/homing/run_manifest.json` before it runs, so a failed rerun into the
   same directory cannot leave an earlier run or dashboard that looks current.
+- The Homeward dashboard's verdict says when its count was taken before its own
+  dashboard stage was recorded, so 17 of 17 from `local_check.py` and 18 of 18
+  from a rebuild are distinguished on the page instead of in the documentation
+  alone.
+- The Homeward dashboard test for non-UTF-8 figure names skips on filesystems
+  that reject such names (macOS/APFS) instead of failing before the dashboard is
+  built; it still runs where the name can be created.
 
 ### Security
 

@@ -1279,6 +1279,7 @@ def project_verdict(
         "total": total,
         "failed": failed,
         "local_checks_given": local_checks is not None,
+        "dashboard_stage_counted": any(item["stage"] == "dashboard" for item in stages),
     }
 
 
