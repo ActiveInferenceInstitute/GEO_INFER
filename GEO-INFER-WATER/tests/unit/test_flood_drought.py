@@ -155,6 +155,41 @@ def test_warning_resolution_example_matches_exhaustive_policies():
     )
 
 
+def test_pooling_curve_matches_exact_cost_thresholds_and_interpolation():
+    from fractions import Fraction
+    from itertools import pairwise
+    from pathlib import Path
+    import runpy
+
+    example = (
+        Path(__file__).resolve().parents[2] / "examples" / "flood_warning_zones.py"
+    )
+    api = runpy.run_path(str(example))
+    counts = api["synthetic_counts"]()
+    curve = api["pooling_curve"](counts)
+    assert dict(curve)[4] == {"Upper": 9, "Lower": 0}
+    assert curve[-1] == (11, {"Upper": 5, "Lower": 6})
+    for (start, left), (end, right) in pairwise(curve):
+        for r in (start, (start + end) / 2, end):
+            # Compare interpolation with a fresh policy fit in the original units.
+            fits = api["compare_resolutions"](counts, r)
+            fine = fits["Cell + reading"].minimum_loss.groupby("zone").sum("cell")
+            actual = (fits["Zone + reading"].minimum_loss - fine).sum("reading")
+            for zone in left:
+                interpolated = ((end - r) * left[zone] + (r - start) * right[zone]) / (
+                    end - start
+                )
+                assert (
+                    Fraction(int(actual.sel(zone=zone).item()), r.denominator)
+                    == interpolated
+                )
+            # Each strict interval follows from comparing the two cells' local d/f.
+            assert (actual.sel(zone="Upper").item() > 0) == (r > Fraction(2, 3))
+            assert (actual.sel(zone="Lower").item() > 0) == (
+                0 < r < Fraction(1, 3) or r > 4
+            )
+
+
 def test_warning_losses_align_outcome_labels_and_preserve_zero_support():
     counts = xr.DataArray(
         [[0, 0], [2, 3], [1, 4]],

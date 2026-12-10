@@ -2,7 +2,7 @@
 
 A flood desk sees a gauge reading and chooses whether to issue a warning. With the same 40 historical cases and the same costs, the best fitted policy incurs **13 loss units using gauge cell and reading** and **22 using reporting zone and reading**. The nine-unit increase comes entirely from one zone.
 
-![Four fictional gauge cells and their quiet/high actions next to the minimum losses of 13, 22, 24 and 28 per 40 cases.](flood-warning-zones.svg)
+![Four fictional gauge cells with their warning actions and minimum losses at cost ratio 4. A sensitivity chart shows the extra loss in each zone and a band between ratios 1/3 and 2/3 where both zones preserve the cell-level optimum.](flood-warning-zones.svg)
 
 ## The case table
 
@@ -30,12 +30,38 @@ For a quiet reading in **Upper**, A favors waiting and B favors warning. Keeping
 
 In **Lower**, waiting is optimal for a quiet reading in both cells, including D's tie. Warning is optimal for a high reading in both. Pooling therefore leaves Lower's loss at five. More generally, every policy on zones can be used when the finer cell labels are available. Pooling preserves the optimum exactly when the cells sharing each zone and reading admit a common minimizing action. The calculation measures empirical performance on the case table used to fit the policy. Prospective evaluation needs separately observed outcomes.
 
+## How sensitive is the result to the cost of a missed flood?
+
+Let a false alarm cost one and a missed flood cost $r \geq 0$. A cell with
+$d$ dry cases and $f>0$ floods prefers to warn exactly when $r>d/f$.
+At equality either action minimizes loss. A cell with only dry cases always
+prefers to wait. Compare the two thresholds for each zone and reading.
+
+| Zone and reading | First cell warns above | Second cell warns above | Ratios with strict extra loss from pooling |
+| --- | ---: | ---: | --- |
+| Upper, quiet (A, B) | 8 | 1 | $1<r<8$ |
+| Upper, high (A, B) | 2/3 | Never (dry only) | $r>2/3$ |
+| Lower, quiet (C, D) | Never (dry only) | 4 | $r>4$ |
+| Lower, high (C, D) | 1/3 | 0 | $0<r<1/3$ |
+
+Pooling preserves the best achievable loss across all 40 cases exactly at
+$r=0$ or $1/3\leq r\leq 2/3$. For example, at $r=1/2$ both the cell and
+zone policies incur 4.5 loss units. At $r=4$, Upper's high and quiet readings
+both contribute to the nine-unit gap. Lower's quiet cells begin to disagree
+as soon as $r$ exceeds 4.
+
+Within a row each optimal loss is $\min(d,rf)$. The chart therefore joins
+the exact values at all cell and pooled-row thresholds by straight lines.
+The vertical axis gives total extra loss on the 40 cases in units of one
+false alarm. Divide by 40 for the increase per case.
+
 ## Run the calculation
 
 Run these commands from the repository root with Python 3.12 and uv.
 
 ```bash
 uv run --frozen --package geo-infer-water --no-default-groups python GEO-INFER-WATER/examples/flood_warning_zones.py
+uv run --frozen --package geo-infer-water --no-default-groups python GEO-INFER-WATER/examples/flood_warning_zones.py --cost-ratio 1/2
 uv run --frozen --package geo-infer-water --no-default-groups --with matplotlib==3.11.2 python GEO-INFER-WATER/examples/flood_warning_zones.py --figure docs/guides/flood-warning-zones.svg
 ```
 
