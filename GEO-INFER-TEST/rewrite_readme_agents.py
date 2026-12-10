@@ -412,17 +412,19 @@ contracts. Each module owns its own implementation and operational README.
 - [Run a first SPACE → ACT analysis](../../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
 - [Exchange models with GNN and find FEP_Formal evidence](gnn-interoperability.md)
 - [Compare flood-warning costs across spatial reporting zones](flood-warning-zones.md)
+- [Replay the warning certificate](flood-warning-zones.md#replay-the-zone-policy) or [price a gauge-cell lookup](flood-warning-zones.md#is-it-worth-paying-for-the-gauge-cell-label).
 - [Locate the research artifact and manuscript render workflows](research-workflow.md)
 """,
     "docs/examples": """# GEO-INFER worked examples
 
-Each folder documents one runnable example in short, numbered pages: the
-scenario, the model, how active inference is used, how to run it, what it writes,
-how it is verified and how to extend it. The pages summarize and link the
-module reference instead of repeating it.
+These examples connect model inputs to an executable calculation and a way
+to check its results.
 
 - Homeward: an adult salmon infers its position and homes up the lower Smith
   River from noisy habitat and odor cues. [Homeward](homeward/README.md)
+- Four fictional flood gauges illustrate the cost of sharing a warning across
+  a zone and the value of paying for a precise location. [Warning decisions
+  and replayable certificate](../guides/flood-warning-zones.md)
 
 To add an example, follow
 [Extending Homeward and writing your own example](homeward/11-extending-and-experiments.md).

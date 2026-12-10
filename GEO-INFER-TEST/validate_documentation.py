@@ -30,6 +30,7 @@ AUTHORITATIVE_DOCS = (
     "docs/index.md",
     "docs/documentation-index.md",
     "docs/guides/README.md",
+    "docs/guides/flood-warning-zones.md",
     "docs/guides/gnn-interoperability.md",
     "docs/guides/research-workflow.md",
     "docs/examples/README.md",
