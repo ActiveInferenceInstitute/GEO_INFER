@@ -20,6 +20,7 @@
 
 ## Local Contents
 
+- `flood-warning-lookup.svg`
 - `flood-warning-zones-certificate.json`
 - `flood-warning-zones.md`
 - `flood-warning-zones.svg`

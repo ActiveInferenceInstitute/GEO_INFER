@@ -88,6 +88,43 @@ passed directly to `--verify-certificate`. The JSON stores exact reduced fractio
 alarm. For instance, the same two commands with `--cost-ratio 1/2` give
 equality at 9/2 total units for each policy.
 
+## Is it worth paying for the gauge-cell label?
+
+Suppose the desk initially sees the zone and reading. Before issuing its
+warning it may pay $p$ per case to retrieve the precise cell. The lookup
+is assumed accurate and arrives before the warning decision. It reveals
+the cell label without revealing the eventual dry/flood outcome. Both
+policies use the same 40 cases and a missed-flood cost of four.
+
+For a group of $n$ cases, compute the difference between the zone and cell
+losses in the certificate. Dividing by $n$ gives the most the desk should
+pay **per case in that group**. Choose the zone decision at equality.
+
+| Zone and reading | Cases | Loss saved before lookup charges | Break-even price |
+| --- | ---: | ---: | ---: |
+| Upper, quiet | 13 | 4 | 4/13 |
+| Upper, high | 10 | 5 | 1/2 |
+| Lower, quiet | 11 | 0 | 0 |
+| Lower, high | 6 | 0 | 0 |
+
+At $p=1/3$ the desk looks up only the ten Upper/high cases. The fitted
+warning loss is 17 units, the lookup charges are $10/3$, and the total
+per case is **61/120**. Looking up all cases would cost 79/120 per case.
+Using the zone throughout would cost 22/40. The total loss across all 40
+cases is $13+23p$ up to $p=4/13$, $17+10p$ from $4/13$ to $1/2$, and 22
+from $1/2$ onward. Adjacent formulas agree at both thresholds.
+
+![Total warning and lookup loss per case as the lookup price rises. The adaptive policy initially buys for both Upper readings, then for Upper/high alone, then uses the zone for every case.](flood-warning-lookup.svg)
+
+```bash
+uv run --frozen --package geo-infer-water --no-default-groups python GEO-INFER-WATER/examples/price_cell_location.py --fee 1/3 --certificate docs/guides/flood-warning-zones-certificate.json
+uv run --frozen --package geo-infer-water --no-default-groups --with matplotlib==3.11.2 python GEO-INFER-WATER/examples/price_cell_location.py --fee 1/3 --figure docs/guides/flood-warning-lookup.svg
+```
+
+The example replays the certificate before pricing the lookup. A different
+missed-flood cost can be supplied with `--cost-ratio`. Omitting
+`--certificate` fits the zone and cell policies at that new ratio.
+
 ## Run the calculation
 
 Run these commands from the repository root with Python 3.12 and uv.
