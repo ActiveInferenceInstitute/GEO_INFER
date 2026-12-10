@@ -411,6 +411,7 @@ contracts. Each module owns its own implementation and operational README.
 - [Install GEO-INFER and select a workspace profile](../../GEO-INFER-INTRA/docs/getting_started/installation_guide.md)
 - [Run a first SPACE → ACT analysis](../../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
 - [Exchange models with GNN and find FEP_Formal evidence](gnn-interoperability.md)
+- [Compare flood-warning costs across spatial reporting zones](flood-warning-zones.md)
 - [Locate the research artifact and manuscript render workflows](research-workflow.md)
 """,
     "docs/examples": """# GEO-INFER worked examples
