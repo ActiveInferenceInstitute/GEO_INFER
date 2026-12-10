@@ -19,7 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   patterns, a glossary and the agent runbook. The model and active-inference
   pages carry Python examples that `validate_doc_examples.py` runs, and
   `tests/integration/test_homeward_docs.py` ties the pages' links, paths, flags
-  and reference numbers to the example.
+  and reference numbers to the example. The pages, and
+  `docs/cascadia_river_homing.md`, state that the agent seed is recorded but has
+  no effect, because pymdp's action selection is deterministic here.
 - The Homeward dashboard has a Journey section (the kind of water the true fish
   was in, stage by stage, with the lower-bound, natal-stream and home marks) and
   a How the fish decides section (a static figure of the six-move loop with a

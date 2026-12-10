@@ -13,7 +13,6 @@ Everything on the dashboard describes one simulated fish under declared assumpti
 - Tests: [`GEO-INFER-ACT/tests/integration/test_cascadia_dashboard.py`](../../../GEO-INFER-ACT/tests/integration/test_cascadia_dashboard.py) and [`GEO-INFER-ACT/tests/integration/test_cascadia_local_check.py`](../../../GEO-INFER-ACT/tests/integration/test_cascadia_local_check.py).
 - Reference: [`GEO-INFER-ACT/docs/cascadia_dashboard.md`](../../../GEO-INFER-ACT/docs/cascadia_dashboard.md), [`GEO-INFER-ACT/docs/cascadia_diagnostics.md`](../../../GEO-INFER-ACT/docs/cascadia_diagnostics.md) and [`GEO-INFER-ACT/docs/cascadia_workflow.md`](../../../GEO-INFER-ACT/docs/cascadia_workflow.md).
 
-
 ## What a run writes
 
 `local_check.py --output OUTPUT` produces this layout. Running `cascadia_homing.py` directly writes only the contents of `homing/`, by default into `GEO-INFER-ACT/examples/outputs/cascadia_homing`.
@@ -142,7 +141,7 @@ For the reference run a freshly built page is about 1.4 MB with the figures embe
 
 The page has ten sections, in this order. The navigation bar links to each.
 
-1. **Verdict.** A pass or fail badge, four tiles (entered the natal stream, reached home, proven lower bound, final belief on home) each with the documented reference value beside it, software versions and shortened digests. A page built by `local_check.py` counts 11 run checks and the 6 stages that finished before it, so it reads 17 of 17. A page rebuilt later from the saved `local_check.json` also counts the dashboard stage and reads 18 of 18.
+1. **Verdict.** A pass or fail badge, four tiles (entered the natal stream, reached home, proven lower bound, final belief on home), the first three with the documented reference value beside them, software versions and shortened digests. A page built by `local_check.py` counts 11 run checks and the 6 stages that finished before it, so it reads 17 of 17. A page rebuilt later from the saved `local_check.json` also counts the dashboard stage and reads 18 of 18.
 2. **The journey.** Where the fish really was, step by step, grouped into legs by the role of the cell it occupied, with marks for the lower bound, the entry to the natal stream and arrival. Each leg lists its steps, the actions taken and the belief on the true cell at its last step. It shows what the simulation knows and the fish does not.
 3. **Typed H3 network map.** Every H3 cell, colored by role, with a mark whose size is the fish's belief and a ring on the true cell. Controls: play and pause, previous and next, a step slider, a posterior or prior belief toggle, and a prior light-cone toggle. A readout lists the four one-step policies at the chosen step with risk, ambiguity, expected free energy and policy probability, and a table lists every cell with its belief and the step from which it is reachable.
 4. **How the fish decides, one step at a time.** Six boxes and a six-item list: where the fish is, what it senses, what it believes, how it scores actions, how it weighs them with the habit prior, and what it does. Dashed boxes belong to the simulated world and solid ones to the fish. The text is generated from the model tables, so the counts and habit fractions follow the run. [How active inference is used](06-active-inference-in-homeward.md) explains the same loop in full.
@@ -151,7 +150,7 @@ The page has ten sections, in this order. The navigation bar links to each.
 7. **The model: GNN v1 specification.** Counts, the matrices with their shapes, meanings and common denominators, and bar views of C and E. It is parsed from the run's GNN source.
 8. **The retained seed study.** The 2026-10-12 study summary with a "What each condition changes" block. See [The retained seed study](10-seed-study.md).
 9. **Files in the run directory.** Every file with size, SHA-256 and manifest status (`verified`, `mismatch`, `unlisted` or `manifest`), then the figures, embedded or linked.
-10. **What this does and does not establish.** Two lists. The first says what the run shows; the second says what it does not, including real fish, float32 behavior and the Lean proof. A short static glossary (free energy, expected free energy, prior light cone, proven lower bound) follows, and the section names `docs/examples/homeward/README.md` as the full walk-through; a test requires that file to exist.
+10. **What this does and does not establish.** Two lists. The first says what the run shows; the second says what it does not, including real fish, float32 behavior and the Lean proof. A collapsed "How to read the terms on this page" glossary follows (belief, cue, free energy, expected free energy, prior light cone, proven lower bound, H3 cell, GNN), and the section names `docs/examples/homeward/README.md` as the full walk-through; a test requires that file to exist.
 
 ### Interaction and accessibility
 

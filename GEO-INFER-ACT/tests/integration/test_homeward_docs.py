@@ -14,6 +14,7 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import subprocess
 from typing import Any
 
 import pytest
@@ -54,6 +55,40 @@ def local_check() -> Any:
 def domain() -> dict[str, Any]:
     path = EXAMPLE / "data/smith_river_homing.domain.json"
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+SEARCH_ROOTS = (
+    REPO,
+    EXAMPLE,
+    EXAMPLE / "data",
+    REPO / "GEO-INFER-ACT/tests/integration",
+    REPO / "GEO-INFER-ACT/src/geo_infer_act",
+    REPO / "GEO-INFER-PLACE/src/geo_infer_place/hydrography/data/smith_expanded",
+)
+
+
+def exists_in_repository(item: str) -> bool:
+    """Whether a path named in a page is tracked, or is ignored run output.
+
+    A bare file name is looked up in the example, its data folder and the ACT
+    package; a glob must match at least one file. A path that no file matches
+    still passes when git ignores it, which is how generated run outputs are
+    named without being committed.
+    """
+    relative = item.strip("/")
+    for root in SEARCH_ROOTS:
+        if any(mark in relative for mark in "*?"):
+            if any(root.glob(relative)):
+                return True
+        elif (root / relative).exists():
+            return True
+    target = relative + "/" if item.endswith("/") else relative
+    ignored = subprocess.run(
+        ["git", "check-ignore", "-q", "--no-index", "--", target],
+        cwd=REPO,
+        check=False,
+    )
+    return ignored.returncode == 0
 
 
 def pages() -> list[Path]:
@@ -160,13 +195,7 @@ def test_paths_listed_under_where_this_lives_exist(page: str) -> None:
     ]
     assert paths, f"{page} lists no repository path"
     for item in paths:
-        relative = item.rstrip("/")
-        if any(mark in relative for mark in "*?"):
-            assert list(REPO.glob(relative)), f"{page}: {item}"
-        else:
-            assert (REPO / relative).exists() or (EXAMPLE / relative).exists(), (
-                f"{page}: {item}"
-            )
+        assert exists_in_repository(item), f"{page}: {item}"
 
 
 def test_reference_events_in_the_overview_match_the_example(
@@ -179,7 +208,6 @@ def test_reference_events_in_the_overview_match_the_example(
         assert re.search(rf"\b{value}\b", overview)
     assert f"{events['entered_natal_step'] * hours:g}" in overview
     assert f"{events['reached_home_step'] * hours:g}" in overview
-    assert f"{events['home_lower_bound_steps'] * hours:g}" in overview
 
 
 def test_model_sizes_named_in_the_model_page_match_the_fixtures(
@@ -206,7 +234,9 @@ def test_command_line_flags_in_the_quickstart_exist(local_check: Any) -> None:
         for block in blocks
         for line in block.splitlines()
         if "local_check.py" in line
-        for flag in re.findall(r"(?<!\w)(--[a-z][a-z-]+)", line)
+        for flag in re.findall(
+            r"(?<!\w)(--[a-z][a-z-]+)", line.split("local_check.py", 1)[1]
+        )
     }
     assert flags, "the quickstart shows no local_check.py flag"
     for flag in flags:

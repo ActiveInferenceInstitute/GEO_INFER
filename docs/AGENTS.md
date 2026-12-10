@@ -21,6 +21,7 @@
 ## Local Contents
 
 - `development/`
+- `examples/`
 - `guides/`
 - `manuscript/`
 - `reference/`

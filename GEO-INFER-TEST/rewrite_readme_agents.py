@@ -555,6 +555,9 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve
 - Full method, limits, study design and cross-repository ownership:
   [`docs/cascadia_river_homing.md`](../../docs/cascadia_river_homing.md); the
   results page: [`docs/cascadia_dashboard.md`](../../docs/cascadia_dashboard.md).
+- A page-by-page walk-through of the simulation, the generative model and how
+  active inference is used:
+  [`docs/examples/homeward`](../../../docs/examples/homeward/README.md).
 """,
     "GEO-INFER-ACT/tests/integration": """
 ## Cascadia river-homing tests

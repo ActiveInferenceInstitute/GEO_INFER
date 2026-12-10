@@ -13,7 +13,6 @@ None of this verifies the biology. The habitat and odor tables inside the specif
 - [`.github/gnn-pair.json`](../../../.github/gnn-pair.json): the pinned GNN revision. [`.github/GNN.md`](../../../.github/GNN.md) describes the CI conformance job.
 - Reference: [`GEO-INFER-ACT/docs/gnn_interchange.md`](../../../GEO-INFER-ACT/docs/gnn_interchange.md), [`GEO-INFER-ACT/docs/cascadia_river_homing.md`](../../../GEO-INFER-ACT/docs/cascadia_river_homing.md) and [`GEO-INFER-ACT/docs/fep_lean_notation_bridge.md`](../../../GEO-INFER-ACT/docs/fep_lean_notation_bridge.md).
 
-
 ## Why GNN sits in the loop
 
 The same model could be built directly as NumPy arrays. Homeward goes through GNN for three reasons that the code enforces:

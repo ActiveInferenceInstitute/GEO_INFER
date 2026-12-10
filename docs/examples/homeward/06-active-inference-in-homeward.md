@@ -14,7 +14,6 @@ The habitat and odor rules that feed the model are declared assumptions. Nothing
 - [`GEO-INFER-ACT/examples/cascadia/data/smith_river_homing.geo-infer.json`](../../../GEO-INFER-ACT/examples/cascadia/data/smith_river_homing.geo-infer.json): the committed model the example below loads.
 - Reference: [`GEO-INFER-ACT/docs/cascadia_river_homing.md`](../../../GEO-INFER-ACT/docs/cascadia_river_homing.md) and [`GEO-INFER-ACT/docs/cascadia_diagnostics.md`](../../../GEO-INFER-ACT/docs/cascadia_diagnostics.md).
 
-
 ## Active inference as used here
 
 An active inference agent keeps a belief over hidden states, explains observations by that belief, and chooses actions whose predicted outcomes it expects to be both preferred and informative. Homeward uses the discrete, one-factor, one-step form of that scheme:
@@ -119,9 +118,9 @@ Because the action is the most probable policy under `q(pi)`, it is not always t
 
 - 10 steps differ by more than 0.1 nat (steps 1, 2, 8, 9, 10, 17, 19, 21, 23, 24; the largest gap is 0.61 nat at step 23).
 - 3 steps differ by between 0.01 and 0.1 nat (steps 11, 25, 26).
-- 22 steps differ by 0.01 nat or less (steps 3 and 27 to 47). These are close to ties between actions whose predicted outcomes coincide, so the argmin there is set by rounding and the habit decides.
+- 22 steps differ by 0.01 nat or less (steps 3 and 27 to 47). At step 3 downstream (EFE 3.5275) and upstream (3.5305) are nearly tied, and the habit favours upstream. From step 26 the true state is the home cell, and from step 27 the four EFE values lie within 6e-3 nat of each other (within 2e-3 from step 28), so the habit decides.
 
-At step 47 every action predicts the same outcome, so the policy posterior equals E exactly: (0.125, 0.125, 0.5, 0.25).
+At step 47 the four EFE values differ by 7e-8 nat, so the policy posterior is E to within float32 precision: (0.125, 0.125, 0.5, 0.25).
 
 The three `turn` steps (18, 20 and 22) show the opposite case. There the utility advantage of turning over going upstream is 1.271, 1.413 and 1.442 nats, which exceeds the habit's `ln 2 = 0.693` advantage for upstream over turn, so the EFE preference wins. A flat habit changes these outcomes; the retained [seed study](10-seed-study.md) runs that comparison.
 
@@ -240,7 +239,7 @@ The run prints `policy posterior [0.1133 0.1103 0.5472 0.2293] action 2`. To see
 | next prior | `B q(s)` | contract, not pymdp | `steps[].next_prior` | Map, "Prior" belief option at the next step |
 | identity gap | max difference | `trace_diagnostics` | `diagnostics.json` `pymdp_identity_gap` | Checks |
 
-The dashboard column names panels and sections by their titles. The section "How the fish decides, one step at a time" draws the five-part loop in words and boxes; the recorded fields are the authoritative values.
+The dashboard column names panels and sections by their titles. The section "How the fish decides, one step at a time" draws the same loop as six boxes (cell, cue, belief update, scoring, weighing by the habit prior, action) with a numbered explanation; the recorded fields are the authoritative values.
 
 ## What pymdp computes and what is recomputed
 

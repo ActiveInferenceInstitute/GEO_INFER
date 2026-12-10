@@ -4,6 +4,8 @@
   with GNN. [Guides](guides/README.md)
 - Find a module's package, implementation guide and supported interfaces.
   [Reference](reference/README.md)
+- Follow a runnable example from its scenario through its model to its
+  verification. [Examples](examples/README.md)
 - Validate documentation and source, contribute, or prepare a release.
   [Development](development/README.md)
 - Reproduce the framework manuscript and inspect research provenance.
