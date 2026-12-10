@@ -122,6 +122,8 @@ Because the action is the most probable policy under `q(pi)`, it is not always t
 
 At step 47 the four EFE values differ by 7e-8 nat, so the policy posterior is E to within float32 precision: (0.125, 0.125, 0.5, 0.25).
 
+The dashboard readout beside the map counts the same comparison at the three decimals it shows: the action taken has the lowest EFE or ties for it at 29 of 48 steps, and at 15 of those steps all four EFE values tie. That count is higher than the 13 steps where the action equals the exact minimizer because a tie of 1e-7 nat is not a disagreement.
+
 The three `turn` steps (18, 20 and 22) show the opposite case. There the utility advantage of turning over going upstream is 1.271, 1.413 and 1.442 nats, which exceeds the habit's `ln 2 = 0.693` advantage for upstream over turn, so the EFE preference wins. A flat habit changes these outcomes; the retained [seed study](10-seed-study.md) runs that comparison.
 
 ## Action selection

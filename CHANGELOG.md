@@ -28,7 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   numbered explanation whose counts come from the model). The seed-study table
   now says what each condition changes (`CONDITION_NOTES`, checked against
   `condition_parameters`) and defines the identity gap and decision margin;
-  overlapping event labels on the charts move up a row.
+  overlapping event labels on the charts move up a row. Under the policy table
+  beside the map, a sentence says whether the action taken has the lowest
+  expected free energy (to three decimals), ties for it, or was chosen because
+  the habit prior `E` raised its probability, and counts the steps of the run
+  where it had the lowest (29 of 48 in the reference run).
 - The Homeward dashboard explains its own terms in a collapsed glossary (belief,
   free energy, expected free energy with risk and ambiguity, light cone, lower
   bound, H3, GNN). `AGENT_PROMPT.md` checks the installed uv against the
@@ -162,6 +166,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Homeward documentation: `mathematical_framework.md` now gives the policy
+  posterior with the habit prior, `q(π) = σ(ln E(π) − γ × G(π))`;
+  `fep_lean_notation_bridge.md` says `fep-008` (argmin) and the softmax rows do
+  not cover a habit prior, so they do not describe the Homeward action choice;
+  the pymdp paper (Heins et al. 2022, JOSS 7(73), 4098) is in `references.md`;
+  `AGENT_PROMPT.md` gives the run time as one to two minutes, reads out the
+  new policy sentence, and says what the preflight does without `--extra gnn`;
+  `cascadia_homing.py` reports `run_manifest.json` in its file count.
 - `cascadia_homing.export_with_gnn` (the optional `--gnn-repo` re-export, also
   used by `cascadia_study.py`) probes GNN's exporter in the given interpreter
   first. A missing checkout, interpreter or GNN `geo-infer` extra now raises a
