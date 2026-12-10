@@ -118,7 +118,8 @@ identity it was made with. In a `local_check.py` run the page counts 11 run
 checks and 6 stages (preflight, homing, reference_events, gnn_provenance,
 figures, retained_study), so a passing run with figures shows 17 of 17. The `dashboard`
 stage cannot appear in its own page, because the page is built before that stage
-is recorded.
+is recorded; the verdict says so on the page, and a rebuild from the saved
+`local_check.json` counts it and shows 18 of 18.
 
 ## Offline and deterministic
 
