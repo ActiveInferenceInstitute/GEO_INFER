@@ -63,16 +63,18 @@ def test_renderer_timeout_reaps_real_descendants_and_retains_output(
     renderer = tmp_path / "renderer.py"
     renderer.write_text(
         "import subprocess,sys,time\n"
+        "print('renderer diagnostic',file=sys.stderr,flush=True)\n"
         "child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'])\n"
         "print(child.pid,flush=True)\n"
-        "print('renderer diagnostic',file=sys.stderr,flush=True)\n"
         "time.sleep(30)\n"
     )
 
     def actual_renderer(command, **kwargs):
         return run_process(
             [sys.executable, str(renderer), *command[1:]],
-            timeout=0.8,
+            # Allow interpreter startup under a loaded full-suite run; the
+            # renderer still sleeps far longer than this timeout.
+            timeout=3.0,
             cwd=kwargs["cwd"],
         )
 
