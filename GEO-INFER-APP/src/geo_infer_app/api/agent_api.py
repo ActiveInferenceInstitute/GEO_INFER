@@ -515,7 +515,9 @@ class AgentAPIClient:
             ),
         )
 
-        os.makedirs(os.path.dirname(config_path), exist_ok=True)
+        config_dir = os.path.dirname(config_path)
+        if config_dir:
+            os.makedirs(config_dir, exist_ok=True)
         with open(config_path, "w") as f:
             json.dump(
                 {"agents": self.agents, "counters": self._agent_counters},

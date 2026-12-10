@@ -474,6 +474,8 @@ spec:
 
 Expected throughput for common operations on a 4-core, 16 GB RAM instance:
 
+> **Caveat:** these are order-of-magnitude planning estimates, not measured on the locked workspace.
+
 | Operation | Dataset Size | Time | Notes |
 |-----------|-------------|------|-------|
 | H3 polyfill, resolution 7 | 10,000 km2 region | ~2s | Single-threaded |
