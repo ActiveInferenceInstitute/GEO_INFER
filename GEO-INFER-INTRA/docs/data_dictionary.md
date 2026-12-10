@@ -139,14 +139,14 @@ strings (e.g., `"8928308280fffff"`). In Python, they are handled as `str` type.
 | `cell_to_latlng(cell)` | str | tuple[float, float] | Get cell center as (lat, lng) |
 | `cell_to_boundary(cell)` | str | tuple[tuple[float, float], ...] | Get cell boundary vertices |
 | `get_resolution(cell)` | str | int | Get resolution of a cell |
-| `grid_disk(origin, k)` | str, int | frozenset[str] | Get cells within k rings |
-| `grid_ring(origin, k)` | str, int | frozenset[str] | Get cells at exactly k rings |
+| `grid_disk(origin, k)` | str, int | list[str] | Get cells within k rings |
+| `grid_ring(origin, k)` | str, int | list[str] | Get cells at exactly k rings |
 | `grid_distance(a, b)` | str, str | int | Grid distance between cells |
 | `grid_path_cells(a, b)` | str, str | list[str] | Shortest path between cells |
 | `cell_to_parent(cell, res)` | str, int | str | Get parent cell at coarser resolution |
-| `cell_to_children(cell, res)` | str, int | frozenset[str] | Get children at finer resolution |
+| `cell_to_children(cell, res)` | str, int | list[str] | Get children at finer resolution |
 | `are_neighbor_cells(a, b)` | str, str | bool | Check if cells are adjacent |
-| `cells_to_multi_polygon(cells)` | set[str] | ... | Convert cells to GeoJSON polygon |
+| `cells_to_geo(cells)` | iterable[str] | dict | Convert cells to GeoJSON geometry |
 | `average_hexagon_area(res, unit)` | int, str | float | Average cell area at resolution |
 | `average_hexagon_edge_length(res, unit)` | int, str | float | Average edge length at resolution |
 

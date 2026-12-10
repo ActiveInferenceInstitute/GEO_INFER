@@ -97,4 +97,4 @@ Core dependency: `networkx` for graph algorithms. No heavy GIS dependencies requ
 
 ## Version
 
-Current version: `0.3.0`
+Current version: `0.5.1`

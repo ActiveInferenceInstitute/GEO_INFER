@@ -24,13 +24,13 @@ Techniques for organizing spatial data to enable efficient queries:
 - **R-Trees** — tree structure using minimum bounding rectangles (see
   [Spatial Indexing](spatial_indexing.md)).
 - **Quadtrees / Octrees** — hierarchical spatial subdivision (see
-  [Spatial Indexing](spatial_indexing.md#quadtrees-2d-and-octrees-3d)).
+  [Spatial Indexing](spatial_indexing.md)).
 - **H3 Indexing** — hexagonal hierarchical system, the native GEO-INFER grid
   (see the [H3 guide](../data_formats/h3/index.md)).
 - **Space-filling Curves** — linearizing multidimensional space (see
   [Spatial Indexing](spatial_indexing.md)).
 - **Grid-based Systems** — regular and irregular grids (see
-  [Spatial Indexing](spatial_indexing.md#grid-based-indexing)).
+  [Spatial Indexing](spatial_indexing.md)).
 
 ### Computational Geometry
 

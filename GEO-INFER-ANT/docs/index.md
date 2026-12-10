@@ -55,7 +55,7 @@ geo_infer_ant/
     disaster.py        -- DisasterResponseSwarm
     urban.py           -- UrbanTrafficSwarm
   analysis/
-    patterns.py        -- SwarmPatternAnalyzer
+    patterns/analyzer.py -- SwarmPatternAnalyzer
     metrics.py         -- SwarmPerformanceMetrics
 ```
 

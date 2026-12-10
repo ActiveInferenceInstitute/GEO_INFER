@@ -41,7 +41,7 @@ Each domain module (AG, HEALTH, ECON, RISK, etc.) consumes outputs from the anal
 
 ### Infrastructure
 
-DATA manages ETL and data formats. API exposes module functionality over REST/GraphQL. SEC handles authentication and encryption. OPS manages deployment, monitoring, and logging.
+DATA manages ETL and data formats. API exposes health, GeoJSON, and algorithm-registry routes over REST. SEC handles authentication and encryption. OPS manages deployment, monitoring, and logging.
 
 ## Installing Multiple Modules
 
@@ -59,10 +59,10 @@ uv sync --package geo-infer-ag
 uv sync --package geo-infer-ai --extra dev --extra docs
 ```
 
-Module load order does not matter at install time; Python resolves imports at runtime. However, if a module's optional dependency is missing, its `__init__.py` uses `try/except` to degrade gracefully:
+Module load order does not matter at install time; Python resolves imports at runtime. However, a module can guard an optional dependency at import time:
 
 ```python
-# Pattern used in every GEO-INFER module's __init__.py
+# Optional import guard
 try:
     from geo_infer_bayes import GaussianProcess
 except ImportError:
@@ -109,7 +109,7 @@ gdf = gpd.read_parquet("analysis_output.parquet")
 
 ### H3 Cell Indices
 
-GEO-INFER-SPACE uses H3 v4 for hexagonal spatial indexing. H3 cell IDs (integers) are the standard spatial key for joining data across modules.
+GEO-INFER-SPACE uses H3 v4 for hexagonal spatial indexing. H3 cell IDs (hexadecimal strings) are the standard spatial key for joining data across modules.
 
 ```python
 import h3
@@ -182,10 +182,8 @@ agent = ActiveInferenceModel(
 
 # Perception-action loop
 for timestep in range(100):
-    observation = environment.observe(agent.current_state)
-    agent.update_beliefs(observation)
-    action = agent.select_action()
-    agent.execute_action(action)
+    observation = environment.observe(agent.get_current_state())
+    beliefs, action = agent.step(observation)
 ```
 
 ### Multi-Module Domain Pipeline
@@ -196,32 +194,31 @@ A complete agricultural analysis combining four modules:
 from geo_infer_space.backends.h3.h3_backend import H3Backend
 from geo_infer_math import MoranI
 from geo_infer_bayes.core.model_comparison import ModelComparison
+import numpy as np
 
 # Step 1: Spatial indexing (SPACE)
-h3 = H3Backend()
-field_cells = h3.polygon_to_cells(field_boundary, resolution=9)
+h3_backend = H3Backend()
+field_cells = h3_backend.polygon_to_cells(field_boundary, resolution=9)
 
 # Step 2: Aggregate sensor data per cell (SPACE + DATA)
 cell_data = {}
 for cell in field_cells:
-    cell_boundary = h3.cell_to_boundary(cell)
+    cell_boundary = h3_backend.get_cell_boundary(cell)
     cell_data[cell] = aggregate_sensors_in_polygon(cell_boundary, sensor_readings)
 
 # Step 3: Spatial statistics (MATH)
-stats = SpatialStatistics()
+stats = MoranI()
 values = np.array([cell_data[c]["soil_moisture"] for c in field_cells])
-coords = np.array([h3.cell_to_latlng(c) for c in field_cells])
-autocorrelation = stats.morans_i(coords, values)
+coords = np.array([h3_backend.cell_to_latlng(c) for c in field_cells])
+autocorrelation = stats.compute(values, coords=coords)
 
 # Step 4: Model comparison (BAYES)
-comparison = ModelComparison()
+comparison = ModelComparison(models=[linear_model, gp_model, bayesian_ridge_model])
 results = comparison.compare_models(
-    models=["linear", "gp", "bayesian_ridge"],
-    X=coords,
-    y=values,
-    criteria=["loo", "waic"],
+    {"log_likelihood_matrix": log_likelihoods},
+    method="loo",
 )
-best_model = results.best_model
+best_model = results["ranking"][0]
 ```
 
 ## Dependency Management with uv
@@ -253,43 +250,20 @@ If two modules pin conflicting versions of a shared dependency, `uv` will report
 
 ## Using GEO-INFER-API as the Integration Layer
 
-For applications that need to consume multiple modules without importing them directly, GEO-INFER-API provides a unified REST interface.
+For applications that need to consume a module without importing it directly,
+GEO-INFER-API exposes health, GeoJSON collection/operation, and
+algorithm-registry routes under `/api/v1`; it does not proxy every module. The
+application requires a nonempty `SECRET_KEY` and currently has no authentication
+middleware. Inspect the current route table in
+`GEO-INFER-API/src/geo_infer_api/app.py` and the [API guide](../api/index.md)
+rather than assuming space or Bayesian endpoints.
 
 ```python
 import httpx
 
-API_BASE = "http://localhost:8000/api/v1"
-
-# Spatial analysis via the API layer
-response = httpx.post(
-    f"{API_BASE}/space/h3/polyfill",
-    json={
-        "polygon": region_boundary,
-        "resolution": 7,
-    },
-)
-cells = response.json()["cells"]
-
-# Bayesian model fitting via the API layer
-response = httpx.post(
-    f"{API_BASE}/bayes/gaussian-process/fit",
-    json={
-        "coordinates": coords.tolist(),
-        "values": values.tolist(),
-        "kernel": "matern",
-    },
-)
-model_id = response.json()["model_id"]
-
-# Prediction via the API layer
-response = httpx.post(
-    f"{API_BASE}/bayes/gaussian-process/predict",
-    json={
-        "model_id": model_id,
-        "coordinates": grid_points.tolist(),
-    },
-)
-predictions = response.json()["predictions"]
+response = httpx.get("http://localhost:8000/api/v1/collections")
+response.raise_for_status()
+collections = response.json()
 ```
 
 ## Cross-Module Communication Patterns
@@ -311,7 +285,11 @@ Modules communicate through GEO-INFER-API REST endpoints. Suitable for distribut
 
 ### Event-Driven (Kafka/Redis)
 
-For asynchronous workflows, modules publish events to message queues. GEO-INFER-IOT and GEO-INFER-COMMS use this pattern for real-time data.
+Kafka and Redis connectors are application-side integration patterns. DATA's
+`KafkaConnector` currently raises `NotImplementedError` for connect/send/receive
+and IOT does not ship a Kafka consumer, so a deployment must supply and qualify
+its own client; see
+[external systems](external_systems.md#apache-kafka-for-streaming-data).
 
 ### File-Based (GeoParquet/GeoJSON)
 

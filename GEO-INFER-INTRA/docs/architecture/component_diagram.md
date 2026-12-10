@@ -1,4 +1,13 @@
 # Component Diagram
+
+> **Historical assessment document.** The INTRA service topology below (API
+> gateway, documentation/knowledge-base/ontology/workflow services, databases,
+> and Kubernetes deployment) is not part of the current checkout; its diagrams
+> were truncated during an earlier conversion. `GEO-INFER-INTRA` currently ships
+> the `geo_infer_intra` documentation and preview package. See
+> [architecture/index.md](index.md) and the
+> [INTRA module page](../modules/geo-infer-intra.md).
+
 This document provides visual representations of the GEO-INFER-INTRA system architecture using component diagrams.
 
 ## System Overview

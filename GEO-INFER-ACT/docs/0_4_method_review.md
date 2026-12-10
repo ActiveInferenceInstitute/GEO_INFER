@@ -1,5 +1,11 @@
 # ACT 0.4.0 method review and interface migration
 
+> **Historical review.** This page records the ACT 0.4.0 source review and
+> interface migration. The counts, file list and migration notes below describe
+> the 0.4.0 tree, not the current 0.5.1 package. For the current method surface,
+> outputs and verification commands, see
+> [the method inventory](method_inventory.md).
+
 The source inventory covers all 48 Python files in `src/geo_infer_act`, including
 657 functions and methods, internal helpers, asynchronous methods, and runner
 orchestration. Definitions and callers were reviewed together with configuration,

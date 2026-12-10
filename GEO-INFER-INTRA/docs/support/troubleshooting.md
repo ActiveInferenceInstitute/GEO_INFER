@@ -38,9 +38,9 @@ uv run python -c "import geo_infer_space; print(geo_infer_space.__file__)"
 | `No module named 'geo_infer_space'` | Module not installed, or command run outside the workspace environment | `uv sync --all-packages --all-extras --all-groups`, then run through `uv run` |
 | `No module named 'h3'` | Environment not synced | `uv sync --all-packages --all-extras --all-groups` |
 | `ImportError: cannot import name 'latlng_to_cell'` | H3 v3 installed instead of the locked v4 | `uv sync --all-packages --all-extras --all-groups` (restores `h3>=4.5.0,<5` from `uv.lock`) |
-| `No module named 'tensorflow_probability'` | Optional dependency | Install TFP or use NumPy fallback |
+| `No module named 'tensorflow_probability'` | `TFPInterface` does not use TensorFlow Probability; it always uses the NumPy/SciPy backend | Remove the direct TensorFlow Probability import; `geo_infer_bayes` needs no TensorFlow |
 
-GEO-INFER modules use graceful degradation for optional dependencies. If you see a log message like `"TensorFlow Probability not installed; using NumPy/SciPy GP backend."`, the module is working correctly with the fallback.
+GEO-INFER modules use graceful degradation for optional dependencies. `TFPInterface` never logs a TensorFlow Probability fallback message: TensorFlow Probability is not wired in, so the NumPy/SciPy backend is the only implementation.
 
 ### CRS Mismatch Errors
 
@@ -239,7 +239,7 @@ logging.getLogger("geo_infer_act").setLevel(logging.DEBUG)
 ```
 
 Look for these log patterns:
-- `"TensorFlow Probability not installed"` -- fallback backend in use (not an error)
+- `"No GP model fitted — returning prior samples."` -- `sample()` ran before `create_spatial_gp_model()`; fitted predictions need a fitted model
 - `"GP model fitted"` -- successful model fitting with parameters
 - Warnings about numerical instability in Cholesky decomposition
 

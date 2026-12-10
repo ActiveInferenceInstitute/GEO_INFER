@@ -17,7 +17,7 @@ Verify the installation:
 ```python
 import geo_infer_transport
 print(geo_infer_transport.__version__)
-# 0.3.0
+# 0.5.1
 ```
 
 ## Core Concepts

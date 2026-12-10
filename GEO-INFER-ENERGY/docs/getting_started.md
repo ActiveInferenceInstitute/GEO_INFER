@@ -13,7 +13,7 @@ uv pip install -e ./GEO-INFER-ENERGY
 To install with optional spatial dependencies:
 
 ```bash
-uv pip install -e "./GEO-INFER-ENERGY[spatial]"
+uv pip install -e "./GEO-INFER-ENERGY[dev]"
 ```
 
 Verify the installation:
@@ -21,7 +21,7 @@ Verify the installation:
 ```python
 import geo_infer_energy
 print(geo_infer_energy.__version__)
-# 0.3.0
+# 0.5.1
 ```
 
 ## Core Concepts

@@ -29,8 +29,8 @@ The major layers:
    workflows, knowledge base), GEO-INFER-TEST (validation contracts, unified
    test runner, signpost generator).
 
-See the [Module Catalog](module_catalog.md) for the full inventory and
-[Module Structure](module_structure.md) for the per-module layout.
+See the [module catalog](../modules/index.md) for the current inventory and
+[Code Structure](../developer_guide/code_structure.md) for the per-module layout.
 
 ## Data Flow
 

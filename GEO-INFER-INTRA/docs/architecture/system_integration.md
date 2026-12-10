@@ -1,4 +1,12 @@
 # GEO-INFER System Integration Architecture
+
+> **Historical assessment document.** This assessment-era view lists an
+> implementation stack (for example React/Vue frontends and Elasticsearch) that
+> the current checkout does not declare, and its diagrams were truncated during
+> an earlier conversion. Treat the module relationships as conceptual and verify
+> boundaries against package metadata; for current guidance see
+> [architecture/index.md](index.md) and [overview.md](overview.md).
+
 This document provides a view of how all GEO-INFER modules integrate and interact with each other within the overall framework architecture.
 
 ## Framework Integration Overview

@@ -13,16 +13,12 @@ The `geo_infer_bayes` module provides the statistical engine. The `geo_infer_act
 
 ## GEO-INFER-BAYES Module Overview
 
-The module centers on `TFPInterface`, which provides Gaussian Process modeling and posterior sampling. When TensorFlow Probability is installed, it delegates to TFP's MCMC samplers. When TFP is absent, it falls back to a pure NumPy/SciPy backend with Cholesky-based GP fitting and Metropolis-Hastings sampling.
+The module centers on `TFPInterface`, which provides Gaussian Process modeling and posterior sampling on a deterministic NumPy/SciPy backend. Despite the historical name, TensorFlow Probability is not wired in: `tfp` is hard-wired to `None` and `TFP_AVAILABLE` is `False`. GP fitting is Cholesky-based and hyperparameter sampling is Metropolis-Hastings.
 
 ```python
 from geo_infer_bayes.api.tfp_interface import TFPInterface
 
-# Check which backend is active
-import logging
-logging.basicConfig(level=logging.INFO)
-# Log output will indicate: "TensorFlow Probability not installed; using NumPy/SciPy GP backend."
-# or silence (meaning TFP is available)
+# No TensorFlow installation is required; the NumPy/SciPy backend is permanent.
 ```
 
 Key classes and functions:

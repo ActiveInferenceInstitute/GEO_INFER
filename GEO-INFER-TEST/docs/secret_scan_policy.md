@@ -92,9 +92,10 @@ temporary Git repositories. The exact named-path/digest fixture exits 0 with
 no findings; a different 64-character value in the same manifest exits 1, and
 the allowed value in `notes.json` exits 1. Both rejected cases report
 `generic-api-key`. A full-history scan reports zero findings across 1,043
-commits and approximately 2.45 GB. Logs and redacted JSON receipts remain
-under `GEO-INFER-ACT/examples/outputs/gitleaks_controls_20261012` and
-`cascadia_gitleaks_history_20261012.*`. Later commits require a new scan.
+commits and approximately 2.45 GB. That run wrote its logs and redacted JSON
+receipts under `GEO-INFER-ACT/examples/outputs/gitleaks_controls_20261012` and
+`cascadia_gitleaks_history_20261012.*`; neither path is present in the current
+worktree. Later commits require a new scan.
 
 ## Pre-rewrite objects
 

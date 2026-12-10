@@ -18,17 +18,34 @@ package layout, not an aspirational API list.
 - `H3GridInferenceResult`
 - `H3LevelDiagnostics`
 - `H3SpatialConsistency`
+- `NestedH3BeliefUpdateResult`
+- `NestedH3GridInferenceResult`
+- `NestedH3LevelSummary`
 - `PolicyEvaluation`
 - `SpatialInferenceTrace`
 - `FreeEnergyCalculator`
 - `GenerativeModel`
 - `BayesianBeliefUpdate`
 - `PolicySelector`
+- `CrescentCityIntel`
+- `HazardDomain`
+- `CivicIntelBounds`
+- `parse_crescent_city_intel`
+- `hazard_policy_prior`
 - `VariationalInference`
 - `DynamicCausalModel`
 - `SpatialActiveInferenceAgent`
 - `ClimateModel`
 - `IntegrationUtils`
+- `MarkovDecisionProcess`
+- `BaseActiveInferenceModel`
+- `CategoricalModel`
+- `GaussianModel`
+- `EcologicalModel`
+- `UrbanModel`
+- `ResourceModel`
+- `MultiAgentModel`
+- `ContinuousPOMDPActiveInference`
 
 ## Core Active Inference Methods
 

@@ -17,7 +17,7 @@ from geo_infer_app import AgentManager
 
 async def main():
     manager = AgentManager(config={
-        "api_config": {"agents_config_path": "agents.json"}
+        "api_config": {"agents_config_path": ".geo_infer_app/agents.json"}
     })
     await manager.initialize()
 
@@ -108,8 +108,8 @@ await widget.shutdown()
 ```
 
 `WebAgentWidget.render()` emits self-contained HTML; its JavaScript calls
-`/api/agents/{id}/start|stop|command` endpoints described (as a design spec
-only) in `docs/api_schema.yaml` — no HTTP server ships with this module.
+`/api/agents/{id}/start|stop|command` endpoints. No HTTP server ships with this
+module, and those paths are not part of the `docs/api_schema.yaml` design spec.
 
 ## Monitoring
 

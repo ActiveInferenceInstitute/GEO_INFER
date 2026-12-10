@@ -1,4 +1,13 @@
 # GEO-INFER Module Structure
+
+> **Historical assessment document.** This page describes assessment-era
+> conventions (a uniform `init_module()`/`get_version()` interface, plugin and
+> service-provider extension points, and microservice deployment patterns) that
+> no current `GEO-INFER-*` package implements, and its diagrams were truncated
+> during an earlier conversion. For the layout used by the current checkout see
+> [code_structure.md](../developer_guide/code_structure.md) and
+> [architecture/index.md](index.md).
+
 This document outlines the module structure of the GEO-INFER framework, including the organization of each module, standard interfaces, and inter-module relationships.
 
 ## Module Categories

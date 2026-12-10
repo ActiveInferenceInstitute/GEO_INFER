@@ -373,7 +373,7 @@ class DigitalStigmergy:
     )
 ```
 
-Default information types: `resource_discovery`, `hazard_warning`, `traffic_info`, `environmental_data`, `social_coordination`, `task_status`.
+Default information types: `sensor_data`, `alerts`, `coordination`.
 
 **Methods:**
 

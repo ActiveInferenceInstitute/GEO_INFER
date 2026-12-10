@@ -45,7 +45,7 @@ from geo_infer_art import GeoArt
 geo_art = GeoArt.load_geojson("city_boundaries.geojson")
 map_img = geo_art.apply_style(
     style="minimal",
-    color_palette="monochrome",
+    color_palette="grayscale",
     title="City Boundaries",
 )
 ```
@@ -58,7 +58,7 @@ geo_art = (
     GeoArt.load_geojson("city_boundaries.geojson")
     .apply_style(style="minimal", title="Base layer")
     .set_projection("plate_carree")
-    .add_annotations([{"text": "Downtown", "coords": (-74.0, 40.7)}])
+    .add_annotations([{"text": "Downtown", "x": -74.0, "y": 40.7}])
 )
 geo_art.save("layered_map.png")
 ```
@@ -99,7 +99,7 @@ animation_path = geo_art.create_animation(
 from geo_infer_art import GenerativeMap
 
 artwork = GenerativeMap.from_elevation(
-    region="city_grid",
+    region="alps",
     style="flow",
     abstraction_level=0.7,
 )
