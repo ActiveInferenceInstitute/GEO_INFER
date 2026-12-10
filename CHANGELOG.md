@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The Homeward dashboard explains its own terms in a collapsed glossary (belief,
+  free energy, expected free energy with risk and ambiguity, light cone, lower
+  bound, H3, GNN). `AGENT_PROMPT.md` checks the installed uv against the
+  `uv.toml` pin before the one `uv sync`, names the pinned installer version, and
+  offers a one-sentence short form for agents that can fetch a URL; tests tie
+  the uv version and the URL in it to the repository.
 - The Cascadia river-homing ("Homeward") example has a one-command local check,
   `GEO-INFER-ACT/examples/cascadia/local_check.py`, that runs it from the
   committed fixtures, asserts the documented reference events, checks the
