@@ -1,8 +1,16 @@
 # GEO-INFER Examples Gallery
 
-This gallery indexes the example code and notebooks available in the GEO-INFER
-framework. Examples are organized by topic and difficulty level. Each entry lists
-the modules involved, estimated runtime, and a link to the source directory.
+> **Historical assessment document.** This gallery is an assessment-era index.
+> Most example paths below are not present in the current repository; the
+> shipped entry points are under `GEO-INFER-EXAMPLES/examples/`, such as
+> `getting_started/basic_integration_demo`. For current material, start with
+> [docs/examples/README.md](../../docs/examples/README.md) and the maintained
+> [GEO-INFER-EXAMPLES gallery](../../GEO-INFER-EXAMPLES/docs/index.md), and verify
+> every command against tracked files.
+
+This gallery indexes the example code described during that assessment. Examples
+are organized by topic and difficulty level. Each entry lists the modules
+involved, estimated runtime, and a source directory.
 
 ## Quick Navigation
 
@@ -35,19 +43,24 @@ uv sync --all-packages --all-extras --all-groups
 
 ### Running a Python Example
 
+The maintained entry point is the basic integration demo:
+
 ```bash
 # Run directly
-uv run python GEO-INFER-EXAMPLES/examples/spatial/h3_grid_analysis.py
+uv run python GEO-INFER-EXAMPLES/examples/getting_started/basic_integration_demo/scripts/run_example.py
 
-# Or from within the examples directory
-cd GEO-INFER-EXAMPLES/examples
-uv run python spatial/h3_grid_analysis.py
+# Or from within the example directory
+cd GEO-INFER-EXAMPLES/examples/getting_started/basic_integration_demo
+uv run python scripts/run_example.py
 ```
 
-### Running a Jupyter Notebook
+### Notebooks
+
+No Jupyter notebooks ship in `GEO-INFER-EXAMPLES`; every maintained example is a
+script. To run the maintained example:
 
 ```bash
-uv run --with jupyter jupyter notebook GEO-INFER-EXAMPLES/examples/spatial/h3_grid_analysis.ipynb
+uv run python GEO-INFER-EXAMPLES/examples/getting_started/basic_integration_demo/scripts/run_example.py
 ```
 
 ### Environment Variables

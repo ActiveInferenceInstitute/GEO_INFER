@@ -15,7 +15,7 @@ Verify the installation:
 ```python
 import geo_infer_forest
 print(geo_infer_forest.__version__)
-# 0.3.0
+# 0.5.1
 ```
 
 ## Core Concepts

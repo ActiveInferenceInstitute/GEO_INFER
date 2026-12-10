@@ -88,7 +88,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geo-infer-math"
-version = "0.3.0"
+version = "0.5.1"
 license = "AGPL-3.0-only"
 requires-python = ">=3.11"
 dependencies = [

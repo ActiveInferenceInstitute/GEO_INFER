@@ -1,5 +1,7 @@
 # GEO-INFER-ART Data Schemas
 
+> **Design sketch.** These YAML documents describe intended style, palette, and map-configuration shapes. No YAML schema loader ships with GEO-INFER-ART: the schemas are illustrative, not parsed by the library. Current styling uses the Python definitions in `MapStyle.PREDEFINED_STYLES` and `ColorPalette.PREDEFINED_PALETTES`; see [api_specification.md](api_specification.md) for the implemented API.
+
 ## Overview
 
 This document describes the data schemas used by GEO-INFER-ART for styling and visualization.

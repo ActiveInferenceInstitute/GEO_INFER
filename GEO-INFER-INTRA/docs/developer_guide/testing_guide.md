@@ -104,7 +104,7 @@ CPU CI sets BLAS/OpenMP libraries to one thread per isolated module process;
 the runner defaults to two module workers. Local runs can set the native thread
 environment variables and `--workers` explicitly for their available resources.
 
-The workflow uses uv 0.10.7 with the locked `uv.lock` resolution, caches uv
+The workflow uses uv 0.13.7 with the locked `uv.lock` resolution, caches uv
 artifacts per Python version, and pins third-party Actions to reviewed commit
 SHAs. The
 checkout has read-only repository permissions and does not persist credentials.

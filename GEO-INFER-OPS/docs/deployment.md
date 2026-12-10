@@ -17,16 +17,16 @@ uv run python -m geo_infer_ops.app
 ## Docker Deployment
 
 ```bash
-# Build the Docker image (from GEO-INFER-OPS/)
-docker build -t geo-infer-ops:latest .
+# Build the Docker image (from the repository root; the build context needs the uv workspace)
+docker build -f GEO-INFER-OPS/Dockerfile -t geo-infer-ops:latest .
 
-# Run the container
-docker run -p 8000:8000 -p 9090:9090 -v "$(pwd)/config:/app/config" geo-infer-ops:latest
+# Run the container, mounting the module's config directory
+docker run -p 8000:8000 -p 9090:9090 -v "$(pwd)/GEO-INFER-OPS/config:/app/config" geo-infer-ops:latest
 ```
 
 ## Docker Compose Deployment
 
-For a local environment with monitoring:
+For a local environment with monitoring (run from `GEO-INFER-OPS/`):
 
 ```bash
 docker-compose up -d       # Start all services
@@ -37,7 +37,7 @@ docker-compose down        # Stop all services
 ## Kubernetes Deployment
 
 ```bash
-# Apply the Kubernetes manifests
+# Apply the Kubernetes manifests (from GEO-INFER-OPS/)
 kubectl apply -f deployment/kubernetes/
 
 # Check the deployment status

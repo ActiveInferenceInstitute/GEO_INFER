@@ -52,7 +52,7 @@ PlaceInterface("del_norte")
 ## Key Design Decisions
 
 - `PlaceInterface` uses lazy initialization for all components -- analyzers, data managers, and API clients are created only when first accessed.
-- Location presets are loaded from `config/location_presets.yaml` with a hardcoded fallback dictionary.
+- Location presets are loaded from `config/location_presets.yaml`; a missing or empty preset file raises an error.
 - All API clients include retry logic and response caching via `CachedAPIWrapper`.
 - H3 v4 API is used throughout (`latlng_to_cell`, `cell_to_latlng`) without deprecated v3 aliases.
 - The module re-exports H3 utility functions for convenience (18 functions from `utils.h3_operations`).
@@ -83,13 +83,12 @@ locations/cascadia/
     cascadia_indigenous_territories.yaml
     cascadia_salmon_esus.yaml
   src/
-    core/
-      data_processor.py      # Cascadia data pipeline
-      geo_infer_integrations.py
-      visualization/
-    data_modules/
-      ecology/
+    config/
+      cascadia_config.yaml   # Packaged copy of the bioregion configuration
   tests/
+    unit/
+    integration/
+    fixtures/
 ```
 
 ## Quick Links
@@ -104,7 +103,7 @@ locations/cascadia/
 ```
 GEO-INFER-PLACE/
   src/geo_infer_place/
-    __init__.py              # Exports PlaceInterface + 60 other symbols
+    __init__.py              # Exports PlaceInterface + 35 other symbols
     core/
       place_interface.py     # PlaceInterface (primary entry point)
       module_bridge.py       # PlaceDataManager, PlaceTemporalAnalyzer
@@ -126,4 +125,4 @@ GEO-INFER-PLACE/
 
 ## Version
 
-Current version: `1.1.0`
+Current version: `0.5.1`

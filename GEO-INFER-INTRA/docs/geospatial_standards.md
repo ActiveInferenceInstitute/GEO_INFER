@@ -43,8 +43,8 @@ print(f"Resolution: {res}")  # 9
 
 | Function | Parameters | Return Type | Description |
 |----------|-----------|-------------|-------------|
-| `grid_disk(origin, k)` | str, int | frozenset[str] | All cells within k grid steps of origin (inclusive) |
-| `grid_ring(origin, k)` | str, int | frozenset[str] | Cells at exactly k grid steps from origin |
+| `grid_disk(origin, k)` | str, int | list[str] | All cells within k grid steps of origin (inclusive) |
+| `grid_ring(origin, k)` | str, int | list[str] | Cells at exactly k grid steps from origin |
 | `grid_distance(a, b)` | str, str | int | Minimum grid steps between two cells |
 | `grid_path_cells(a, b)` | str, str | list[str] | Ordered list of cells forming shortest path |
 | `are_neighbor_cells(a, b)` | str, str | bool | Whether two cells share an edge |
@@ -63,7 +63,7 @@ ring = h3.grid_ring(origin, 2)
 print(f"2-ring: {len(ring)} cells")  # 12
 
 # Distance between cells
-neighbor = list(h3.grid_disk(origin, 1) - {origin})[0]
+neighbor = list(set(h3.grid_disk(origin, 1)) - {origin})[0]
 dist = h3.grid_distance(origin, neighbor)
 print(f"Distance to neighbor: {dist}")  # 1
 
@@ -77,10 +77,10 @@ print(f"Are neighbors: {is_neighbor}")  # True
 | Function | Parameters | Return Type | Description |
 |----------|-----------|-------------|-------------|
 | `cell_to_parent(cell, res)` | str, int | str | Get parent cell at a coarser resolution |
-| `cell_to_children(cell, res)` | str, int | frozenset[str] | Get child cells at a finer resolution |
+| `cell_to_children(cell, res)` | str, int | list[str] | Get child cells at a finer resolution |
 | `cell_to_center_child(cell, res)` | str, int | str | Get the center child at finer resolution |
-| `compact_cells(cells)` | iterable[str] | frozenset[str] | Compact a set of cells to mixed resolutions |
-| `uncompact_cells(cells, res)` | iterable[str], int | frozenset[str] | Expand compacted cells to uniform resolution |
+| `compact_cells(cells)` | iterable[str] | list[str] | Compact a set of cells to mixed resolutions |
+| `uncompact_cells(cells, res)` | iterable[str], int | list[str] | Expand compacted cells to uniform resolution |
 
 ```python
 import h3
@@ -127,7 +127,7 @@ for res in [6, 8, 9, 10]:
 | Function | Parameters | Return Type | Description |
 |----------|-----------|-------------|-------------|
 | `cells_to_geo(cells)` | set[str] | dict | Convert cells to GeoJSON geometry |
-| `geo_to_cells(geojson, res)` | dict, int | frozenset[str] | Fill a GeoJSON polygon with cells |
+| `geo_to_cells(geojson, res)` | dict, int | list[str] | Fill a GeoJSON polygon with cells |
 
 ```python
 import h3

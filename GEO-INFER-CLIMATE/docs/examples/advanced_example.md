@@ -129,7 +129,7 @@ for station in stations:
     sig = "*" if lr['p_value'] < 0.05 else " "
     print(f"{station.name:<20} {station.elevation_m:>8.0f} "
           f"{lr['slope_per_decade']:>+12.3f} {mk['trend']:>12s} "
-          f"{lr['slope_per_decade']:>+12.3f} {mk['z_value']:>+8.2f} {lr['p_value']:>10.6f}{sig}")
+          f"{mk['z_value']:>+8.2f} {lr['p_value']:>10.6f}{sig}")
 
 print("\n* = statistically significant at p < 0.05")
 ```
