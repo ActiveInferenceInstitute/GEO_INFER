@@ -166,6 +166,14 @@ The `gnn` arm mirrors the required fleet check, not a new contract:
   reviewed importer pin may run ahead of the published companion, and neither
   file substitutes for the other.
 
+A local paired-arm run on 2026-12-09 at GEO_INFER
+`f2e3aa966f7ebe8b77daced57966ab5c9e6fbc70` against GNN
+`574a43ed25670d52e1e6c0a8418ab25cb2f47041` passed with both worktrees clean.
+The retained `receipts/interchange.json` has `success: true`,
+`custody_complete: true` and sha256
+`165243f87769905ed59174b776fa6871acb56308c580f3b618f50353de83f3da`. The
+receipt itself stays untracked; this line is the recorded evidence.
+
 The arm needs a GNN checkout at the pinned revision and that checkout's own
 interpreter with the `geo-infer` extra:
 
