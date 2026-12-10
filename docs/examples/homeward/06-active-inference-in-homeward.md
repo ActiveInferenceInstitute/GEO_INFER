@@ -6,13 +6,14 @@ The habitat and odor rules that feed the model are declared assumptions. Nothing
 
 ## Where this lives
 
-- [`core/gnn_contract.py`](../../../GEO-INFER-ACT/src/geo_infer_act/core/gnn_contract.py): `GNNArtifact`, `run_gnn_inference`; exact posterior, free energy, next prior and the cross-check against pymdp.
-- [`utils/pymdp_adapter.py`](../../../GEO-INFER-ACT/src/geo_infer_act/utils/pymdp_adapter.py): `run_pymdp_step`; the single place pymdp is constructed and called.
-- [`core/efe_decomposition.py`](../../../GEO-INFER-ACT/src/geo_infer_act/core/efe_decomposition.py): `one_step_policy_terms`, `log_partition`, `trace_diagnostics`; float64 recomputation of the expected free energy terms.
-- [`runners/closed_loop.py`](../../../GEO-INFER-ACT/src/geo_infer_act/runners/closed_loop.py): `run_closed_loop`; the observe, infer, act, transition loop and the final replay.
-- [`models/river_homing.py`](../../../GEO-INFER-ACT/src/geo_infer_act/models/river_homing.py): builds A, B, C, D, E from the typed river network.
-- [`examples/cascadia/data/smith_river_homing.geo-infer.json`](../../../GEO-INFER-ACT/examples/cascadia/data/smith_river_homing.geo-infer.json): the committed model the example below loads.
-- Reference: [`cascadia_river_homing.md`](../../../GEO-INFER-ACT/docs/cascadia_river_homing.md) and [`cascadia_diagnostics.md`](../../../GEO-INFER-ACT/docs/cascadia_diagnostics.md).
+- [`GEO-INFER-ACT/src/geo_infer_act/core/gnn_contract.py`](../../../GEO-INFER-ACT/src/geo_infer_act/core/gnn_contract.py): `GNNArtifact`, `run_gnn_inference`; exact posterior, free energy, next prior and the cross-check against pymdp.
+- [`GEO-INFER-ACT/src/geo_infer_act/utils/pymdp_adapter.py`](../../../GEO-INFER-ACT/src/geo_infer_act/utils/pymdp_adapter.py): `run_pymdp_step`; the single place pymdp is constructed and called.
+- [`GEO-INFER-ACT/src/geo_infer_act/core/efe_decomposition.py`](../../../GEO-INFER-ACT/src/geo_infer_act/core/efe_decomposition.py): `one_step_policy_terms`, `log_partition`, `trace_diagnostics`; float64 recomputation of the expected free energy terms.
+- [`GEO-INFER-ACT/src/geo_infer_act/runners/closed_loop.py`](../../../GEO-INFER-ACT/src/geo_infer_act/runners/closed_loop.py): `run_closed_loop`; the observe, infer, act, transition loop and the final replay.
+- [`GEO-INFER-ACT/src/geo_infer_act/models/river_homing.py`](../../../GEO-INFER-ACT/src/geo_infer_act/models/river_homing.py): builds A, B, C, D, E from the typed river network.
+- [`GEO-INFER-ACT/examples/cascadia/data/smith_river_homing.geo-infer.json`](../../../GEO-INFER-ACT/examples/cascadia/data/smith_river_homing.geo-infer.json): the committed model the example below loads.
+- Reference: [`GEO-INFER-ACT/docs/cascadia_river_homing.md`](../../../GEO-INFER-ACT/docs/cascadia_river_homing.md) and [`GEO-INFER-ACT/docs/cascadia_diagnostics.md`](../../../GEO-INFER-ACT/docs/cascadia_diagnostics.md).
+
 
 ## Active inference as used here
 
