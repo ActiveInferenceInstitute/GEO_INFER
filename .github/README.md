@@ -131,7 +131,7 @@ the exact reproducible exception list.
 
 | Module | Package | Source files | Test files |
 | --- | --- | ---: | ---: |
-| [GEO-INFER-ACT](../GEO-INFER-ACT/) | `geo_infer_act` | 66 | 69 |
+| [GEO-INFER-ACT](../GEO-INFER-ACT/) | `geo_infer_act` | 66 | 71 |
 | [GEO-INFER-AG](../GEO-INFER-AG/) | `geo_infer_ag` | 16 | 12 |
 | [GEO-INFER-AGENT](../GEO-INFER-AGENT/) | `geo_infer_agent` | 26 | 28 |
 | [GEO-INFER-AI](../GEO-INFER-AI/) | `geo_infer_ai` | 18 | 21 |
@@ -183,7 +183,7 @@ the exact reproducible exception list.
 | --- | ---: |
 | Modules | 45 |
 | Python source files | 1047 |
-| Python test files | 835 |
+| Python test files | 837 |
 | Repository README.md files | 875 |
 | Repository AGENTS.md files | 875 |
 

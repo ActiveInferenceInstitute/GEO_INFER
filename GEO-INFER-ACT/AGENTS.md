@@ -107,7 +107,12 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
   identical numbers.
 - After changing the network selection, model, or GNN rendering, rerun
   `examples/cascadia/cascadia_homing.py` with `--gnn-repo`, `--gnn-python` and
-  `--refresh-fixtures`, then refresh the FEP_Formal slice fixtures.
+  `--refresh-fixtures`, then refresh the FEP_Formal slice fixtures. The GNN
+  checkout must be clean and at the revision in `.github/gnn-pair.json`
+  (`git worktree add --detach <path> <tag>`); the refresh is refused otherwise.
+- `examples/cascadia/local_check.py`, `AGENT_PROMPT.md` and the
+  `homeward_dashboard.html` headings are tested together: change them in one
+  edit, run `local_check.py`, and keep the dashboard offline and deterministic.
 - `run_closed_loop` must keep replaying the full record through
   `run_gnn_inference` and raise on any disagreement.
 - Seed studies must export each assumption condition through GNN, retain every

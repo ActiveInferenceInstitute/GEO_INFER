@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+import contextlib
 import importlib.metadata
 import importlib.util
 import json
 from pathlib import Path
+import socket
 import sys
 
 import pytest
@@ -128,10 +131,15 @@ def test_failed_preflight_stops_before_any_stage_and_names_the_fix(
         ],
     )
     output = tmp_path / "check"
-    assert local_check.main(["--output", str(output)]) == 1
+    assert local_check.main(["--output", str(output)]) == 2
     report = json.loads((output / "local_check.json").read_text("utf-8"))
     assert report["passed"] is False
+    assert report["exit_code"] == 2
+    assert report["dashboard"] is None
     assert [stage["stage"] for stage in report["stages"]] == ["preflight"]
+    assert not (output / "dashboard.html").exists()
+    assert not (output / "homing").exists()
+    assert any(local_check.INSTALL_COMMAND in step for step in report["next_steps"])
     printed = capsys.readouterr().out
     assert "FAIL  preflight" in printed
     assert "missing Python package 'h3'" in printed
@@ -144,10 +152,107 @@ def test_unwritable_output_fails_cleanly_without_a_report(
 ):
     blocker = tmp_path / "file"
     blocker.write_text("x", "utf-8")
-    assert local_check.main(["--output", str(blocker / "inside")]) == 1
+    assert local_check.main(["--output", str(blocker / "inside")]) == 2
     printed = capsys.readouterr().out
     assert "cannot write to the output directory" in printed
     assert "report not written" in printed
+
+
+@pytest.mark.parametrize(
+    ("passed", "expected"),
+    [
+        ([True, True, True], 0),
+        ([True, False, True], 1),
+        ([True, True, False], 1),
+        ([False], 2),
+    ],
+)
+def test_exit_status_distinguishes_a_failed_stage_from_a_machine_not_ready(
+    local_check, passed, expected
+):
+    names = ["preflight", "homing", "dashboard"]
+    stages = [
+        {"stage": name, "passed": ok, "problems": [], "seconds": 0.0}
+        for name, ok in zip(names, passed)
+    ]
+    assert local_check.exit_status(stages) == expected
+    assert (local_check.EXIT_PASSED, local_check.EXIT_STAGE_FAILED) == (0, 1)
+    assert local_check.EXIT_NOT_READY == 2
+    assert "Exit status" in local_check.__doc__
+
+
+@contextlib.contextmanager
+def busy_port() -> Iterator[int]:
+    """A loopback port that something is listening on."""
+    with socket.socket() as holder:
+        holder.bind(("127.0.0.1", 0))
+        holder.listen()
+        yield holder.getsockname()[1]
+
+
+@pytest.mark.parametrize("flag", ["--serve", "--serve-only", "--open"])
+def test_a_busy_port_is_reported_before_any_stage_runs(
+    local_check, tmp_path, capsys, flag
+):
+    output = tmp_path / "check"
+    (output / "homing").mkdir(parents=True)
+    (output / "dashboard.html").write_text("an earlier page", "utf-8")
+    with busy_port() as port:
+        arguments = ["--output", str(output), flag, "--port", str(port)]
+        assert local_check.main(arguments) == 2
+    captured = capsys.readouterr()
+    assert f"port {port} on 127.0.0.1 is already in use" in captured.err
+    assert "--port 0" in captured.err
+    assert "PASS" not in captured.out and "FAIL" not in captured.out
+    assert not (output / "local_check.json").exists()
+    assert not (output / "server.pid").exists()
+    assert (output / "dashboard.html").read_text("utf-8") == "an earlier page"
+
+
+def test_serve_only_without_a_dashboard_is_not_ready(local_check, tmp_path, capsys):
+    output = tmp_path / "empty"
+    assert local_check.main(["--output", str(output), "--serve-only"]) == 2
+    error = capsys.readouterr().err
+    assert str(output / "dashboard.html") in error and "does not exist" in error
+    assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["--host", "0.0.0.0"],
+        ["--serve", "--port", "65536"],
+        ["--serve", "--port", "-1"],
+        ["--serve", "--port", "http"],
+        ["--port", "8765"],
+        ["--serve", "--serve-only"],
+        ["--ser"],
+    ],
+)
+def test_unusable_arguments_exit_with_status_2(local_check, capsys, arguments):
+    with pytest.raises(SystemExit) as raised:
+        local_check.main(arguments)
+    assert raised.value.code == 2
+    assert "usage:" in capsys.readouterr().err
+
+
+def test_a_failed_preflight_never_serves_and_releases_the_port(
+    local_check, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(
+        local_check,
+        "preflight_problems",
+        lambda: [f"install: {local_check.INSTALL_COMMAND}"],
+    )
+    output = tmp_path / "check"
+    arguments = ["--output", str(output), "--serve", "--port", "0", "--json"]
+    assert local_check.main(arguments) == 2
+    captured = capsys.readouterr()
+    assert "not serving: no dashboard was built" in captured.err
+    payload = json.loads(captured.out.splitlines()[-1])
+    assert payload["exit_code"] == 2 and payload["dashboard_url"] is None
+    assert payload["server"] is None and payload["dashboard"] is None
+    assert not (output / "server.pid").exists()
 
 
 def test_missing_ffmpeg_skips_only_the_mp4(local_check, tmp_path, monkeypatch):
@@ -159,9 +264,24 @@ def test_missing_ffmpeg_skips_only_the_mp4(local_check, tmp_path, monkeypatch):
     assert local_check.main(["--output", str(output)]) == 0
     report = json.loads((output / "local_check.json").read_text("utf-8"))
     assert report["optional_files_present"] == []
+    assert report["optional_files_missing"] == ["belief_animation.mp4"]
+    assert "belief_animation.mp4 was not made" in local_check.render(report)
+    assert [stage["stage"] for stage in report["stages"]] == [
+        "preflight",
+        "homing",
+        "reference_events",
+        "gnn_provenance",
+        "figures",
+        "retained_study",
+        "dashboard",
+    ]
+    assert all(stage["passed"] for stage in report["stages"])
     figures = output / "homing" / "figures"
     assert (figures / "belief_animation.gif").stat().st_size > 0
     assert not (figures / "belief_animation.mp4").exists()
+    page = (output / "dashboard.html").read_text("utf-8")
+    assert local_check.DASHBOARD_MARKER in page
+    assert "smith_river_network.png" in page and "belief_animation.mp4" not in page
 
 
 def test_rerun_into_the_same_output_passes_again(local_check, tmp_path):
@@ -169,9 +289,12 @@ def test_rerun_into_the_same_output_passes_again(local_check, tmp_path):
     arguments = ["--output", str(output), "--no-figures"]
     assert local_check.main(arguments) == 0
     first = json.loads((output / "homing/run_manifest.json").read_text("utf-8"))
+    first_page = (output / "dashboard.html").stat().st_mtime_ns
     assert local_check.main(arguments) == 0
     second = json.loads((output / "homing/run_manifest.json").read_text("utf-8"))
     assert first["summary"] == second["summary"]
+    assert (output / "dashboard.html").stat().st_mtime_ns > first_page
+    assert not list(output.glob(".dashboard.html.*"))
 
 
 @pytest.fixture(scope="module")

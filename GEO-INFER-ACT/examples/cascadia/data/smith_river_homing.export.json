@@ -14,9 +14,10 @@
   "smith_river_homing.state_ids.json"
  ],
  "gnn_dirty": false,
- "gnn_h3": "4.5.0",
- "gnn_python": "3.11.15",
- "gnn_revision": "d20b76a5486592b1e7ee8a36029cea0f14c4f052",
+ "gnn_h3": "4.5.1",
+ "gnn_python": "3.14.10",
+ "gnn_revision": "574a43ed25670d52e1e6c0a8418ab25cb2f47041",
+ "gnn_tag": "v6.0.0",
  "producer_module": "gnn.export.geo_infer",
  "source_sha256": "3ec03c4d1deb89e3d603395596db4b366b208fa090d0012cd0b3c048c4e7c399"
 }

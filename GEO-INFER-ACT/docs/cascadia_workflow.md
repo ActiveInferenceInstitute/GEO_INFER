@@ -15,6 +15,8 @@ qualification, and display projection. Begin with
 | `runners/closed_loop.py` | Sampled process and public inference replay |
 | `runners/study_visualization.py` | Typed finite display projection |
 | `runners/study_diagnostics.py` | Recorded posterior scores and uncertainty |
+| `examples/cascadia/local_check.py` | One-command acceptance check of the reference run, with an optional loopback server |
+| `examples/cascadia/homeward_dashboard.py` | Offline results page for one reference run directory |
 | `examples/cascadia/cascadia_study.py` | Thin seed-grid orchestration |
 | `examples/cascadia/validate_study.py` | Read-only manifest/grid/summary entry point |
 | `examples/cascadia/study_explorer.py` | Qualified offline HTML entry point |
@@ -22,6 +24,10 @@ qualification, and display projection. Begin with
 The model/runner package paths above are relative to `src/geo_infer_act/`.
 The example's `study_contract.py` re-exports the package API for existing callers.
 The study modules are explicit imports and use ACT's `examples` extra.
+
+The reference run has its own one-command check and results page: see
+[Running it](cascadia_river_homing.md#running-it) and
+[Cascadia dashboard](cascadia_dashboard.md). Neither runs a seed study.
 
 For score definitions, clock alignment, portable JSON output and mathematical
 scope, read [recorded-run diagnostics](cascadia_diagnostics.md).

@@ -1,0 +1,1217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="homeward-dashboard-schema" content="geo-infer-act/homeward-dashboard/1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Homeward results dashboard</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #0b0b0c;
+  --surface-2: #141416;
+  --line: #26262a;
+  --line-strong: #3d3d44;
+  --ink: #f2f2f2;
+  --ink-2: #b9b9c0;
+  --ink-3: #8f8f98;
+  --focus: #8ab4ff;
+  /* Categorical slots, validated against #000000 (dataviz validate_palette). */
+  --sea: #338ced;
+  --main: #00a888;
+  --natal: #e76624;
+  --s-yellow: #d28e05;
+  --s-violet: #9887ef;
+  --s-magenta: #e24d8b;
+  --s-green: #0aac23;
+  --belief: #f2f2f2;
+  --good: #0aac23;
+  --warn: #fbb315;
+  --bad: #dc3c3d;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 var(--font);
+}
+a { color: var(--ink); text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+.skip {
+  position: absolute; left: 16px; top: -48px; z-index: 10;
+  background: var(--ink); color: var(--bg); padding: 8px 12px; border-radius: 6px;
+}
+.skip:focus { top: 8px; }
+.wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+code, .mono { font-family: var(--mono); font-size: 0.86em; }
+
+.masthead { border-bottom: 1px solid var(--line); padding: 20px 0 0; }
+.eyebrow { margin: 0; color: var(--ink-3); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+h1 { margin: 4px 0 4px; font-size: 28px; line-height: 1.15; font-weight: 650; }
+.sub { margin: 0 0 14px; color: var(--ink-2); max-width: 70ch; }
+nav { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 0; scrollbar-width: thin; }
+nav a {
+  flex: none; padding: 10px 12px; color: var(--ink-2); text-decoration: none;
+  border-bottom: 2px solid transparent; font-size: 14px; min-height: 44px; display: inline-flex; align-items: center;
+}
+nav a:hover { color: var(--ink); border-bottom-color: var(--line-strong); }
+
+main { padding: 20px 0 48px; }
+section.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 18px 16px; margin: 0 0 16px; scroll-margin-top: 8px;
+}
+h2 { margin: 0 0 4px; font-size: 20px; line-height: 1.25; font-weight: 650; }
+h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
+.caption { margin: 0 0 14px; color: var(--ink-2); font-size: 15px; max-width: 80ch; }
+.note { margin: 12px 0 0; color: var(--ink-2); font-size: 15px; max-width: 80ch; }
+.muted { color: var(--ink-3); }
+.hint { color: var(--ink-3); font-size: 13px; }
+
+/* Verdict */
+.verdict-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 8px; }
+.badge {
+  display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px 8px 12px;
+  border-radius: 999px; border: 2px solid var(--line-strong); background: var(--surface-2);
+  font-size: 22px; font-weight: 700; line-height: 1.2;
+}
+.badge svg { width: 26px; height: 26px; flex: none; }
+.badge[data-state="pass"] { border-color: var(--good); }
+.badge[data-state="pass"] svg { color: var(--good); }
+.badge[data-state="fail"] { border-color: var(--bad); }
+.badge[data-state="fail"] svg { color: var(--bad); }
+.verdict-detail { margin: 0; color: var(--ink-2); font-size: 15px; flex: 1 1 260px; }
+.tiles { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.tile { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.tile .k { color: var(--ink-2); font-size: 13px; }
+.tile .v { font-size: 28px; line-height: 1.15; font-weight: 650; margin: 2px 0; }
+.tile .v small { font-size: 15px; font-weight: 500; color: var(--ink-2); }
+.tile .s { color: var(--ink-3); font-size: 13px; line-height: 1.4; }
+.tile .s b { color: var(--ink-2); font-weight: 600; }
+.chips-title { margin: 18px 0 6px; color: var(--ink-3); font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; }
+.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  border: 1px solid var(--line-strong); border-radius: 6px; padding: 4px 8px; font-size: 13px; background: var(--bg);
+}
+.chip .l { color: var(--ink-3); }
+.chip .v { font-family: var(--mono); font-size: 12.5px; }
+.chip .st { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-2); }
+.chip .st svg { width: 14px; height: 14px; }
+.chip[data-state="match"] { border-color: var(--good); }
+.chip[data-state="match"] svg { color: var(--good); }
+.chip[data-state="differs"] { border-color: var(--warn); }
+.chip[data-state="differs"] svg { color: var(--warn); }
+details { margin-top: 12px; }
+summary { cursor: pointer; color: var(--ink-2); font-size: 14px; min-height: 32px; padding: 4px 0; }
+summary:hover { color: var(--ink); }
+dl.digests { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0 0; font-size: 13px; }
+dl.digests dt { color: var(--ink-3); }
+dl.digests dd { margin: 0; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+
+/* Controls */
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; }
+button {
+  font: inherit; font-size: 15px; color: var(--ink); background: var(--surface-2);
+  border: 1px solid var(--line-strong); border-radius: 8px; min-height: 44px; min-width: 44px; padding: 0 14px; cursor: pointer;
+}
+button:hover { border-color: var(--ink-3); }
+button[data-playing="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.render-error { border: 1px solid var(--bad); border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; }
+.slider { flex: 1 1 200px; display: grid; gap: 2px; min-width: 160px; }
+.btns { display: flex; gap: 8px; }
+.btns button { flex: 1 1 auto; }
+.slider span { font-size: 13px; color: var(--ink-2); }
+.slider output { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+input[type="range"] { width: 100%; height: 32px; accent-color: #f2f2f2; background: transparent; margin: 0; }
+.toggles { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 0 0 10px; align-items: center; }
+.toggles .grp { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.toggles .grp > span { color: var(--ink-3); font-size: 14px; }
+.toggles label { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; color: var(--ink-2); cursor: pointer; }
+.toggles input { width: 18px; height: 18px; accent-color: #f2f2f2; margin: 0; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+/* Map */
+.map-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .map-grid { grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr); } }
+.mapbox { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 4px; }
+#map-svg { display: block; width: 100%; height: auto; max-height: 78vh; touch-action: manipulation; }
+#map-svg text { fill: var(--ink); font-family: var(--font); }
+.halo { paint-order: stroke; stroke: #000; stroke-linejoin: round; }
+.legend { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.legend svg { width: 22px; height: 20px; flex: none; }
+.legend[hidden] { display: none; }
+.bdg { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--ink); font-size: 11px; font-weight: 700; flex: none; }
+.readout { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; align-self: start; }
+.readout h3 { font-size: 17px; margin-bottom: 2px; }
+.readout .when { margin: 0 0 10px; color: var(--ink-3); font-size: 13px; }
+dl.kv { display: grid; grid-template-columns: minmax(7rem, max-content) 1fr; gap: 6px 12px; margin: 0; font-size: 14px; }
+dl.kv dt { color: var(--ink-3); }
+dl.kv dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.act-table { margin-top: 12px; }
+.act-table .tbl th, .act-table .tbl td { padding-right: 6px; }
+.act-table .tbl { font-size: 13.5px; }
+
+/* Tables */
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl caption { text-align: left; color: var(--ink-3); font-size: 13px; padding-bottom: 6px; }
+.tbl th { text-align: left; color: var(--ink-3); font-weight: 600; font-size: 12.5px; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line-strong); }
+.tbl td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tbl th.num { text-align: right; }
+.tbl tr.chosen td { color: var(--ink); font-weight: 600; }
+.tbl tr:not(.chosen) td { color: var(--ink-2); }
+.tbl td.hash { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.hash .short { display: none; }
+.scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+.status svg { width: 16px; height: 16px; flex: none; }
+.status[data-state="pass"] svg { color: var(--good); }
+.status[data-state="fail"] svg { color: var(--bad); }
+.status[data-state="na"] svg { color: var(--ink-3); }
+.status[data-state="warn"] svg { color: var(--warn); }
+.meter { display: block; height: 6px; margin-top: 6px; width: 100%; max-width: 180px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--ink-2); border-radius: 3px; }
+.detail { display: block; color: var(--ink-3); font-size: 12.5px; margin-top: 2px; }
+.group-title { margin: 16px 0 6px; color: var(--ink-3); font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; }
+.problems { margin: 4px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 13px; }
+
+/* Charts */
+.charts { outline-offset: 4px; touch-action: pan-y; }
+.panel { margin: 0 0 14px; }
+.panel h3 { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.panel h3 span { color: var(--ink-3); font-weight: 400; font-size: 13px; }
+.keys { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--ink-2); }
+.keys li { display: inline-flex; align-items: center; gap: 6px; }
+.keys svg { width: 20px; height: 10px; flex: none; }
+.chart { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--ink-3); font-family: var(--font); font-size: 12px; }
+.readout-line {
+  display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 12px; padding: 8px 12px; font-size: 14px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px;
+}
+.readout-line div { display: inline-flex; gap: 6px; align-items: baseline; }
+.readout-line dt { color: var(--ink-3); font-size: 13px; }
+.readout-line dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.readout-line dl { display: contents; margin: 0; }
+
+/* Model, study, files */
+.kpis { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.kpis li { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.kpis .k { color: var(--ink-3); font-size: 13px; }
+.kpis .v { font-size: 22px; font-weight: 650; }
+.two { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .two { grid-template-columns: 1fr 1fr; } }
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bars li { display: grid; grid-template-columns: minmax(6.5rem, 9rem) 1fr 3.4rem; gap: 8px; align-items: center; font-size: 13px; color: var(--ink-2); }
+.bars .track { height: 8px; background: var(--line); border-radius: 4px; position: relative; }
+.bars .fill { position: absolute; top: 0; height: 100%; border-radius: 4px; background: var(--ink-2); }
+.bars .zero { position: absolute; top: -3px; width: 1px; height: 14px; background: var(--ink-3); }
+.bars .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.caveat { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--warn); border-radius: 8px; background: var(--surface-2); font-size: 14px; color: var(--ink-2); }
+.caveat b { color: var(--ink); }
+.figs { display: grid; gap: 8px; margin-top: 8px; }
+.figs details { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; background: var(--surface-2); }
+.figs summary { padding: 8px 0; color: var(--ink); }
+.figs img { display: block; width: 100%; max-width: 980px; height: auto; margin: 2px 0 12px; border-radius: 6px; background: #fff; }
+.figlinks { margin: 10px 0 0; padding-left: 20px; color: var(--ink-2); font-size: 14px; }
+.figlinks li { margin: 0 0 6px; }
+.cols { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .cols { grid-template-columns: 1fr 1fr; } }
+.cols h3 { font-size: 16px; }
+.cols ul { margin: 0; padding-left: 20px; color: var(--ink-2); font-size: 15px; }
+.cols li { margin: 0 0 8px; }
+footer { border-top: 1px solid var(--line); padding: 16px 0 32px; color: var(--ink-3); font-size: 13px; }
+
+#tip {
+  position: fixed; z-index: 20; pointer-events: none; display: none; max-width: 260px;
+  background: #111114; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--ink-2);
+}
+#tip strong { display: block; color: var(--ink); font-size: 14px; }
+
+@media (max-width: 640px) {
+  h1 { font-size: 24px; }
+  .badge { font-size: 19px; }
+  .tbl.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tbl.stack tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .tbl.stack td { display: grid; grid-template-columns: 6.2rem 1fr; gap: 8px; border: 0; padding: 3px 0; text-align: left; }
+  .tbl.stack td.num { text-align: left; }
+  .tbl.stack td::before { content: attr(data-label); color: var(--ink-3); font-size: 12.5px; }
+  .tbl.checks tr { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 10px 0; }
+  .tbl.checks td { display: block; border: 0; padding: 0; }
+  .tbl.checks td::before { content: none; }
+  .tbl.checks td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .tbl.checks td:nth-child(2) { grid-column: 2; grid-row: 1; color: var(--ink); font-weight: 600; }
+  .tbl.checks td:nth-child(n+3) { grid-column: 2; color: var(--ink-2); }
+  .tbl.checks td:nth-child(4)::before { content: "Rule: "; color: var(--ink-3); }
+  .tbl.checks td:nth-child(5)::before { content: "Source: "; color: var(--ink-3); }
+  .tbl.checks td:nth-child(4) > div, .tbl.checks td:nth-child(5) > div { display: inline; }
+  .tbl.local tr { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; padding: 10px 0; }
+  .tbl.local td { display: block; border: 0; padding: 0; }
+  .tbl.local td::before { content: none; }
+  .tbl.local td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .tbl.local td:nth-child(2) { grid-column: 2; grid-row: 1; font-weight: 600; }
+  .tbl.local td:nth-child(3) { grid-column: 3; grid-row: 1; text-align: right; color: var(--ink-3); }
+  .tbl.local td:nth-child(3)::after { content: " s"; }
+  .tbl.local td:nth-child(4) { grid-column: 2 / -1; }
+  .tbl.matrices tr { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; padding: 10px 0; }
+  .tbl.matrices td { display: block; border: 0; padding: 0; }
+  .tbl.matrices td::before { content: none; }
+  .tbl.matrices td:nth-child(1) { grid-column: 1; grid-row: 1; font-weight: 600; }
+  .tbl.matrices td:nth-child(2) { grid-column: 2; grid-row: 1; }
+  .tbl.matrices td:nth-child(3) { grid-column: 1 / -1; color: var(--ink-2); }
+  .tbl.matrices td:nth-child(4) { grid-column: 1 / -1; text-align: left; color: var(--ink-3); font-size: 13px; }
+  .tbl.matrices td:nth-child(4)::before { content: "Common denominator: "; }
+  .tbl.matrices td:nth-child(4) > div { display: inline; }
+  .tbl.files tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 0; }
+  .tbl.files td { display: block; border: 0; padding: 0; }
+  .tbl.files td::before { content: none; }
+  .tbl.files td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .tbl.files td:nth-child(2) { grid-column: 2; grid-row: 1; text-align: right; color: var(--ink-3); }
+  .tbl.files td:nth-child(3) { grid-column: 1 / -1; }
+  .tbl.files td:nth-child(4) { grid-column: 1 / -1; font-size: 13px; }
+  .hash .full { display: none; }
+  .hash .short { display: inline; }
+  .bars li { grid-template-columns: minmax(5.5rem, 7rem) 1fr 3.2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media (forced-colors: active) {
+  .badge, .chip, .tile, .readout { border-color: CanvasText; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#homeward-dashboard">Skip to the results</a>
+<header class="masthead">
+  <div class="wrap">
+    <p class="eyebrow">GEO-INFER ACT / Cascadia example</p>
+    <h1>Homeward: results of one salmon's run home</h1>
+    <p class="sub" id="subtitle"></p>
+    <nav aria-label="Sections">
+      <a href="#verdict">Verdict</a><a href="#map">Map</a><a href="#series">Time series</a><a href="#checks">Checks</a><a href="#model">Model</a><a href="#study">Seed study</a><a href="#files">Files</a><a href="#scope">Scope</a>
+    </nav>
+  </div>
+</header>
+
+<main id="homeward-dashboard">
+<div class="wrap">
+
+<section class="card" id="verdict" aria-labelledby="h-verdict">
+  <h2 id="h-verdict">Verdict</h2>
+  <p class="caption">Whether the run's checks passed, when the fish reached home, and which software and data produced the run. It says nothing about whether the model describes real salmon.</p>
+  <div class="verdict-head">
+    <span class="badge" id="verdict-badge" data-state="pending" role="status"><span id="verdict-icon"></span><span id="verdict-label">Reading the run</span></span>
+    <p class="verdict-detail" id="verdict-detail"></p>
+  </div>
+  <ul class="tiles" id="event-tiles" aria-label="Headline events"></ul>
+  <p class="note" id="ratio-note"></p>
+  <p class="chips-title" id="chips-software-title">Software</p>
+  <ul class="chips" id="chips-software" aria-labelledby="chips-software-title"></ul>
+  <p class="chips-title" id="chips-digests-title">Data and model digests (SHA-256, first 12 characters)</p>
+  <ul class="chips" id="chips-digests" aria-labelledby="chips-digests-title"></ul>
+  <details><summary>Full digests and flow-line source</summary><dl class="digests" id="digests"></dl></details>
+</section>
+
+<section class="card" id="map" aria-labelledby="h-map">
+  <h2 id="h-map">Typed H3 network map</h2>
+  <p class="caption">Each hexagon is one H3 cell of the lower Smith River, coloured by what it is. The pale mark inside a cell grows with the fish's belief that it is there; the ring marks where the simulated fish really is. It shows one simulated fish under declared assumptions, not tracked fish.</p>
+  <div class="map-grid">
+    <div>
+      <div class="controls" role="group" aria-label="Step controls">
+        <div class="btns"><button type="button" id="play" data-playing="false">Play</button><button type="button" id="prev" aria-label="Previous step">&#8592;</button><button type="button" id="next" aria-label="Next step">&#8594;</button></div>
+        <label class="slider"><span>Step <output id="step-out" for="step"></output></span><input type="range" id="step" min="0" max="0" value="0" step="1" aria-label="Step"></label>
+      </div>
+      <div class="toggles">
+        <label><input type="checkbox" id="cone"> Prior light cone</label>
+        <fieldset class="grp"><legend class="sr-only">Belief shown on the map</legend><span aria-hidden="true">Belief:</span>
+          <label><input type="radio" name="belief" value="posterior" checked> Posterior</label>
+          <label><input type="radio" name="belief" value="prior"> Prior</label>
+        </fieldset>
+      </div>
+      <div class="mapbox"><svg id="map-svg" role="img" aria-label="Network map"><g id="g-edges"></g><g id="g-cells"></g><g id="g-marks"></g><g id="g-labels"></g></svg></div>
+      <ul class="legend" id="map-legend" aria-label="Map key"></ul>
+      <ul class="legend" id="map-landmarks" aria-label="Numbered landmarks" hidden></ul>
+      <p class="hint" id="cone-note"></p>
+    </div>
+    <aside class="readout" aria-label="Selected step">
+      <h3 id="ro-title"></h3>
+      <p class="when" id="ro-when"></p>
+      <dl class="kv" id="ro-kv"></dl>
+      <div class="act-table"><table class="tbl" id="ro-actions"><caption>One-step policies at this step</caption><thead><tr><th scope="col">Action</th><th scope="col" class="num">Risk</th><th scope="col" class="num"><span aria-hidden="true">Ambig.</span><span class="sr-only">Ambiguity</span></th><th scope="col" class="num">EFE</th><th scope="col" class="num"><span aria-hidden="true">Prob.</span><span class="sr-only">Policy probability</span></th></tr></thead><tbody></tbody></table></div>
+      <p class="hint" id="ro-live" aria-live="polite"></p>
+    </aside>
+  </div>
+  <details><summary>Cell table for this step</summary>
+    <div class="scroll"><table class="tbl" id="cell-table"><caption>Every cell, its role and the belief shown on the map</caption><thead><tr><th scope="col">Cell</th><th scope="col">Role</th><th scope="col" class="num">Belief</th><th scope="col" class="num">Reachable from step</th><th scope="col">Fish</th></tr></thead><tbody></tbody></table></div>
+  </details>
+</section>
+
+<section class="card" id="series" aria-labelledby="h-series">
+  <h2 id="h-series">Belief, free energy and expected free energy over time</h2>
+  <p class="caption">How certain the fish is about home, how surprising each cue was, and the risk and ambiguity of the action it chose, step by step on one shared axis. Hover or touch a step to read it, click to move the map there; it shows one step ahead only, not whole plans.</p>
+  <dl class="readout-line" id="series-readout" aria-label="Readout for the hovered step"></dl>
+  <div class="charts" id="charts" tabindex="0" role="group" aria-label="Time series. Use the left and right arrow keys to change the step.">
+    <div class="panel"><h3>Posterior mass <span>fraction of the fish's belief</span></h3><ul class="keys" id="keys-a"></ul><svg class="chart" id="chart-a" role="img" aria-label="Posterior mass on home, on the natal stream and on the true cell by step"></svg></div>
+    <div class="panel"><h3>Free energy and belief entropy <span>nats</span></h3><ul class="keys" id="keys-b"></ul><svg class="chart" id="chart-b" role="img" aria-label="Free energy and posterior entropy by step"></svg></div>
+    <div class="panel"><h3>Expected free energy of the chosen action <span>nats: risk and ambiguity</span></h3><ul class="keys" id="keys-c"></ul><svg class="chart" id="chart-c" role="img" aria-label="Risk and ambiguity of the chosen action by step"></svg></div>
+    <div class="panel"><h3>Chosen action <span>one dot per step</span></h3><svg class="chart" id="chart-d" role="img" aria-label="Chosen action by step"></svg></div>
+  </div>
+  <details><summary>Table view of these series</summary>
+    <div class="scroll"><table class="tbl" id="series-table"><caption>Per-step values behind the charts</caption><thead><tr><th scope="col" class="num">Step</th><th scope="col">Cue</th><th scope="col">Action</th><th scope="col" class="num">Home</th><th scope="col" class="num">Natal</th><th scope="col" class="num">True cell</th><th scope="col" class="num">Free energy</th><th scope="col" class="num">Entropy</th><th scope="col" class="num">Risk</th><th scope="col" class="num">Ambiguity</th></tr></thead><tbody></tbody></table></div>
+  </details>
+</section>
+
+<section class="card" id="checks" aria-labelledby="h-checks">
+  <h2 id="h-checks">Checks</h2>
+  <p class="caption">The run's checks, recomputed here from the saved files where the files allow it, plus the stages of the local check when it was supplied. A pass means the property held in this run; it does not mean the model is right.</p>
+  <h3 class="group-title" style="margin-top:0">Run checks</h3>
+  <table class="tbl stack checks" id="checks-run"><thead><tr><th scope="col">Result</th><th scope="col">Check</th><th scope="col">Observed</th><th scope="col">Rule</th><th scope="col">Source</th></tr></thead><tbody></tbody></table>
+  <h3 class="group-title">File and digest consistency</h3>
+  <table class="tbl stack checks" id="checks-files"><thead><tr><th scope="col">Result</th><th scope="col">Check</th><th scope="col">Observed</th><th scope="col">Rule</th><th scope="col">Source</th></tr></thead><tbody></tbody></table>
+  <h3 class="group-title" id="local-title">Local check stages</h3>
+  <p class="hint" id="local-none"></p>
+  <table class="tbl stack local" id="checks-local"><thead><tr><th scope="col">Result</th><th scope="col">Stage</th><th scope="col" class="num">Seconds</th><th scope="col">Problems</th></tr></thead><tbody></tbody></table>
+</section>
+
+<section class="card" id="model" aria-labelledby="h-model">
+  <h2 id="h-model">The model: GNN v1 specification</h2>
+  <p class="caption">The generative model the run was made from: its sizes, the five matrices and the length of a step. This summarises the rendered GNN source; the preferences and the habit prior below are the numbers the fish acts on.</p>
+  <ul class="kpis" id="model-kpis"></ul>
+  <table class="tbl stack matrices" id="model-matrices"><caption>Matrices declared in the specification</caption><thead><tr><th scope="col">Name</th><th scope="col">Shape</th><th scope="col">Meaning</th><th scope="col" class="num">Common denominator</th></tr></thead><tbody></tbody></table>
+  <div class="two" style="margin-top:16px">
+    <div><h3>C: log preference for each cue</h3><p class="hint" id="c-hint">Natural-log units.</p><ul class="bars" id="bars-c"></ul></div>
+    <div><h3>E: habit prior over actions</h3><p class="hint">Exact fractions from domain.json.</p><ul class="bars" id="bars-e"></ul></div>
+  </div>
+  <p class="note" id="model-links"></p>
+</section>
+
+<section class="card" id="study" aria-labelledby="h-study">
+  <h2 id="h-study">The retained seed study</h2>
+  <p class="caption">The retained seed study, exactly as recorded: each assumption condition run on the same process seeds. It is descriptive, was produced earlier with the software versions listed, and is not re-run here.</p>
+  <div id="study-body"></div>
+</section>
+
+<section class="card" id="files" aria-labelledby="h-files">
+  <h2 id="h-files">Files in the run directory</h2>
+  <p class="caption">Every file the run wrote, with its size and SHA-256, and whether that digest equals the one in run_manifest.json.</p>
+  <table class="tbl stack files" id="files-table"><thead><tr><th scope="col">File</th><th scope="col" class="num">Size</th><th scope="col">SHA-256</th><th scope="col">Manifest</th></tr></thead><tbody></tbody></table>
+  <h3 class="group-title" id="figs-title">Figures</h3>
+  <p class="hint" id="figs-note"></p>
+  <div class="figs" id="figs"></div>
+  <ul class="figlinks" id="fig-links" aria-label="Linked figures"></ul>
+</section>
+
+<section class="card" id="scope" aria-labelledby="h-scope">
+  <h2 id="h-scope">What this does and does not establish</h2>
+  <p class="caption">The strength of the claim this page can support.</p>
+  <div class="cols">
+    <div><h3>Shown by this run</h3><ul id="scope-yes"></ul></div>
+    <div><h3>Not established</h3><ul id="scope-no"></ul></div>
+  </div>
+</section>
+
+</div>
+</main>
+<footer><div class="wrap"><span id="foot"></span></div></footer>
+<div id="tip" role="tooltip"></div>
+
+<script type="application/json" id="homeward-data">__HOMEWARD_DATA__</script>
+<script>
+(() => {
+'use strict';
+const D = JSON.parse(document.getElementById('homeward-data').textContent);
+const $ = (id) => document.getElementById(id);
+const SVGNS = $('map-svg').namespaceURI;
+const N = D.steps.count;
+const cells = D.network.cells;
+const hours = D.steps.step_hours;
+
+/* ---------- DOM helpers: dynamic text always goes through textContent ---------- */
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined) continue;
+    if (k === 'class') e.className = v; else e.setAttribute(k, String(v));
+  }
+  for (const c of kids.flat()) {
+    if (c === null || c === undefined || c === false) continue;
+    e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+function s(tag, attrs, text) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined) e.setAttribute(k, String(v));
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+function safeHref(v) {
+  return typeof v === 'string' && /^[A-Za-z0-9_.~%\/-]+$/.test(v) && v[0] !== '/' ? v : null;
+}
+function safeImage(v) {
+  const p = 'data:image/png;base64,';
+  return typeof v === 'string' && v.startsWith(p) && /^[A-Za-z0-9+\/=]+$/.test(v.slice(p.length)) ? v : null;
+}
+function td(label, cls, ...kids) { return h('td', { 'data-label': label, class: cls || null }, h('div', {}, ...kids)); }
+const stamp = (ts) => (ts || '').replace('T', ' ').replace('+00:00', ' UTC');
+const nf = (x, d = 3) => (x === null || x === undefined || !Number.isFinite(x)) ? '—' : x.toFixed(d);
+const pct = (x) => (x === null || x === undefined || !Number.isFinite(x)) ? '—' : (x * 100).toFixed(x >= 0.99 ? 3 : 1) + '%';
+const sci = (x) => (x === null || x === undefined || !Number.isFinite(x)) ? '—' : x.toExponential(2);
+const hrs = (steps) => (steps === null || steps === undefined || hours === null) ? '' : (Math.round(steps * hours * 10) / 10) + ' h';
+function timesPhrase(r) { return r >= 1.8 && r <= 2.2 ? 'about twice' : r.toFixed(1) + ' times'; }
+function bytes(n) { return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB'; }
+function icon(kind) {
+  const svg = s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' });
+  const common = { fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+  if (kind === 'pass') svg.append(s('path', { d: 'M4 12.5 9.5 18 20 6.5', ...common }));
+  else if (kind === 'fail') svg.append(s('path', { d: 'M6 6l12 12M18 6 6 18', ...common }));
+  else if (kind === 'warn') svg.append(s('path', { d: 'M12 4 22 20H2zM12 10v5M12 17.5v.5', ...common, 'stroke-width': 2 }));
+  else svg.append(s('path', { d: 'M6 12h12', ...common }));
+  return svg;
+}
+function status(state, word) {
+  return h('span', { class: 'status', 'data-state': state }, icon(state === 'na' ? 'na' : state), h('span', {}, word));
+}
+
+const ROLE = {
+  sea: { name: 'Sea', color: '#338ced', hatch: null },
+  main: { name: 'Main stem', color: '#00a888', hatch: null },
+  slough: { name: 'Estuary slough', color: '#00a888', hatch: 45 },
+  tributary: { name: 'Tributary', color: '#e76624', hatch: 135 },
+  natal: { name: 'Natal stream', color: '#e76624', hatch: null },
+};
+const roleName = (r) => (ROLE[r] || { name: r }).name;
+const cellName = (c) => c.label + ' (' + roleName(c.role).toLowerCase() + ')';
+const labelsFor = (role) => [...new Set(cells.filter((c) => c.role === role).map((c) => c.label))];
+const natalName = labelsFor('natal')[0] || 'the natal stream';
+const actions = D.model.action_labels;
+const obsLabels = D.model.observation_labels;
+
+const state = { step: 0, hover: null, playing: false, timer: null, source: 'posterior', cone: false };
+
+/* ---------- header and verdict ---------- */
+function renderHeader() {
+  $('subtitle').textContent = (D.model_name || 'Cascadia river homing') + '. ' + N + ' steps of ' + (hours === null ? '?' : hours) +
+    ' hours from a simulated start at ' + (stamp(D.run.start) || 'an unrecorded time') + '. Run directory: ' + D.run.directory_name + '.';
+  $('foot').textContent = 'Schema ' + D.schema + '. Built from the run files only; nothing on this page is fetched. Process seed ' +
+    D.events.process_seed + ', agent seed ' + D.events.agent_seed + '.';
+}
+
+function renderVerdict() {
+  const v = D.verdict;
+  const badge = $('verdict-badge');
+  badge.dataset.state = v.status;
+  clear($('verdict-icon'));
+  $('verdict-icon').append(icon(v.status === 'pass' ? 'pass' : 'fail'));
+  $('verdict-label').textContent = v.status === 'pass' ? 'Check passed' : 'Check failed';
+  const parts = [v.passed + ' of ' + v.total + ' checks passed'];
+  if (v.failed.length) parts.push('Failed: ' + v.failed.join('; '));
+  if (!v.local_checks_given) parts.push('The local_check stages were not supplied, so this covers the run’s own checks only.');
+  $('verdict-detail').textContent = parts.map((x) => x.replace(/\.$/, '')).join('. ') + '.';
+
+  const e = D.events;
+  const ref = e.reference;
+  const refText = (key) => {
+    if (!ref.comparable) return 'reference not compared: other seeds';
+    return 'reference run: ' + ref.events[key] + (ref.matches[key] ? ' (matches)' : ' (differs)');
+  };
+  const tile = (k, value, unit, sub, refKey, extra) => h('li', { class: 'tile' },
+    h('div', { class: 'k' }, k),
+    h('div', { class: 'v' }, value === null || value === undefined ? 'not reached' : (unit === 'step' ? 'Step ' : '') + String(value), value === null || value === undefined || unit === 'step' ? '' : h('small', {}, ' ' + unit)),
+    h('div', { class: 's' }, sub), extra ? h('div', { class: 's' }, extra) : null, refKey ? h('div', { class: 's' }, refText(refKey)) : null);
+  const tiles = $('event-tiles');
+  clear(tiles);
+  tiles.append(
+    tile('Entered ' + natalName, e.entered_natal_step, 'step', e.entered_natal_step === null ? '' : hrs(e.entered_natal_step) + ' after the start', 'entered_natal_step'),
+    tile('Reached home', e.reached_home_step, 'step', e.reached_home_step === null ? 'by step ' + (N - 1) : hrs(e.reached_home_step) + ' after the start', 'reached_home_step'),
+    tile('Proven lower bound', e.home_lower_bound_steps, 'steps', hrs(e.home_lower_bound_steps) + ' at the fastest',
+      'home_lower_bound_steps', 'recomputed from the network: ' + (D.network.home_depth === null ? 'unreachable' : D.network.home_depth)),
+    h('li', { class: 'tile' }, h('div', { class: 'k' }, 'Final belief on home'), h('div', { class: 'v' }, pct(e.final_posterior_home)),
+      h('div', { class: 's' }, 'on ' + natalName + ' as a whole: ' + pct(e.final_posterior_natal)))
+  );
+  const r = e.ratio_to_bound;
+  const note = $('ratio-note');
+  if (r === null) {
+    note.textContent = e.reached_home_step === null
+      ? 'The fish had not reached home by the last recorded step, so no comparison with the lower bound is possible.'
+      : 'No lower bound was recorded for this run.';
+  } else {
+    note.textContent = 'No path along the network reaches home in fewer than ' + e.home_lower_bound_steps + ' steps (' +
+      hrs(e.home_lower_bound_steps) + '). The fish took ' + e.reached_home_step + ' steps, ' + timesPhrase(r) +
+      ' that minimum. The bound is for the fastest possible path; this fish does not know where it is and must infer its position from noisy habitat and odor cues, so more steps are expected. ' +
+      'The bound is recomputed here from the network. This page does not say how much of the extra time the cues explain, and it does not check the Lean proof of the bound.';
+  }
+
+  const mk = (chip) => {
+    const st = chip.state === 'match' ? ['match', 'matches repository pin'] : chip.state === 'differs' ? ['differs', 'differs from repository pin'] : chip.state === 'unknown' ? ['unknown', 'pin verdict not recorded'] : null;
+    return h('li', { class: 'chip', 'data-state': st ? st[0] : null, title: chip.title },
+      h('span', { class: 'l' }, chip.label), h('span', { class: 'v' }, chip.value),
+      st ? h('span', { class: 'st' }, st[0] === 'unknown' ? icon('na') : icon(st[0] === 'match' ? 'pass' : 'warn'), st[1]) : null);
+  };
+  const software = $('chips-software'), digests = $('chips-digests');
+  clear(software); clear(digests);
+  for (const chip of D.provenance.chips) (chip.group === 'digests' ? digests : software).append(mk(chip));
+  const dl = $('digests');
+  clear(dl);
+  for (const d of D.provenance.digests) dl.append(h('dt', {}, d.label), h('dd', {}, d.sha256 || 'not recorded'));
+  const fl = D.provenance.flowlines;
+  if (fl && fl.source_url) dl.append(h('dt', {}, 'flow-line source'), h('dd', {}, fl.source_url + ' (' + fl.feature_count + ' features, acquired ' + fl.acquired_at + ')'));
+  const g = D.provenance.gnn;
+  dl.append(h('dt', {}, 'GNN revision'), h('dd', {}, g.revision || 'not recorded'));
+  if (g.pin) dl.append(h('dt', {}, 'repository pin'), h('dd', {}, (g.pin.tag || 'untagged') + ' ' + g.pin.revision));
+  if (g.problems && g.problems.length) dl.append(h('dt', {}, 'pin problems'), h('dd', {}, g.problems.join('; ')));
+}
+
+/* ---------- map ---------- */
+const map = { svg: $('map-svg'), groups: [], ring: null, k: 1 };
+
+function buildMap() {
+  const vb = D.network.view_box;
+  map.svg.setAttribute('viewBox', vb.join(' '));
+  const defs = s('defs');
+  map.patterns = {};
+  for (const angle of [45, 135]) {
+    const p = s('pattern', { id: 'hatch-' + angle, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(' + angle + ')' });
+    const line = s('line', { x1: 0, y1: 0, x2: 0 });
+    p.append(line);
+    defs.append(p);
+    map.patterns[angle] = { p, line };
+  }
+  map.svg.insertBefore(defs, map.svg.firstChild);
+  const edges = $('g-edges'), group = $('g-cells'), marks = $('g-marks'), labels = $('g-labels');
+  for (const [a, b] of D.network.edges) {
+    const A = cells[a].center, B = cells[b].center;
+    edges.append(s('line', { x1: A[0], y1: A[1], x2: B[0], y2: B[1], class: 'edge', stroke: '#8f8f98', 'stroke-opacity': 0.55 }));
+  }
+  map.edgeEls = [...edges.children];
+  for (const c of cells) {
+    const role = ROLE[c.role] || { color: '#8f8f98', hatch: null };
+    const g = s('g', { class: 'cell' });
+    const base = s('polygon', { points: c.points.join(' '), fill: role.color, 'fill-opacity': 0.3, stroke: role.color });
+    g.append(base);
+    let hatch = null;
+    if (role.hatch) { hatch = s('polygon', { points: c.points.join(' '), fill: 'url(#hatch-' + role.hatch + ')', stroke: 'none' }); g.append(hatch); }
+    const belief = s('polygon', { points: c.points.join(' '), fill: '#f2f2f2', 'fill-opacity': 0.92, stroke: '#000', 'stroke-opacity': 0.7, display: 'none' });
+    g.append(belief);
+    group.append(g);
+    g.addEventListener('pointerenter', (ev) => showCellTip(c, ev));
+    g.addEventListener('pointermove', (ev) => moveTip(ev));
+    g.addEventListener('pointerleave', hideTip);
+    g.addEventListener('pointerdown', (ev) => showCellTip(c, ev));
+    map.groups.push({ g, base, hatch, belief, c, vertices: pairs(c.points) });
+  }
+  map.ringHalo = s('circle', { fill: 'none', stroke: '#000', display: 'none' });
+  map.ring = s('circle', { fill: 'none', stroke: '#f2f2f2', display: 'none' });
+  marks.append(map.ringHalo, map.ring);
+  map.labelEls = [];
+  const midX = vb[2] / 2;
+  D.network.landmarks.forEach((lm, n) => {
+    const c = cells[lm.index];
+    const left = c.center[0] < midX;
+    const dot = s('circle', { cx: c.center[0], cy: c.center[1], fill: '#000', stroke: '#f2f2f2' });
+    const text = s('text', { x: c.center[0], y: c.center[1], class: 'halo', 'text-anchor': left ? 'end' : 'start', 'dominant-baseline': 'middle' }, lm.label);
+    const num = s('text', { x: c.center[0], y: c.center[1], 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-weight': 700, display: 'none' }, String(n + 1));
+    labels.append(dot, text, num);
+    map.labelEls.push({ dot, text, num, c, left, label: lm.label });
+  });
+}
+function pairs(flat) { const out = []; for (let i = 0; i < flat.length; i += 2) out.push([flat[i], flat[i + 1]]); return out; }
+
+function layoutMap() {
+  const vb = D.network.view_box;
+  const w = map.svg.getBoundingClientRect().width || vb[2];
+  const px = vb[2] / w; // user units per CSS pixel
+  map.px = px;
+  const sw = 1.6 * px;
+  for (const g of map.groups) g.base.setAttribute('stroke-width', sw);
+  for (const el of map.edgeEls) el.setAttribute('stroke-width', 1.2 * px);
+  for (const angle of [45, 135]) {
+    const { p, line } = map.patterns[angle];
+    const size = 7 * px;
+    p.setAttribute('width', size); p.setAttribute('height', size);
+    line.setAttribute('y2', size);
+    line.setAttribute('stroke', angle === 45 ? '#00a888' : '#e76624');
+    line.setAttribute('stroke-width', 2 * px);
+    line.setAttribute('stroke-opacity', 0.85);
+  }
+  const radius = averageRadius() * 0.58;
+  map.ring.setAttribute('r', radius); map.ring.setAttribute('stroke-width', 2.6 * px);
+  map.ringHalo.setAttribute('r', radius); map.ringHalo.setAttribute('stroke-width', 5.4 * px);
+  const font = 12.5 * px;
+  // On a narrow map, numbered badges replace the text labels; the key lists them.
+  map.compact = w < 520;
+  $('map-landmarks').hidden = !map.compact;
+  for (const l of map.labelEls) {
+    l.text.setAttribute('font-size', font);
+    l.text.setAttribute('stroke-width', 3.4 * px);
+    l.text.setAttribute('display', map.compact ? 'none' : 'inline');
+    l.num.setAttribute('display', map.compact ? 'inline' : 'none');
+    l.num.setAttribute('font-size', 10.5 * px);
+    l.num.style.fill = '#f2f2f2';
+    l.dot.setAttribute('r', (map.compact ? 8 : 3) * px); l.dot.setAttribute('stroke-width', 1.4 * px);
+  }
+  if (!map.compact) placeLabels(font);
+}
+/* Put each landmark label where it fits inside the map and clear of earlier labels. */
+function placeLabels(font) {
+  const vb = D.network.view_box, px = map.px, r = averageRadius();
+  const placed = [];
+  const gap = r * 0.72 + 5 * px, hgt = font * 1.25;
+  const overlaps = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  for (const l of map.labelEls) {
+    const len = l.text.getComputedTextLength();
+    const [cx, cy] = l.c.center;
+    const right = { x: cx + gap, y: cy, anchor: 'start', box: [cx + gap, cy - hgt / 2, cx + gap + len, cy + hgt / 2] };
+    const left = { x: cx - gap, y: cy, anchor: 'end', box: [cx - gap - len, cy - hgt / 2, cx - gap, cy + hgt / 2] };
+    const below = { x: cx, y: cy + r * 0.95 + hgt / 2, anchor: 'middle', box: [cx - len / 2, cy + r * 0.95, cx + len / 2, cy + r * 0.95 + hgt] };
+    const above = { x: cx, y: cy - r * 0.95 - hgt / 2, anchor: 'middle', box: [cx - len / 2, cy - r * 0.95 - hgt, cx + len / 2, cy - r * 0.95] };
+    const order = l.left ? [right, left, below, above] : [left, right, below, above];
+    const inside = (c) => c.box[0] >= 0 && c.box[2] <= vb[2] && c.box[1] >= 0 && c.box[3] <= vb[3];
+    const covered = (c) => cells.reduce((n, o) => n + (o.index !== l.c.index && o.center[0] > c.box[0] - r * 0.3 && o.center[0] < c.box[2] + r * 0.3 && o.center[1] > c.box[1] - r * 0.3 && o.center[1] < c.box[3] + r * 0.3 ? 1 : 0), 0);
+    const valid = order.filter((c) => inside(c) && !placed.some((b) => overlaps(c.box, b)));
+    const pool = valid.length ? valid : order.filter(inside).length ? order.filter(inside) : order;
+    const pick = pool.reduce((best, c) => (covered(c) < covered(best) ? c : best), pool[0]);
+    l.text.setAttribute('x', pick.x); l.text.setAttribute('y', pick.y);
+    l.text.setAttribute('text-anchor', pick.anchor);
+    placed.push(pick.box);
+  }
+}
+function averageRadius() {
+  if (map.radius) return map.radius;
+  const g = map.groups[0];
+  const c = g.c.center;
+  map.radius = g.vertices.reduce((a, v) => a + Math.hypot(v[0] - c[0], v[1] - c[1]), 0) / g.vertices.length;
+  return map.radius;
+}
+
+function beliefAt(step) { return D.steps[state.source][step]; }
+
+function updateMap() {
+  const step = state.step;
+  const mass = beliefAt(step);
+  const trueIndex = D.steps.true_state[step];
+  let reachable = 0;
+  for (const m of map.groups) {
+    const i = m.c.index;
+    const inCone = m.c.depth !== null && m.c.depth <= step;
+    if (inCone) reachable += 1;
+    const dim = state.cone && !inCone;
+    m.g.setAttribute('opacity', dim ? 0.22 : 1);
+    m.base.setAttribute('stroke-dasharray', state.cone && inCone ? (5 * map.px) + ' ' + (3 * map.px) : '');
+    const p = mass[i];
+    if (p > 5e-4) {
+      const f = Math.sqrt(Math.min(p, 1)) * 0.9;
+      const [cx, cy] = m.c.center;
+      m.belief.setAttribute('points', m.vertices.map(([x, y]) => (cx + (x - cx) * f).toFixed(1) + ',' + (cy + (y - cy) * f).toFixed(1)).join(' '));
+      m.belief.setAttribute('display', 'inline');
+    } else {
+      m.belief.setAttribute('display', 'none');
+    }
+  }
+  const tc = cells[trueIndex].center;
+  for (const ring of [map.ring, map.ringHalo]) { ring.setAttribute('cx', tc[0]); ring.setAttribute('cy', tc[1]); ring.setAttribute('display', 'inline'); }
+  $('cone-note').textContent = 'Prior light cone at step ' + step + ': ' + reachable + ' of ' + cells.length +
+    ' cells can hold prior mass (reachable from the start in ' + step + ' steps or fewer).' + (state.cone ? ' Cells outside it are dimmed; dashed outlines are inside.' : '');
+  const top = D.steps.map_state[step];
+  map.svg.setAttribute('aria-label', 'Network map at step ' + step + '. True position ' + cellName(cells[trueIndex]) +
+    '. Most probable cell ' + cellName(cells[top]) + ', belief ' + nf(mass[top], 3) + '.');
+}
+
+function buildLegend() {
+  const ul = $('map-legend');
+  clear(ul);
+  for (const role of ['sea', 'main', 'slough', 'tributary', 'natal']) {
+    const names = labelsFor(role);
+    if (!names.length) continue;
+    const r = ROLE[role];
+    const svg = s('svg', { viewBox: '0 0 22 20', 'aria-hidden': 'true' });
+    const id = 'lg-' + role;
+    if (r.hatch) {
+      const defs = s('defs');
+      const p = s('pattern', { id, width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(' + r.hatch + ')' });
+      p.append(s('line', { x1: 0, y1: 0, x2: 0, y2: 5, stroke: r.color, 'stroke-width': 1.5 }));
+      defs.append(p); svg.append(defs);
+    }
+    svg.append(s('polygon', { points: '11,1 20,5.5 20,14.5 11,19 2,14.5 2,5.5', fill: r.color, 'fill-opacity': 0.3, stroke: r.color, 'stroke-width': 1.5 }));
+    if (r.hatch) svg.append(s('polygon', { points: '11,1 20,5.5 20,14.5 11,19 2,14.5 2,5.5', fill: 'url(#' + id + ')' }));
+    ul.append(h('li', {}, svg, roleName(role) + ': ' + names.join(', ')));
+  }
+  const b = s('svg', { viewBox: '0 0 22 20', 'aria-hidden': 'true' });
+  b.append(s('polygon', { points: '11,1 20,5.5 20,14.5 11,19 2,14.5 2,5.5', fill: 'none', stroke: '#8f8f98', 'stroke-width': 1 }),
+    s('polygon', { points: '11,5 16.5,7.8 16.5,13.2 11,16 5.5,13.2 5.5,7.8', fill: '#f2f2f2' }));
+  ul.append(h('li', {}, b, 'Belief mass (area is proportional to it)'));
+  const t = s('svg', { viewBox: '0 0 22 20', 'aria-hidden': 'true' });
+  t.append(s('circle', { cx: 11, cy: 10, r: 8, fill: 'none', stroke: '#000', 'stroke-width': 5 }), s('circle', { cx: 11, cy: 10, r: 8, fill: 'none', stroke: '#f2f2f2', 'stroke-width': 2.4 }));
+  ul.append(h('li', {}, t, 'True position'));
+  const lm = $('map-landmarks');
+  clear(lm);
+  D.network.landmarks.forEach((x, n) => lm.append(h('li', {}, h('span', { class: 'bdg', 'aria-hidden': 'true' }, String(n + 1)), x.label)));
+}
+
+/* ---------- readouts ---------- */
+function chosenTerms(step) { return D.steps.policies[step][D.steps.action[step]]; }
+
+function renderReadout() {
+  const step = state.step, S = D.steps;
+  const mass = beliefAt(step);
+  const trueIndex = S.true_state[step], top = S.map_state[step];
+  $('ro-title').textContent = 'Step ' + step + ' of ' + (N - 1);
+  $('ro-when').textContent = hrs(step) + ' after the start' + (S.timestamps[step] ? ' (' + stamp(S.timestamps[step]) + ')' : '');
+  const reached = cells.reduce((n, c) => n + (c.depth !== null && c.depth <= step ? 1 : 0), 0);
+  const kv = $('ro-kv');
+  clear(kv);
+  const row = (k, v) => kv.append(h('dt', {}, k), h('dd', {}, v));
+  row('Cue observed', obsLabels[S.observation[step]] + ' (habitat | odor)');
+  row('True position', cellName(cells[trueIndex]) + ', ' + cells[trueIndex].hops + ' hops from the sea');
+  row('Most probable cell', cellName(cells[top]) + ', ' + nf(mass[top], 3));
+  row('Belief on home', nf(S.mass_home[step], 4));
+  row('Belief on ' + natalName, nf(S.mass_natal[step], 4));
+  row('Belief on true cell', nf(S.mass_true[step], 4));
+  row('Free energy', nf(S.free_energy[step], 3) + ' nats');
+  row('Light cone', reached + ' of ' + cells.length + ' cells reachable');
+  row('Action chosen', actions[S.action[step]]);
+  const body = $('ro-actions').tBodies[0];
+  clear(body);
+  S.policies[step].forEach((p, a) => {
+    const chosen = a === S.action[step];
+    body.append(h('tr', { class: chosen ? 'chosen' : null },
+      h('td', {}, actions[a], chosen ? ' (taken)' : ''), h('td', { class: 'num' }, nf(p.risk, 3)), h('td', { class: 'num' }, nf(p.ambiguity, 3)),
+      h('td', { class: 'num' }, nf(p.efe, 3)), h('td', { class: 'num' }, nf(p.probability, 3))));
+  });
+  const tbody = $('cell-table').tBodies[0];
+  clear(tbody);
+  for (const c of cells) {
+    tbody.append(h('tr', {}, h('td', {}, c.label + ' ', h('code', {}, c.cell.slice(-7))), h('td', {}, roleName(c.role)),
+      h('td', { class: 'num' }, nf(mass[c.index], 4)), h('td', { class: 'num' }, c.depth === null ? 'never' : String(c.depth)),
+      h('td', {}, [c.index === trueIndex ? 'true position' : '', c.index === top ? (c.index === trueIndex ? ', most probable' : 'most probable') : ''].join(''))));
+  }
+}
+
+function renderSeriesReadout(step) {
+  const S = D.steps, t = chosenTerms(step);
+  const dl = $('series-readout');
+  clear(dl);
+  const item = (k, v) => dl.append(h('div', {}, h('dt', {}, k), h('dd', {}, v)));
+  item('Step', step + ' (' + hrs(step) + ')');
+  item('Cue', obsLabels[S.observation[step]]);
+  item('Action', actions[S.action[step]]);
+  item('Home', nf(S.mass_home[step], 4));
+  item('Natal', nf(S.mass_natal[step], 4));
+  item('True cell', nf(S.mass_true[step], 4));
+  item('Free energy', nf(S.free_energy[step], 3));
+  item('Risk', nf(t.risk, 3));
+  item('Ambiguity', nf(t.ambiguity, 3));
+}
+
+/* ---------- charts ---------- */
+const COLORS = { home: '#f2f2f2', natal: '#e76624', trueMass: '#8f8f98', fe: '#d28e05', entropy: '#9887ef', risk: '#e24d8b', ambiguity: '#0aac23' };
+const charts = { panels: [], width: 0 };
+function niceMax(m) {
+  if (!(m > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(m))), f = m / p;
+  return ([1, 1.5, 2, 3, 4, 5, 6, 8, 10].find((step) => f <= step + 1e-9) || 10) * p;
+}
+function keyList(id, items) {
+  const ul = $(id);
+  clear(ul);
+  for (const it of items) {
+    const svg = s('svg', { viewBox: '0 0 20 10', 'aria-hidden': 'true' });
+    svg.append(s('line', { x1: 1, y1: 5, x2: 19, y2: 5, stroke: it.color, 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
+    ul.append(h('li', {}, svg, it.label));
+  }
+}
+
+function drawCharts() {
+  const box = $('charts');
+  const w = Math.max(280, Math.floor(box.getBoundingClientRect().width));
+  charts.width = w;
+  const S = D.steps;
+  const wide = w >= 560;
+  const margin = { l: wide ? 84 : 46, r: 12, t: 8, b: 6 };
+  const x = (i) => margin.l + (N === 1 ? 0 : (i / (N - 1)) * (w - margin.l - margin.r));
+  charts.x = x; charts.margin = margin;
+  charts.panels = [];
+  const events = [
+    { step: D.events.home_lower_bound_steps, label: 'bound ' + D.events.home_lower_bound_steps, anchor: 'end', dash: '2 3' },
+    { step: D.events.entered_natal_step, label: 'creek ' + D.events.entered_natal_step, anchor: 'end', dash: '5 3' },
+    { step: D.events.reached_home_step, label: 'home ' + D.events.reached_home_step, anchor: 'start', dash: null },
+  ].filter((e) => e.step !== null && e.step !== undefined);
+  const chosen = (key) => S.policies.map((p, i) => p[S.action[i]][key]);
+  const defs = [
+    { id: 'chart-a', h: 150, max: 1, ticks: [0, 0.5, 1], fmt: (v) => v.toFixed(1), label: true,
+      series: [{ key: 'home', color: COLORS.home, width: 2.4, values: S.mass_home, name: 'home' }, { key: 'natal', color: COLORS.natal, width: 2.4, values: S.mass_natal, name: natalName },
+        { key: 'trueMass', color: COLORS.trueMass, width: 1.6, values: S.mass_true, name: 'true cell' }] },
+    { id: 'chart-b', h: 130, series: [{ key: 'fe', color: COLORS.fe, width: 2.4, values: S.free_energy, name: 'free energy' }, { key: 'entropy', color: COLORS.entropy, width: 2.4, values: S.posterior_entropy, name: 'belief entropy' }] },
+    { id: 'chart-c', h: 130, series: [{ key: 'risk', color: COLORS.risk, width: 2.4, values: chosen('risk'), name: 'risk' }, { key: 'ambiguity', color: COLORS.ambiguity, width: 2.4, values: chosen('ambiguity'), name: 'ambiguity' }] },
+  ];
+  for (const def of defs) {
+    const svg = $(def.id);
+    clear(svg);
+    svg.setAttribute('width', w); svg.setAttribute('height', def.h); svg.setAttribute('viewBox', '0 0 ' + w + ' ' + def.h);
+    const top = margin.t + (def.label ? 16 : 0), bottom = def.h - margin.b;
+    const maxValue = def.max !== undefined ? def.max : niceMax(Math.max(...def.series.flatMap((q) => q.values.filter(Number.isFinite))));
+    const ticks = def.ticks || [0, maxValue / 2, maxValue];
+    const y = (v) => bottom - (v / maxValue) * (bottom - top);
+    for (const t of ticks) {
+      svg.append(s('line', { x1: margin.l, x2: w - margin.r, y1: y(t), y2: y(t), stroke: '#26262a', 'stroke-width': 1 }));
+      svg.append(s('text', { x: margin.l - 6, y: y(t), 'text-anchor': 'end', 'dominant-baseline': 'middle' }, def.fmt ? def.fmt(t) : (Math.round(t * 100) / 100).toString()));
+    }
+    for (const e of events) {
+      svg.append(s('line', { x1: x(e.step), x2: x(e.step), y1: top - (def.label ? 14 : 0), y2: bottom, stroke: '#5a5a62', 'stroke-width': 1, 'stroke-dasharray': e.dash }));
+      if (def.label) svg.append(s('text', { x: x(e.step) + (e.anchor === 'end' ? -4 : 4), y: top - 8, 'text-anchor': e.anchor }, e.label));
+    }
+    const dots = [];
+    for (const q of def.series) {
+      let d = '', pen = false;
+      q.values.forEach((v, i) => { if (Number.isFinite(v)) { d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); pen = true; } else pen = false; });
+      svg.append(s('path', { d, fill: 'none', stroke: q.color, 'stroke-width': q.width, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      const dot = s('circle', { r: 4.5, fill: q.color, stroke: '#000', 'stroke-width': 2 });
+      dots.push({ dot, q });
+    }
+    const sel = s('line', { y1: top - (def.label ? 14 : 0), y2: bottom, stroke: '#f2f2f2', 'stroke-width': 1.5 });
+    const hov = s('line', { y1: top - (def.label ? 14 : 0), y2: bottom, stroke: '#b9b9c0', 'stroke-width': 1, display: 'none' });
+    svg.append(sel, hov);
+    for (const d of dots) svg.append(d.dot);
+    charts.panels.push({ sel, hov, dots, y });
+  }
+  // Action strip: one row per action, a dot where it was taken.
+  const svg = $('chart-d');
+  clear(svg);
+  const rowH = 22, hD = actions.length * rowH + 40;
+  svg.setAttribute('width', w); svg.setAttribute('height', hD); svg.setAttribute('viewBox', '0 0 ' + w + ' ' + hD);
+  actions.forEach((name, a) => {
+    const yy = 8 + a * rowH + rowH / 2;
+    svg.append(s('line', { x1: margin.l, x2: w - margin.r, y1: yy, y2: yy, stroke: '#26262a' }));
+    svg.append(s('text', { x: margin.l - 6, y: yy, 'text-anchor': 'end', 'dominant-baseline': 'middle' }, wide ? name : name.replace('stream', '')));
+  });
+  const tickEvery = N > 24 ? 12 : 6;
+  for (let i = 0; i < N; i += tickEvery) {
+    svg.append(s('text', { x: x(i), y: hD - 22, 'text-anchor': 'middle' }, String(i)));
+  }
+  svg.append(s('text', { x: (margin.l + w - margin.r) / 2, y: hD - 5, 'text-anchor': 'middle' }, 'step number (each step is ' + (hours === null ? '?' : hours) + ' hours)'));
+  const strip = [];
+  for (let i = 0; i < N; i++) {
+    const yy = 8 + S.action[i] * rowH + rowH / 2;
+    strip.push(s('circle', { cx: x(i), cy: yy, r: 3.2, fill: '#b9b9c0' }));
+  }
+  svg.append(...strip);
+  const selA = s('line', { y1: 4, y2: 8 + actions.length * rowH, stroke: '#f2f2f2', 'stroke-width': 1.5 });
+  const hovA = s('line', { y1: 4, y2: 8 + actions.length * rowH, stroke: '#b9b9c0', 'stroke-width': 1, display: 'none' });
+  svg.append(selA, hovA);
+  charts.strip = { sel: selA, hov: hovA };
+  keyList('keys-a', [{ color: COLORS.home, label: 'home' }, { color: COLORS.natal, label: natalName + ' (all its cells)' }, { color: COLORS.trueMass, label: 'the true cell' }]);
+  keyList('keys-b', [{ color: COLORS.fe, label: 'free energy (negative log evidence of the cue)' }, { color: COLORS.entropy, label: 'entropy of the posterior' }]);
+  keyList('keys-c', [{ color: COLORS.risk, label: 'risk' }, { color: COLORS.ambiguity, label: 'ambiguity' }]);
+  updateCharts();
+}
+
+function updateCharts() {
+  if (!charts.strip) return;
+  const place = (line, step) => { if (step === null || step === undefined) { line.setAttribute('display', 'none'); return; } line.setAttribute('x1', charts.x(step)); line.setAttribute('x2', charts.x(step)); line.setAttribute('display', 'inline'); };
+  for (const p of charts.panels) {
+    place(p.sel, state.step); place(p.hov, state.hover);
+    for (const d of p.dots) {
+      const v = d.q.values[state.step];
+      if (Number.isFinite(v)) { d.dot.setAttribute('cx', charts.x(state.step)); d.dot.setAttribute('cy', p.y(v)); d.dot.setAttribute('display', 'inline'); } else d.dot.setAttribute('display', 'none');
+    }
+  }
+  place(charts.strip.sel, state.step); place(charts.strip.hov, state.hover);
+  renderSeriesReadout(state.hover === null ? state.step : state.hover);
+}
+
+function stepFromPointer(ev) {
+  const svg = $('chart-a');
+  const r = svg.getBoundingClientRect();
+  const px = ev.clientX - r.left;
+  const { l, r: right } = charts.margin;
+  if (px < l - 12 || px > r.width - right + 12) return null;
+  const f = (px - l) / (r.width - l - right);
+  return Math.max(0, Math.min(N - 1, Math.round(f * (N - 1))));
+}
+
+function bindCharts() {
+  const box = $('charts');
+  box.addEventListener('pointermove', (ev) => { state.hover = stepFromPointer(ev); updateCharts(); });
+  box.addEventListener('pointerleave', () => { state.hover = null; updateCharts(); });
+  box.addEventListener('pointerdown', (ev) => { const st = stepFromPointer(ev); if (st !== null) { state.hover = st; setStep(st, true); } });
+  box.addEventListener('keydown', (ev) => {
+    const key = ev.key;
+    let next = null;
+    if (key === 'ArrowLeft') next = state.step - 1;
+    else if (key === 'ArrowRight') next = state.step + 1;
+    else if (key === 'PageDown') next = state.step - 6;
+    else if (key === 'PageUp') next = state.step + 6;
+    else if (key === 'Home') next = 0;
+    else if (key === 'End') next = N - 1;
+    if (next !== null) { ev.preventDefault(); stop(); setStep(Math.max(0, Math.min(N - 1, next)), true); }
+  });
+}
+
+function buildSeriesTable() {
+  const S = D.steps;
+  const body = $('series-table').tBodies[0];
+  clear(body);
+  for (let i = 0; i < N; i++) {
+    const t = chosenTerms(i);
+    body.append(h('tr', {}, h('td', { class: 'num' }, i), h('td', {}, obsLabels[S.observation[i]]), h('td', {}, actions[S.action[i]]),
+      h('td', { class: 'num' }, nf(S.mass_home[i], 4)), h('td', { class: 'num' }, nf(S.mass_natal[i], 4)), h('td', { class: 'num' }, nf(S.mass_true[i], 4)),
+      h('td', { class: 'num' }, nf(S.free_energy[i], 3)), h('td', { class: 'num' }, nf(S.posterior_entropy[i], 3)),
+      h('td', { class: 'num' }, nf(t.risk, 3)), h('td', { class: 'num' }, nf(t.ambiguity, 3))));
+  }
+}
+
+/* ---------- tooltip on the map ---------- */
+const tip = $('tip');
+function showCellTip(c, ev) {
+  const mass = beliefAt(state.step);
+  clear(tip);
+  tip.append(h('strong', {}, c.label), roleName(c.role) + ' cell ' + c.cell.slice(-7), h('br'), 'Belief ' + nf(mass[c.index], 4) + ' (' + state.source + ')', h('br'),
+    c.depth === null ? 'Never reachable' : 'Prior can reach it from step ' + c.depth);
+  tip.style.display = 'block';
+  moveTip(ev);
+}
+function moveTip(ev) {
+  const pad = 12, w = tip.offsetWidth, hgt = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + hgt > window.innerHeight - 8) y = ev.clientY - hgt - pad;
+  tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
+}
+function hideTip() { tip.style.display = 'none'; }
+
+/* ---------- step control ---------- */
+function setStep(step, announce) {
+  state.step = step;
+  $('step').value = String(step);
+  $('step-out').textContent = step + ' of ' + (N - 1) + ' (' + hrs(step) + ')';
+  $('step').setAttribute('aria-valuetext', $('step-out').textContent);
+  updateMap(); renderReadout(); updateCharts();
+  if (announce) {
+    const S = D.steps;
+    $('ro-live').textContent = 'Step ' + step + ': true position ' + cells[S.true_state[step]].label + ', action ' + actions[S.action[step]] + ', belief on home ' + nf(S.mass_home[step], 3) + '.';
+  }
+}
+function stop() { if (state.timer) clearInterval(state.timer); state.timer = null; state.playing = false; const b = $('play'); b.dataset.playing = 'false'; b.textContent = 'Play'; }
+function play() {
+  if (state.step >= N - 1) setStep(0, false);
+  state.playing = true; const b = $('play'); b.dataset.playing = 'true'; b.textContent = 'Pause';
+  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  state.timer = setInterval(() => { if (state.step >= N - 1) { stop(); return; } setStep(state.step + 1, false); }, calm ? 1500 : 450);
+}
+
+/* ---------- checks ---------- */
+function statusFor(passed) { return passed === true ? status('pass', 'Pass') : passed === false ? status('fail', 'Fail') : status('na', 'Not compared'); }
+function renderChecks() {
+  for (const [id, group] of [['checks-run', 'run'], ['checks-files', 'files']]) {
+    const body = $(id).tBodies[0];
+    clear(body);
+    for (const c of D.checks.filter((x) => x.group === group)) {
+      body.append(h('tr', {},
+        td('Result', null, statusFor(c.passed)),
+        td('Check', null, c.label, c.detail ? h('span', { class: 'detail' }, c.detail) : null),
+        td('Observed', null, c.observed, c.meter === null || c.meter === undefined ? null : h('span', { class: 'meter', role: 'img', 'aria-label': Math.round(c.meter * 100) + ' percent of the limit' }, h('i', { style: 'width:' + Math.max(1, c.meter * 100) + '%' }))),
+        td('Rule', null, c.rule),
+        td('Source', null, h('code', {}, c.source))));
+    }
+  }
+  const body = $('checks-local').tBodies[0];
+  clear(body);
+  if (!D.local_checks) {
+    $('checks-local').style.display = 'none';
+    $('local-none').textContent = 'No local_check stages were supplied. Run local_check.py and pass its local_check.json with --checks to show them here.';
+    return;
+  }
+  $('local-none').textContent = '';
+  for (const st of D.local_checks) {
+    const problems = st.problems.length ? h('ul', { class: 'problems' }, st.problems.map((p) => h('li', {}, p))) : h('span', { class: 'muted' }, 'none');
+    body.append(h('tr', {}, td('Result', null, statusFor(st.passed)), td('Stage', null, h('code', {}, st.stage)),
+      td('Seconds', 'num', nf(st.seconds, 2)), td('Problems', null, problems)));
+  }
+}
+
+/* ---------- model ---------- */
+function bars(id, items, domain, signed) {
+  const ul = $(id);
+  clear(ul);
+  const [lo, hi] = domain;
+  const span = hi - lo;
+  for (const it of items) {
+    const v = it.value;
+    const a = Math.max(lo, Math.min(hi, v === null ? 0 : v));
+    const from = signed ? Math.min(a, 0) : lo, to = signed ? Math.max(a, 0) : a;
+    const left = ((from - lo) / span) * 100, width = Math.max(0.8, ((to - from) / span) * 100);
+    const track = h('span', { class: 'track', 'aria-hidden': 'true' }, h('span', { class: 'fill', style: 'left:' + left + '%;width:' + width + '%' }),
+      signed ? h('span', { class: 'zero', style: 'left:' + ((0 - lo) / span) * 100 + '%' }) : null);
+    ul.append(h('li', {}, h('span', {}, it.label), track, h('span', { class: 'val' }, it.text)));
+  }
+}
+function renderModel() {
+  const m = D.model;
+  const k = $('model-kpis');
+  clear(k);
+  const kpi = (a, b) => k.append(h('li', {}, h('div', { class: 'k' }, a), h('div', { class: 'v' }, b)));
+  kpi('Specification', m.format || m.header || 'GNN');
+  kpi('Hidden states (H3 cells)', m.counts.states === null ? '—' : m.counts.states);
+  kpi('Observations (habitat x odor)', m.counts.observations === null ? '—' : m.counts.observations);
+  kpi('Actions', m.counts.actions === null ? '—' : m.counts.actions);
+  kpi('Step length', m.step_hours === null ? '—' : m.step_hours + ' h');
+  const body = $('model-matrices').tBodies[0];
+  clear(body);
+  for (const q of m.matrices) {
+    body.append(h('tr', {}, td('Name', null, h('code', {}, q.name)), td('Shape', null, q.shape.length ? q.shape.join(' x ') : 'not declared'),
+      td('Meaning', null, q.meaning || '—'), td('Denominator', 'num', q.denominator === null || q.denominator === undefined ? '—' : q.denominator)));
+  }
+  const prefs = m.preferences.filter((p) => p.value !== null);
+  const bound = Math.max(1, ...prefs.map((p) => Math.abs(p.value)));
+  bars('bars-c', m.preferences.map((p) => ({ label: p.label, value: p.value, text: nf(p.value, 1) })), [-bound, bound], true);
+  const best = prefs.reduce((a, p) => (a === null || p.value > a.value ? p : a), null);
+  $('c-hint').textContent = 'Natural-log units; ' + (best ? 'the cue the fish prefers most is ' + best.label + ' (' + nf(best.value, 1) + ').' : 'no preferences were recorded.');
+  bars('bars-e', m.habit.map((p) => ({ label: p.label, value: p.value, text: p.fraction })), [0, 1], false);
+  const links = $('model-links');
+  clear(links);
+  const href = safeHref(D.files.find((f) => f.name === m.source_file) ? D.files.find((f) => f.name === m.source_file).href : null);
+  links.append('Rendered source: ', href ? h('a', { href }, m.source_file) : h('code', {}, m.source_file), ' (' + m.source_lines + ' lines). ');
+  links.append(m.consistent ? 'Its sizes agree with the run.' : 'Its sizes differ from the run: ' + m.problems.join('; ') + '.');
+}
+
+/* ---------- study ---------- */
+function renderStudy() {
+  const body = $('study-body');
+  clear(body);
+  const st = D.study;
+  if (!st) { body.append(h('p', { class: 'hint' }, 'No retained study summary was found next to this example, so none is shown.')); return; }
+  const d = st.design;
+  const grid = [];
+  if (d.conditions) grid.push(d.conditions.length + ' conditions');
+  if (d.seeds) grid.push(d.seeds.length + ' process seeds (' + d.seeds[0] + ' to ' + d.seeds[d.seeds.length - 1] + ')');
+  if (d.steps) grid.push(d.steps + ' steps per run');
+  if (d.agent_seed !== null && d.agent_seed !== undefined) grid.push('agent seed ' + d.agent_seed);
+  body.append(h('p', { class: 'note', style: 'margin-top:0' }, 'Edition ', h('code', {}, st.edition), grid.length ? ': ' + grid.join(', ') + '.' : '.'));
+  const t = h('table', { class: 'tbl stack' }, h('caption', {}, 'Outcome summary per condition, as recorded in ' + st.summary_file),
+    h('thead', {}, h('tr', {}, ['Condition', 'Runs', 'Reached home', 'Right-censored', 'Arrival fraction', 'Restricted mean first-home step', 'Largest identity gap', 'Smallest decision margin'].map((x, i) => h('th', { scope: 'col', class: i ? 'num' : null }, x)))));
+  const tb = h('tbody');
+  for (const r of st.rows) {
+    tb.append(h('tr', {}, td('Condition', null, h('code', {}, r.condition)), td('Runs', 'num', r.runs),
+      td('Reached home', 'num', r.home_arrivals), td('Censored', 'num', r.home_censored),
+      td('Arrival fraction', 'num', nf(r.arrival_fraction, 3), h('span', { class: 'meter', role: 'img', 'aria-label': 'arrival fraction ' + nf(r.arrival_fraction, 3) }, h('i', { style: 'width:' + Math.max(0, (r.arrival_fraction || 0) * 100) + '%' }))),
+      td('Mean first-home step', 'num', nf(r.restricted_mean_first_home_steps, 3)),
+      td('Identity gap', 'num', sci(r.max_pymdp_identity_gap)), td('Decision margin', 'num', sci(r.min_decision_margin))));
+  }
+  t.append(tb);
+  body.append(t);
+  body.append(h('p', { class: 'hint' }, 'Runs that never reached home are right-censored: they count at the last observed step, so the restricted mean is a floor, not an estimate of the true mean.'));
+  const v = st.versions || {};
+  const rec = ['native_claim_ready', 'qualified', 'complete'].filter((k) => st[k] !== null && st[k] !== undefined).map((k) => k + ' = ' + st[k]);
+  if (rec.length) body.append(h('p', { class: 'hint' }, 'Recorded in the retained manifest: ' + rec.join(', ') + '.'));
+  if (st.native_claim_ready === false) {
+    body.append(h('p', { class: 'caveat' }, h('b', {}, 'Retained caveat: '), 'the retained manifest records native_claim_ready = false. These conditions support no native proof claim, and with ' +
+      (d.seeds ? d.seeds.length : 'a few') + ' seeds per condition they give no ecological rate.'));
+  }
+  const used = Object.entries(v).map(([k, val]) => k + ' ' + val).join(', ');
+  const now = D.provenance.versions || {};
+  const nowText = ['inferactively-pymdp', 'jax', 'h3', 'numpy', 'python'].filter((k) => now[k]).map((k) => k + ' ' + now[k]).join(', ');
+  body.append(h('p', { class: 'hint' }, 'Retained edition ran with ' + (used || 'versions not recorded') + (st.geo_infer_revision ? ' at GEO-INFER revision ' + String(st.geo_infer_revision).slice(0, 12) : '') + '. This run used ' + (nowText || 'versions not recorded') + '.'));
+}
+
+/* ---------- files and figures ---------- */
+function renderFiles() {
+  const body = $('files-table').tBodies[0];
+  clear(body);
+  for (const f of D.files) {
+    const href = safeHref(f.href);
+    const st = f.status === 'verified' ? status('pass', 'matches manifest') : f.status === 'mismatch' ? status('fail', 'differs from manifest') : f.status === 'manifest' ? status('na', 'is the manifest') : status('na', 'not listed in manifest');
+    body.append(h('tr', {}, td('File', null, href ? h('a', { href }, f.name) : f.name), td('Size', 'num', bytes(f.bytes)),
+      h('td', { class: 'hash', 'data-label': 'SHA-256', title: f.sha256 }, h('span', { class: 'full' }, f.sha256), h('span', { class: 'short' }, f.sha256.slice(0, 20) + '\u2026')), td('Manifest', null, st)));
+  }
+  const figs = $('figs'), links = $('fig-links');
+  clear(figs); clear(links);
+  const embedded = D.figures_mode === 'embedded';
+  $('figs-note').textContent = D.figures.length === 0 ? 'The run wrote no figures.'
+    : embedded ? 'Static figures from the run are embedded below; open one to see it on its original white background. Animations are linked, not embedded, to keep this file small.'
+      : 'The figures are linked with relative paths, not embedded, because embedding them would make this page larger than its size budget. They open only while the dashboard sits next to the run directory.';
+  for (const f of D.figures) {
+    const src = embedded ? safeImage(f.data_uri) : null;
+    const href = safeHref(f.href);
+    if (src) figs.append(h('details', {}, h('summary', {}, f.name + ': ' + f.caption), h('img', { src, alt: f.caption, loading: 'lazy' })));
+    else links.append(h('li', {}, href ? h('a', { href }, f.name) : f.name, ' (' + bytes(f.bytes) + '): ' + f.caption));
+  }
+}
+
+/* ---------- scope ---------- */
+function renderScope() {
+  const yes = $('scope-yes'), no = $('scope-no');
+  clear(yes); clear(no);
+  const m = D.model, v = D.provenance.versions || {};
+  const applicable = D.checks.filter((c) => c.passed !== null);
+  const held = applicable.filter((c) => c.passed === true);
+  const failed = applicable.filter((c) => c.passed === false).map((c) => c.label);
+  yes.append(
+    h('li', {}, 'A closed loop of ' + N + ' steps ran on a compiled finite model with ' + (m.counts.states || '?') + ' cells, ' + (m.counts.observations || '?') + ' cues and ' + (m.counts.actions || '?') +
+      ' actions' + (v['inferactively-pymdp'] ? ', scored by pymdp ' + v['inferactively-pymdp'] : '') + ', for process seed ' + D.events.process_seed + ' and agent seed ' + D.events.agent_seed + '.'),
+    h('li', {}, held.length + ' of ' + applicable.length + ' recomputed checks held in this run (see Checks); a check that held says the property held here, not that the model is right.'),
+    ...(failed.length ? [h('li', {}, 'Did not hold in this run: ' + failed.join('; ') + '.')] : []),
+    h('li', {}, 'The events and series above are what this one simulated fish did; every number comes from the run files.'));
+  no.append(
+    h('li', {}, 'Anything about real salmon. The habitat and odor rules and every probability are declared assumptions applied to real river geometry; none is fitted to fish telemetry.'),
+    h('li', {}, 'Anything about float32 arithmetic, or about other JAX builds. pymdp scores policies in float32' + (v.jax ? '; this run recorded JAX ' + v.jax : '') + ', and a different build can move the diagnostics slightly.'),
+    h('li', {}, 'The Lean formalization. The page recomputes the light-cone depth from the saved network; it checks no proof.'),
+    h('li', {}, 'That the result generalises. One process seed is one trajectory, and the retained seed study is descriptive' + (D.study && D.study.native_claim_ready === false ? ' and records native_claim_ready = false' : '') + '.'),
+    h('li', {}, 'That the route was optimal or that the fish should have been faster. ' + (D.events.ratio_to_bound === null ? 'No comparison with the proven minimum is possible for this run.' :
+      'It took ' + timesPhrase(D.events.ratio_to_bound) + ' the proven minimum, and this page does not apportion the extra steps among cue noise, the habit prior and the policy.')));
+}
+
+/* ---------- start ---------- */
+let failures = 0;
+function guard(name, fn) {
+  try { fn(); } catch (error) {
+    failures += 1;
+    const note = h('p', { class: 'render-error', role: 'alert' }, 'The ' + name + ' section could not be drawn: ' + (error && error.message ? error.message : String(error)) + '. The rest of the page is unaffected; the run files are the record.');
+    const main = document.querySelector('main');
+    if (main) main.prepend(note);
+  }
+}
+function init() {
+  guard('header', renderHeader); guard('verdict', renderVerdict); guard('checks', renderChecks); guard('model', renderModel);
+  guard('seed study', renderStudy); guard('files', renderFiles); guard('scope', renderScope); guard('series table', buildSeriesTable);
+  guard('map', () => { buildMap(); buildLegend(); });
+  const slider = $('step');
+  slider.max = String(N - 1);
+  slider.addEventListener('input', () => { stop(); setStep(Number(slider.value), true); });
+  $('prev').addEventListener('click', () => { stop(); setStep(Math.max(0, state.step - 1), true); });
+  $('next').addEventListener('click', () => { stop(); setStep(Math.min(N - 1, state.step + 1), true); });
+  $('play').addEventListener('click', () => { if (state.playing) stop(); else play(); });
+  $('cone').addEventListener('change', (ev) => { state.cone = ev.target.checked; updateMap(); });
+  for (const r of document.querySelectorAll('input[name="belief"]')) r.addEventListener('change', (ev) => { if (ev.target.checked) { state.source = ev.target.value; updateMap(); renderReadout(); } });
+  guard('charts', bindCharts);
+  const start = D.events.reached_home_step !== null && D.events.reached_home_step !== undefined ? D.events.reached_home_step : N - 1;
+  guard('map', layoutMap);
+  guard('readout', () => setStep(Math.min(start, N - 1), false));
+  guard('charts', drawCharts);
+  let pending = null;
+  const relayout = () => { if (pending) cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { pending = null; layoutMap(); updateMap(); drawCharts(); }); };
+  window.addEventListener('resize', relayout);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(relayout).observe($('charts'));
+  document.documentElement.dataset.ready = failures ? 'partial' : 'true';
+}
+init();
+})();
+</script>
+</body>
+</html>
