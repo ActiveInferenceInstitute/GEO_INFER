@@ -54,6 +54,13 @@ for the unrounded measurements.
 - Runtime: Python 3.12.11, pymdp 1.0.4, JAX/jaxlib 0.4.38, NumPy 1.26.4,
   H3 4.5.0, Pydantic 2.11.7.
 
+These GNN and runtime identities describe this edition. The reference
+example's committed fixtures were later re-exported from GNN v6.0.0 (see
+[the pinned GNN release](cascadia_river_homing.md#the-pinned-gnn-release));
+the retained editions are not re-exported. The
+[results dashboard](cascadia_dashboard.md) shows this edition's summary as
+recorded and does not re-run it.
+
 All 149 frozen code and dependency-owner files match the named GEO-INFER
 revision byte for byte. The manifest honestly retains `workspace_dirty: true`:
 concurrent documentation generation changed `docs/manuscript/config.yaml`; its

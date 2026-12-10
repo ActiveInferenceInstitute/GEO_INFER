@@ -10,7 +10,10 @@ pipeline has five stages; each writes manifest-listed artifacts:
    compile exact dyadic A-E matrices (:mod:`geo_infer_act.models.river_homing`);
 2. gnn: render the GNN v1 Markdown source. With ``--gnn-repo`` the source is
    exported by GNN's own strict ``gnn.export.geo_infer`` in GNN's environment;
-   otherwise the committed artifact fixture is checked against the source;
+   otherwise the committed artifact fixture is checked against the source. The
+   export record's GNN revision is compared with the repository's pin
+   (``.github/gnn-pair.json``) and the verdict is stored as ``gnn_pin`` in the
+   run manifest;
 3. infer: run the closed loop through ``run_gnn_inference`` (pymdp 1.0.5);
 4. analyze: EFE terms, the pymdp identity gap, the light cone, homing events;
 5. figures: context and network maps, traces, EFE panels, belief animation.
@@ -35,10 +38,11 @@ import math
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 import tempfile
-from typing import Any
+from typing import Any, NamedTuple
 from collections.abc import Mapping, Sequence
 
 import h3
@@ -78,6 +82,9 @@ FIXTURE_NAMES = {
     "artifact": f"{STEM}.geo-infer.json",
     "export": f"{STEM}.export.json",
 }
+PIN_FILE = Path(".github") / "gnn-pair.json"
+PIN_SCHEMA = "gnn-importer-pin/v1"
+COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 LANDMARK_LABELS = {
     "sea": "Pacific Ocean",
     "outlet": "Smith River mouth",
@@ -178,6 +185,201 @@ def render_sources(
         "state_ids": json.dumps(list(model.network.cells), indent=1) + "\n",
         "domain": json.dumps(domain, indent=1, sort_keys=True) + "\n",
     }
+
+
+class GnnPin(NamedTuple):
+    """The GNN release this repository pins, as read from ``.github/gnn-pair.json``."""
+
+    revision: str
+    tag: str | None
+
+
+def repository_root(start: Path = EXAMPLE_DIR) -> Path | None:
+    """Return the nearest checkout root at or above ``start``, or ``None``.
+
+    A checkout root holds a ``.git`` entry (a directory, or a file in a linked
+    worktree) or the GNN pin file, so a source archive without ``.git`` still
+    resolves. The answer depends on where the example file lives, never on the
+    working directory.
+    """
+    start = Path(start).resolve()
+    for candidate in (start, *start.parents):
+        if (candidate / ".git").exists() or (candidate / PIN_FILE).is_file():
+            return candidate
+    return None
+
+
+def _no_duplicate_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    record: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in record:
+            raise ValueError(f"duplicate JSON member {key!r}")
+        record[key] = value
+    return record
+
+
+def _alias(record: Mapping[str, Any], names: tuple[str, str]) -> Any:
+    """Read a field that older pins spell differently; disagreeing spellings fail."""
+    present = [record[name] for name in names if record.get(name)]
+    if len(set(map(str, present))) > 1:
+        raise ValueError(f"{names[0]} and {names[1]} disagree")
+    return present[0] if present else None
+
+
+def read_gnn_pin(path: Path) -> GnnPin:
+    """Read the pin file; raise ``ValueError`` naming what is wrong with it.
+
+    ``commit`` is accepted for ``revision`` and ``release`` for ``tag``, the
+    spellings other importers of the same pin schema use.
+    """
+    label = f"GNN pin file {PIN_FILE.as_posix()}"
+    if not Path(path).is_file():
+        raise ValueError(f"{label} is missing")
+    try:
+        record = json.loads(
+            Path(path).read_text(encoding="utf-8"),
+            object_pairs_hook=_no_duplicate_members,
+        )
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{label} is not valid JSON: {error}") from error
+    if not isinstance(record, dict):
+        raise ValueError(f"{label} is not a JSON object")
+    if record.get("schema") != PIN_SCHEMA:
+        raise ValueError(
+            f"{label} declares schema {record.get('schema')!r}, expected {PIN_SCHEMA!r}"
+        )
+    try:
+        revision = _alias(record, ("revision", "commit"))
+        tag = _alias(record, ("tag", "release"))
+    except ValueError as error:
+        raise ValueError(f"{label}: {error}") from error
+    if not isinstance(revision, str) or not COMMIT_PATTERN.fullmatch(revision):
+        raise ValueError(
+            f"{label} records {revision!r}, not a 40-character lowercase commit id"
+        )
+    if tag is not None and not isinstance(tag, str):
+        raise ValueError(f"{label} records a tag that is not a string")
+    return GnnPin(revision=revision, tag=tag)
+
+
+def read_export_record(path: Path) -> dict[str, Any] | None:
+    """Return the committed GNN export record, or ``None`` when the file is absent."""
+    if not Path(path).is_file():
+        return None
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def gnn_pin_report(
+    export_record: Mapping[str, Any] | None, pin_path: Path | None = None
+) -> dict[str, Any]:
+    """Compare a GNN export record with the repository pin; the run manifest key.
+
+    ``pin_path`` defaults to ``.github/gnn-pair.json`` under the repository
+    root found from this file's location. ``matches`` is true only when the pin
+    reads cleanly, the export record exists, names a 40-character revision from
+    a clean GNN checkout, and that revision equals the pinned one. Every reason
+    it is false is a sentence in ``problems``. The check compares identities
+    only: it does not authenticate the GNN source that produced the export.
+    """
+    problems: list[str] = []
+    pin: GnnPin | None = None
+    if pin_path is None:
+        root = repository_root()
+        if root is None:
+            problems.append(
+                f"repository root not found above the example, so {PIN_FILE.as_posix()} "
+                "cannot be located"
+            )
+        else:
+            pin_path = root / PIN_FILE
+    if pin_path is not None:
+        try:
+            pin = read_gnn_pin(pin_path)
+        except ValueError as error:
+            problems.append(str(error))
+    revision: str | None = None
+    export_tag: str | None = None
+    if export_record is None:
+        problems.append("GNN export record is missing")
+    elif not isinstance(export_record, Mapping):
+        problems.append("GNN export record is not a JSON object")
+    else:
+        recorded = export_record.get("gnn_revision")
+        if isinstance(recorded, str) and COMMIT_PATTERN.fullmatch(recorded):
+            revision = recorded
+        else:
+            problems.append(
+                f"export record gnn_revision {recorded!r} is not a 40-character "
+                "lowercase commit id"
+            )
+        if export_record.get("gnn_dirty") is True:
+            problems.append(
+                "export record gnn_dirty is true: the GNN checkout had uncommitted "
+                "changes in src, pyproject.toml or uv.lock"
+            )
+        elif export_record.get("gnn_dirty") is not False:
+            problems.append("export record does not record gnn_dirty as false")
+        recorded_tag = export_record.get("gnn_tag")
+        export_tag = recorded_tag if isinstance(recorded_tag, str) else None
+    if pin is not None and revision is not None and revision != pin.revision:
+        problems.append(
+            f"GNN export revision {revision} (tag {export_tag or 'none'}) differs "
+            f"from the pinned revision {pin.revision} (tag {pin.tag or 'none'}) in "
+            f"{PIN_FILE.as_posix()}"
+        )
+    return {
+        "pin_file": PIN_FILE.as_posix(),
+        "tag": pin.tag if pin else None,
+        "revision": pin.revision if pin else None,
+        "export_revision": revision,
+        "export_tag": export_tag,
+        "matches": not problems,
+        "problems": problems,
+    }
+
+
+def gnn_pin_problems(
+    export_record: Mapping[str, Any] | None, pin_path: Path | None = None
+) -> list[str]:
+    """Return why the export record disagrees with the GNN pin; empty when it agrees."""
+    return list(gnn_pin_report(export_record, pin_path)["problems"])
+
+
+def require_pinned_export(
+    export_record: Mapping[str, Any], pin_path: Path | None = None
+) -> None:
+    """Raise ``RuntimeError`` unless a fresh export came from the pinned GNN.
+
+    Committed fixtures must be producible at the pin, so a refresh from another
+    revision, or from a checkout with uncommitted source edits, is refused
+    before any fixture is written. To move the pin, edit
+    ``.github/gnn-pair.json`` first, then refresh from the new checkout.
+    """
+    problems = gnn_pin_problems(export_record, pin_path)
+    if problems:
+        raise RuntimeError(
+            "Refusing to refresh fixtures: the GNN export does not match the pin. "
+            + "; ".join(problems)
+            + ". Pass a clean checkout of the pinned GNN revision as --gnn-repo "
+            "(for example git worktree add --detach <path> <tag>)."
+        )
+
+
+def exact_tag(checkout: Path) -> str | None:
+    """Return the release tag HEAD is exactly at, else ``None``.
+
+    A checkout between tags is identified by its revision alone.
+    """
+    described = subprocess.run(
+        ["git", "describe", "--tags", "--exact-match", "HEAD"],
+        cwd=checkout,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    if described.returncode != 0:
+        return None
+    return described.stdout.strip() or None
 
 
 def export_with_gnn(
@@ -281,6 +483,7 @@ def export_with_gnn(
         "gnn_dirty": bool(
             git("status", "--porcelain", "--", "src", "pyproject.toml", "uv.lock")
         ),
+        "gnn_tag": exact_tag(root),
         "gnn_python": version[0],
         "gnn_h3": version[1],
     }
@@ -688,6 +891,7 @@ def run(
         export_record["source_sha256"] = sha256_bytes(sources["source"].encode("utf-8"))
         export_record["artifact_canonical_sha256"] = artifact.digest
         if refresh_fixtures:
+            require_pinned_export(export_record)
             fixtures.mkdir(parents=True, exist_ok=True)
             for key in ("source", "state_ids", "domain"):
                 (fixtures / FIXTURE_NAMES[key]).write_text(
@@ -711,6 +915,9 @@ def run(
         != model.gnn_spec(model_name="check", annotation="check").float_matrices()
     ):
         raise RuntimeError("GNN export changed the compiled matrices")
+    recorded_export = export_record or read_export_record(
+        fixtures / FIXTURE_NAMES["export"]
+    )
     simulation = config["simulation"]
     total = steps or simulation["steps"]
     result = run_closed_loop(
@@ -745,8 +952,8 @@ def run(
         "network_sha256": model.network.digest,
         "gnn_source_sha256": sha256_bytes(sources["source"].encode("utf-8")),
         "artifact_canonical_sha256": artifact.digest,
-        "gnn_export": export_record
-        or json.loads((fixtures / FIXTURE_NAMES["export"]).read_text(encoding="utf-8")),
+        "gnn_export": recorded_export,
+        "gnn_pin": gnn_pin_report(recorded_export),
         "fixtures_fresh": not problems,
         # pymdp scores policies in JAX float32, so the JAX build is part of a run's identity.
         "versions": {

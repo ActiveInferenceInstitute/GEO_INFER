@@ -102,59 +102,191 @@ notation-derived metadata reads the same step and space kind from the
 
 The committed fixtures in `examples/cascadia/data/` are the rendered source,
 the state-ID order, the typed-network sidecar, the GNN-exported artifact and
-the export provenance record (GNN revision, command and digests).
+the export provenance record (GNN revision and release tag, command,
+interpreter and H3 versions, and digests).
+
+## The pinned GNN release
+
+The committed fixtures were exported by GNN v6.0.0, revision
+`574a43ed25670d52e1e6c0a8418ab25cb2f47041`. That is the revision in
+`.github/gnn-pair.json` (schema `gnn-importer-pin/v1`), the single pin of the
+repository's GNN companion. `data/smith_river_homing.export.json` records the
+same revision, the tag `v6.0.0` and `gnn_dirty: false`.
+
+The refresh from the previous pin changed no model bytes. The artifact's
+canonical digest stays `50810e9083d63492e51f923f7c36f2622160033e9d2d8dfafb08bee523fa870c`,
+and the GNN source, state IDs, domain sidecar and artifact files are
+unchanged. Only the export record changed (revision, tag, and the GNN
+interpreter and H3 versions). The reference events below did not move. A
+consumer that copies the export record, rather than hashing the artifact,
+carries the earlier revision until it is refreshed.
+
+How the example enforces the pin:
+
+- Every run adds a `gnn_pin` object to `run_manifest.json`: `pin_file`, `tag`
+  and `revision` from the pin; `export_revision` and `export_tag` from the
+  export record; `matches`; and `problems`, one sentence per reason `matches`
+  is false. `matches` is true only when the pin file reads cleanly, the export
+  record carries a 40-character lowercase `gnn_revision` equal to the pinned
+  revision, and the record states `gnn_dirty: false`. The tag is a review
+  label: a tag difference alone is not a problem. `gnn_export` in the manifest
+  is the export record the run used: the committed one, or the fresh export
+  when `--gnn-repo` is given. It is `null` when the committed file is absent,
+  and `gnn_pin` then reports the record as missing.
+- The `gnn_provenance` stage of `local_check.py` fails on any `problems`
+  entry, and the dashboard shows the same verdict.
+- `--refresh-fixtures` is refused with a `RuntimeError` beginning
+  `Refusing to refresh fixtures` unless the fresh export came from the pinned
+  revision with no uncommitted change under `src`, `pyproject.toml` or
+  `uv.lock` in the GNN checkout. Nothing is written in that case.
+- The comparison covers identities only. It does not authenticate the GNN
+  source, the exporter or the checkout that produced the export.
+
+To refresh the fixtures from the pinned tag, check out the tag in a separate
+worktree so the GNN working checkout stays where it is. The interpreter must
+belong to a GNN environment with its `geo-infer` extra (`uv sync --extra
+geo-infer` in that checkout); the run puts the worktree's `src` first on
+`PYTHONPATH`, so the interpreter may come from another GNN checkout:
+
+```bash
+git -C ../Generalized_Notation_Notation worktree add --detach ../gnn-pinned v6.0.0
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/cascadia_homing.py \
+  --gnn-repo ../gnn-pinned \
+  --gnn-python ../Generalized_Notation_Notation/.venv/bin/python \
+  --refresh-fixtures
+git -C ../Generalized_Notation_Notation worktree remove ../gnn-pinned
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py
+```
+
+To move to a later GNN release, follow the
+[pair-pin bump procedure](../../GEO-INFER-TEST/docs/gnn_space_time_2026_09.md#gnn-pair-pin-bump-procedure)
+first and edit `.github/gnn-pair.json`; then refresh from the new tag. A
+refresh from a revision other than the pin is refused. If the artifact digest
+changes, a model changed: update the reference events, the Lean slice fixtures
+and this page together, and only for a stated model change.
 
 ## Running it
 
 Install what the example needs, then run the one-command check. It needs no GNN
-checkout and no Lean toolchain, and takes about a minute:
+checkout and no Lean toolchain, and takes about a minute. With `--serve` it ends
+at a results dashboard served on this machine:
 
 ```bash
 uv sync --package geo-infer-act --extra examples --extra gnn
-uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve
 ```
 
-`local_check.py` first runs a `preflight` stage (Python version, every
-third-party package, the exact pymdp version, the retained archive and a
-writable output directory), so a missing dependency stops with the install
-command rather than an import traceback. It then runs the example from its
-committed fixtures, compares the run with the reference events below (entry at
-step 23, home at step 26, a proven lower bound of 13), checks the figures and
-re-validates the retained 2026-10-12 seed study. It exits 0 only when every
-stage passes, and a rerun into the same `--output` is safe. The `gnn` extra
+The stages run in this order. Each prints one `PASS` or `FAIL` line and any
+problems:
+
+| Stage | Passes when |
+| --- | --- |
+| `preflight` | Python is 3.11 or newer, every third-party package imports, `inferactively-pymdp` is exactly 1.0.5, the retained archive is readable and the output directory is writable. A failure names the install command. |
+| `homing` | `cascadia_homing.run` completes from the committed fixtures with process seed 7 |
+| `reference_events` | The fish enters Rowdy Creek at step 23 and reaches home at step 26, the proven lower bound is 13 steps, the prior light cone has no violation, the pymdp identity gap is below 1e-5 and the fixtures are fresh |
+| `gnn_provenance` | The committed export record names the revision in `.github/gnn-pair.json` and came from a clean GNN checkout (`gnn_pin.matches`) |
+| `figures` | The context map, typed network, belief snapshots, free-energy trace, EFE decomposition, light cone and belief GIF exist and are non-empty. The MP4 needs `ffmpeg` and is optional. Skipped with `--no-figures`. |
+| `retained_study` | `validate_study` re-hashes the retained 2026-10-12 archive and rechecks its ordered grid and summaries (custody and summary consistency, not a fresh replay or a native proof) |
+| `dashboard` | `homeward_dashboard.build_dashboard` writes `OUTPUT/dashboard.html` from `OUTPUT/homing` and the stage records so far |
+
+If `preflight` fails, nothing else runs. Otherwise a failed stage does not stop
+`retained_study` or `dashboard`: the dashboard of a failing run shows the
+failure. `reference_events`, `gnn_provenance` and `figures` are skipped, and only
+when `homing` itself failed, because they read its output. The `homing` stage
+first deletes `OUTPUT/dashboard.html` and `OUTPUT/homing/run_manifest.json`, so
+a failed rerun cannot leave an earlier run that looks current. The `gnn` extra
 provides `geo_infer_time`, which `run_gnn_inference` imports. Without `ffmpeg`
-only the optional MP4 is skipped. To hand the whole setup to a
-coding agent, paste the prompt in
+only the optional MP4 is skipped.
+
+| Option | Effect |
+| --- | --- |
+| `--output DIR` | Directory for every output. The default is `cascadia_local_check` under the system temporary directory. A rerun into the same directory is safe. |
+| `--no-figures` | Skip figure generation and its check |
+| `--serve` | After the stages, serve `OUTPUT` over HTTP on 127.0.0.1 until Ctrl-C or SIGTERM. It prints `dashboard URL: http://127.0.0.1:PORT/dashboard.html`, then a `READY` line with the process id, which it also writes to `OUTPUT/server.pid`; on stop it prints `STOPPED` and removes the file. |
+| `--serve-only` | Serve the `OUTPUT/dashboard.html` of an earlier run and run no stage. Exit status 2 when there is no dashboard. Excludes `--serve`. |
+| `--port N` | Server port. The default is 8765 and 0 lets the system pick a free one. A busy port is reported before any stage runs. Needs `--serve`, `--serve-only` or `--open`. |
+| `--open` | Also ask the default browser to open the URL. Implies `--serve` unless `--serve-only` is given. A machine without a browser is not an error. |
+| `--json` | Print one JSON object as the last line of standard output (with a server, after the `READY` line) |
+
+The server binds the loopback address only. There is no option to choose
+another host, and abbreviated option names are rejected. It listens as soon as
+the port is bound, so the port stays reserved while the stages run. It serves
+only regular files that resolve inside `OUTPUT` (a symlink to somewhere else, a
+directory listing and a path with a NUL byte are refused with 404 or 400), only
+to a `Host` header naming `127.0.0.1` or `localhost` on its own port (421
+otherwise, against DNS rebinding), and answers `/` with a redirect to the
+dashboard. Every run first removes the previous `dashboard.html`, run manifest
+and `homing/figures/`, so a rerun without figures never shows an older run's
+pictures, and `OUTPUT/retained/` is replaced only when this check made it.
+
+| Exit status | Meaning |
+| --- | --- |
+| 0 | Every stage passed (with a server, after it was stopped) |
+| 1 | A stage failed. `OUTPUT/local_check.json` is written and, when the run files exist, so is `OUTPUT/dashboard.html`. |
+| 2 | The environment is not ready (`preflight` failed and nothing else ran, including an unwritable output directory) or the arguments are unusable: an unknown option, a busy or out-of-range port, `--port` without a serve option, or `--serve-only` with no dashboard |
+
+`OUTPUT/local_check.json` holds `schema_version`
+(`geo-infer-act/cascadia-local-check/1`), `passed`, `exit_code`, `output`,
+`dashboard` (path or `null`),
+`optional_files_present`, `optional_files_missing` (the MP4 when `ffmpeg` is
+absent; the text report prints a note for it), `stages` (each with `stage`,
+`passed`, `problems` and `seconds`) and `next_steps`, sentences with exact
+commands and paths. The `--json` line carries the same keys except
+`optional_files_present` and `optional_files_missing`, plus
+`dashboard_url` (`null` unless serving) and `server` (`host`, `port`, `url`,
+`pid`, `pid_file`, or `null`).
+
+A server can run in the background. Build the run, serve it, then stop it by the
+process id the server wrote:
+
+```bash
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py \
+  --output cascadia_outputs --json
+nohup uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py \
+  --output cascadia_outputs --serve-only --port 8765 \
+  < /dev/null > cascadia_outputs/server.log 2>&1 &
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  grep -q -e '^READY' -e '^error' cascadia_outputs/server.log && break; sleep 1
+done
+cat cascadia_outputs/server.log
+curl -s -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:8765/dashboard.html
+kill $(cat cascadia_outputs/server.pid)
+```
+
+Read the URL from the log: it shows the port when `--port 0` was used. After
+`kill`, the log ends with a `STOPPED` line. Use the
+`server.pid` file rather than the shell's `$!`, because `uv run` does not
+replace itself with Python, so `$!` is the id of `uv`. The dashboard itself is
+described in [Cascadia dashboard](cascadia_dashboard.md). To hand the whole
+setup to a coding agent, paste the prompt in
 [`examples/cascadia/AGENT_PROMPT.md`](../examples/cascadia/AGENT_PROMPT.md).
 
 The example alone, from the repository root:
 
 ```bash
 # From the committed artifact (checks that every fixture is fresh first)
-uv run python GEO-INFER-ACT/examples/cascadia/cascadia_homing.py
-
-# Re-export through GNN in its own environment and rewrite the fixtures
-uv run python GEO-INFER-ACT/examples/cascadia/cascadia_homing.py \
-  --gnn-repo ../Generalized_Notation_Notation \
-  --gnn-python ../Generalized_Notation_Notation/.venv/bin/python \
-  --refresh-fixtures
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/cascadia_homing.py
 ```
 
-`--gnn-repo` is your clone of GNN (any path; it need not be a sibling) and
-`--gnn-python` the interpreter of that clone's own environment, which needs
-GNN's `geo-infer` extra (`uv sync --extra geo-infer` in the GNN checkout). A
-missing checkout, interpreter or extra stops with that instruction instead of a
-subprocess traceback. Relative paths are read from the working directory.
+Re-exporting through GNN and rewriting the fixtures is the refresh recipe in
+[The pinned GNN release](#the-pinned-gnn-release). `--gnn-repo` is a GNN
+checkout (any path; it need not be a sibling) and `--gnn-python` the
+interpreter of a GNN environment with the `geo-infer` extra. A missing
+checkout, interpreter or extra stops with that instruction instead of a
+subprocess traceback. Relative paths are read from the working directory. With
+`--gnn-repo` and without `--refresh-fixtures` the export is written to the
+output directory only, and the manifest's `gnn_pin` says whether it came from
+the pinned revision.
 
 Without `--gnn-repo` the run refuses stale fixtures: the compiled source,
 state IDs and sidecar must match the committed bytes, and the artifact must
 carry the source digest and exactly the compiled matrices. Outputs go to
 `GEO-INFER-ACT/examples/outputs/cascadia_homing/` (ignored by Git) with a
-`run_manifest.json` listing every file's SHA-256 and the Python, pymdp, JAX,
-jaxlib, h3 and NumPy versions that produced them. pymdp scores policies in
-JAX float32, so a different JAX build can move the float diagnostics by about
-1e-7 while the exact first update, the discrete trajectory and the homing
-events stay identical.
+`run_manifest.json` listing every file's SHA-256, the GNN export record and
+pin verdict, and the Python, pymdp, JAX, jaxlib, h3 and NumPy versions that
+produced them. pymdp scores policies in JAX float32, so a different JAX build
+can move the float diagnostics by about 1e-7 while the exact first update, the
+discrete trajectory and the homing events stay identical.
 
 `run_closed_loop` samples observations and true moves from the artifact's own
 A and B. Each step runs the public `run_gnn_inference` contract on that step
@@ -167,7 +299,9 @@ reproduce every action and belief exactly, or the run raises.
 | `closed_loop.json` | True states, observations and the replayed contract trace |
 | `diagnostics.json` | Per-step entropy, free energy, true-cell mass and each policy's risk, ambiguity and EFE, with the pymdp identity gap |
 | `summary.json` | Homing events, light-cone checks, exact first update, decision margin |
-| `figures/` | Cascadia context, typed network, belief snapshots, free-energy trace, EFE decomposition, light cone, belief GIF and MP4 |
+| `figures/` | Cascadia context, typed network, belief snapshots, free-energy trace, EFE decomposition, light cone, belief GIF and MP4 (the MP4 needs `ffmpeg`) |
+| `run_manifest.json` | SHA-256 of every output, versions, the GNN export record (`gnn_export`) and the pin verdict (`gnn_pin`), written last |
+| `domain.json`, `smith_river_homing.gnn.md` | The domain sidecar and rendered GNN source of this run |
 
 ## What the reference run shows
 
@@ -227,8 +361,23 @@ uv run --no-sync python -m pytest GEO-INFER-ACT/tests/unit/test_h3_flow_network.
   GEO-INFER-ACT/tests/unit/test_gnn_spec.py \
   GEO-INFER-ACT/tests/unit/test_efe_decomposition.py \
   GEO-INFER-ACT/tests/integration/test_cascadia_river_homing.py \
-  GEO-INFER-ACT/tests/integration/test_cascadia_local_check.py -q
+  GEO-INFER-ACT/tests/integration/test_cascadia_gnn_pin.py \
+  GEO-INFER-ACT/tests/integration/test_cascadia_dashboard.py \
+  GEO-INFER-ACT/tests/integration/test_cascadia_local_check.py \
+  GEO-INFER-ACT/tests/integration/test_cascadia_clean_start.py -q
 ```
+
+`test_cascadia_gnn_pin.py` covers the pin reader, the manifest's `gnn_pin`
+verdict and the refusal to refresh from another revision or a dirty checkout.
+`test_cascadia_dashboard.py` builds the dashboard from a real run and checks its
+offline and determinism contract. `test_cascadia_local_check.py` runs the
+stages, the report, the exit statuses, the server and the agent prompt, and
+fails when `AGENT_PROMPT.md` names an option the parser lacks, a path that does
+not exist or a dashboard heading it does not walk through.
+`test_cascadia_clean_start.py` checks that a missing package, a wrong Python or
+pymdp version, a damaged checkout, an unwritable output directory and a missing
+GNN checkout, interpreter or extra each stop with the fix named, and that a
+busy port is reported before any stage runs.
 
 The GNN-side tests (`tests/export/test_geo_infer_cascadia.py` in the GNN
 checkout) re-export the same source byte for byte and reject a transposed
@@ -244,6 +393,12 @@ transition literal. The fep_lean checks are the slice's
 - The Lean theorems are about the exported finite model. They prove nothing
   about pymdp's float32 arithmetic, about H3 geometry beyond the recorded
   adjacency table, or about real fish.
+- The GNN pin check compares a revision and a clean flag recorded in a JSON
+  file. It does not authenticate the GNN source or exporter, and a run that
+  passes it is not evidence about the model.
+- The dashboard reads and re-derives what the saved run files contain. It does
+  not rerun the model and does not check the Lean proof; see
+  [Cascadia dashboard](cascadia_dashboard.md).
 
 ## Seed and assumption sensitivity
 
@@ -293,7 +448,11 @@ The importable `geo_infer_act.models.river_homing_study` module owns
 
 Each condition is compiled with the exact model compiler and exported once
 through GNN's real CLI. Source, ordered H3 identifiers, domain, artifact and
-export record are retained in its directory. Every seed retains the closed
+export record are retained in its directory. The export record names the GNN
+revision, its release tag when the checkout is exactly at one (`gnn_tag`, else
+`null`) and whether the checkout was clean. A new study may use any GNN
+checkout; only a fixture refresh must come from the pinned revision, so read
+the revision in each record. The retained editions predate `gnn_tag`. Every seed retains the closed
 loop, full diagnostics, summary and typed outcome. Replay, prior light-cone,
 posterior support and the numerical EFE identity are checked. Failed numerical
 qualification is retained and causes a failed exit; it cannot produce a
@@ -369,7 +528,8 @@ qualification results. It is a dated edition, with separate native-proof scope.
 2. **GNN owns interchange.** Re-export the named source with explicit H3
    identifiers and step seconds; reject ambiguous/transposed B axes. Preserve
    the artifact digest and exporter revision. Do not import a sibling package
-   into the runtime environment.
+   into the runtime environment. The reference fixtures come only from the
+   pinned tag ([The pinned GNN release](#the-pinned-gnn-release)).
 3. **fep_formal owns the exact proof instance.** The reference receipt applies
    only to its bound fixture bytes. A condition's changed A or E needs a new
    named instance, theorem review, native compile, axiom inspection and real
@@ -389,5 +549,6 @@ fep_formal guide at `specs/cascadia-geo-act-proof/README.md`, and LectureCreate'
 ## Further reading
 
 - [GNN and GEO-INFER interchange](./gnn_interchange.md): the contract this example exercises
+- [Cascadia dashboard](./cascadia_dashboard.md): what the results page shows, how to build and serve it
 - [fep_lean notation bridge](./fep_lean_notation_bridge.md): construct-level correspondence rows
 - [Geospatial applications](./geospatial_applications.md): other ACT spatial workflows
