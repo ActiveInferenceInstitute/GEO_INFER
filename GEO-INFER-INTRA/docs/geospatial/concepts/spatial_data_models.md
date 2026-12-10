@@ -3,12 +3,12 @@ Spatial data models are conceptual frameworks for organizing and representing ge
 
 ## Core Spatial Data Models
 
-```
-mermaid graph TD A[Spatial Data Models] --> B[Vector] A --> C[Raster] A --> D[TIN] A --> E[Network] A --> F[Object-Based] B --> G[Point] B --> H[Line] B --> I[Polygon] C --> J[Regular Grid] C --> K[Image] D --> L[Triangulated Irregular Network] E --> M[Topological Network] F --> N[Object-Oriented]
+```mermaid
+graph TD A[Spatial Data Models] --> B[Vector] A --> C[Raster] A --> D[TIN] A --> E[Network] A --> F[Object-Based] B --> G[Point] B --> H[Line] B --> I[Polygon] C --> J[Regular Grid] C --> K[Image] D --> L[Triangulated Irregular Network] E --> M[Topological Network] F --> N[Object-Oriented]
 ```
  ## Vector Data Model The vector data model represents geographic features as discrete geometric objects with explicit coordinates.
-```
-mermaid graph TD A[Vector Model] --> B[Basic Elements] B --> C[Points] B --> D[Lines] B --> E[Polygons] A --> F[Topology] F --> G[Connectivity] F --> H[Containment] F --> I[Adjacency] A --> J[Attributes] J --> K[Feature Properties]
+```mermaid
+graph TD A[Vector Model] --> B[Basic Elements] B --> C[Points] B --> D[Lines] B --> E[Polygons] A --> F[Topology] F --> G[Connectivity] F --> H[Containment] F --> I[Adjacency] A --> J[Attributes] J --> K[Feature Properties]
 ```
  ### Vector Primitives 1. **Points** - Represented by x,y coordinates (and potentially z for 3D) - Used for discrete locations (cities, wells, sampling sites) - No dimension; occupies no area 2. **Lines/Polylines** - Series of connected points forming a linear feature - Used for linear features (roads, rivers, contours) - Has length but no area 3. **Polygons** - Closed area bounded by lines - Used for area features (lakes, administrative boundaries, parcels) - Has perimeter and area ### Topological Vector Models Topology in vector models explicitly stores spatial relationships between features: - **Nodes**: Points where lines intersect - **Edges**: Line segments between nodes - **Faces**: Areas enclosed by edges
 ```mermaid
@@ -23,32 +23,32 @@ mermaid graph TD A[Vector Model] --> B[Basic Elements] B --> C[Points] B --> D[L
  graph TD A[TIN Model] --> B[Components] B --> C[Nodes/Points] B --> D[Edges] B --> E[Triangular Facets] A --> F[Characteristics] F --> G[Variable Resolution] F --> H[3D Surface Representation] F --> I[Delaunay Triangulation]
 ```
  - **Nodes**: Points with x,y,z coordinates - **Edges**: Lines connecting nodes - **Triangular Facets**: Planar triangles formed by edges Advantages of TINs: - Variable resolution (more detail in complex areas) - Accurate representation of features like ridges and valleys - More efficient storage for terrain than equivalent raster Use cases: - Digital Elevation Models (DEMs) - Hydrology modeling - Visibility analysis - 3D visualization ## Network Data Model The network data model represents connected linear features and their relationships.
-```
-mermaid graph TD A[Network Model] --> B[Components] B --> C[Nodes/Junctions] B --> D[Edges/Links] B --> E[Turns] A --> F[Properties] F --> G[Connectivity] F --> H[Flow Direction] F --> I[Impedance/Cost] F --> J[Capacity]
+```mermaid
+graph TD A[Network Model] --> B[Components] B --> C[Nodes/Junctions] B --> D[Edges/Links] B --> E[Turns] A --> F[Properties] F --> G[Connectivity] F --> H[Flow Direction] F --> I[Impedance/Cost] F --> J[Capacity]
 ```
  - **Nodes**: Junctions where multiple edges meet - **Edges**: Connections between nodes with properties - **Turn**: Restrictions or costs for moving between edges Types of networks: - **Geometric Networks**: Represent water, electrical, or other utility systems - **Transportation Networks**: Roads, railways, transit systems - **Hydrological Networks**: River systems and watersheds Use cases: - Routing and navigation - Network analysis (shortest path, closest facility) - Flow modeling and capacity analysis - Service area delineation ## Object-Based Models Object-based models organize spatial data as discrete objects with properties, behaviors, and relationships.
-```
-mermaid graph TD A[Object-Based Model] --> B[Features] B --> C[Geometry] B --> D[Attributes] B --> E[Behavior] A --> F[Relationships] F --> G[Inheritance] F --> H[Association] F --> I[Aggregation]
+```mermaid
+graph TD A[Object-Based Model] --> B[Features] B --> C[Geometry] B --> D[Attributes] B --> E[Behavior] A --> F[Relationships] F --> G[Inheritance] F --> H[Association] F --> I[Aggregation]
 ```
  Key concepts: - **Encapsulation**: Objects combine data and functionality - **Inheritance**: Objects can inherit properties from parent classes - **Polymorphism**: Different implementations for different object types Examples: - **OGC Simple Features**: Standard object model for spatial data - **ArcGIS Geodatabase**: Esri's object-based data storage model - **Oracle Spatial**: Object-relational spatial database ## Voxel Data Model The voxel data model extends the raster concept to 3D space, representing data as a 3D grid of volume elements.
-```
-mermaid graph TD A[Voxel Model] --> B[3D Grid] B --> C[Regular 3D Cells] B --> D[X,Y,Z Dimensions] A --> E[Properties] E --> F[Value per Voxel] E --> G[Resolution] E --> H[Extent]
+```mermaid
+graph TD A[Voxel Model] --> B[3D Grid] B --> C[Regular 3D Cells] B --> D[X,Y,Z Dimensions] A --> E[Properties] E --> F[Value per Voxel] E --> G[Resolution] E --> H[Extent]
 ```
  Applications: - Geological modeling - Atmospheric and oceanographic data - Medical imaging - 3D visualization of subsurface features ## Point Cloud Data Model Point clouds are collections of 3D points, often generated by LiDAR or photogrammetry.
-```
-mermaid graph TD A[Point Cloud] --> B[Components] B --> C[3D Points] B --> D[Attributes] A --> E[Organization] E --> F[Unstructured] E --> G[Octree] E --> H[KD-tree]
+```mermaid
+graph TD A[Point Cloud] --> B[Components] B --> C[3D Points] B --> D[Attributes] A --> E[Organization] E --> F[Unstructured] E --> G[Octree] E --> H[KD-tree]
 ```
  Each point typically includes: - X, Y, Z coordinates - Intensity/return value - Classification - RGB color (in some cases) - Time stamp Common formats: - LAS/LAZ (industry standard) - E57 (for 3D imaging data) - PLY, XYZ, PTS (simpler formats) ## Comparison of Spatial Data Models
-```
-mermaid graph TD A[Model Comparison] --> B[Representation Fidelity] A --> C[Storage Efficiency] A --> D[Processing Speed] A --> E[Analytical Capabilities] A --> F[Scale Dependency]
+```mermaid
+graph TD A[Model Comparison] --> B[Representation Fidelity] A --> C[Storage Efficiency] A --> D[Processing Speed] A --> E[Analytical Capabilities] A --> F[Scale Dependency]
 ```
  | Aspect | Vector | Raster | TIN | Network | Point Cloud | |--------|--------|--------|-----|---------|-------------| | Best for | Discrete features | Continuous phenomena | Terrain with variable detail | Connected systems | 3D surface capture | | Storage Efficiency | High for sparse data | Lower (fixed resolution) | Moderate | High | low | | Analysis Capabilities | Topology, networks | Map algebra, surface analysis | 3D analysis, visibility | Routing, allocation | 3D surface measurement | | Scale Dependency | Less scale-dependent | Resolution-dependent | Adaptive resolution | Moderate | Resolution-dependent | | Visualization | Crisp boundaries | Pixelated at high zoom | Smooth surfaces | Network diagrams | Realistic 3D scenes | ## Data Model Integration GIS often combines multiple data models: - **Hybrid Models**: Combining vector and raster for different analysis - **Multi-resolution Models**: Different detail levels for different scales - **Integrated Databases**: Storing multiple data types in a single system
-```
-mermaid graph TD A[Integrated System] --> B[Vector Layer] A --> C[Raster Layer] A --> D[Network Layer] A --> E[TIN Layer] A --> F[Point Cloud] B <--> C B <--> D C <--> E E <--> F
+```mermaid
+graph TD A[Integrated System] --> B[Vector Layer] A --> C[Raster Layer] A --> D[Network Layer] A --> E[TIN Layer] A --> F[Point Cloud] B <--> C B <--> D C <--> E E <--> F
 ```
  ## Practical Considerations ### Model Selection Criteria
-```
-mermaid flowchart TD A[Data Model Selection] --> B{Type of Phenomenon?} B -->|Discrete| C[Vector] B -->|Continuous| D{Detail Requirements?} D -->|Uniform| E[Raster] D -->|Variable| F[TIN] A --> G{Analysis Needs?} G -->|Network Analysis| H[Network] G -->|Surface Analysis| I[Raster or TIN] G -->|Feature Relationships| J[Vector with Topology] A --> K{Scale/Resolution?} K -->|Multi-scale| L[Vector or TIN] K -->|Fixed Scale| M[Raster or Vector]
+```mermaid
+flowchart TD A[Data Model Selection] --> B{Type of Phenomenon?} B -->|Discrete| C[Vector] B -->|Continuous| D{Detail Requirements?} D -->|Uniform| E[Raster] D -->|Variable| F[TIN] A --> G{Analysis Needs?} G -->|Network Analysis| H[Network] G -->|Surface Analysis| I[Raster or TIN] G -->|Feature Relationships| J[Vector with Topology] A --> K{Scale/Resolution?} K -->|Multi-scale| L[Vector or TIN] K -->|Fixed Scale| M[Raster or Vector]
 ```
  Factors to consider when selecting a data model: 1. Nature of the phenomena being represented 2. Analysis requirements 3. Data volume and storage constraints 4. Visualization requirements 5. Performance requirements ### Code Example: Working with Different Data Models in Python
 ```

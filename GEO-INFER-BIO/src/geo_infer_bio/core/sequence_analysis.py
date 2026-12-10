@@ -26,9 +26,7 @@ class SequenceAnalyzer:
         self.visualizer = BioVisualizer()
         self.codon_table = CodonTable.standard_dna_table
 
-    def load_sequence(
-        self, file_path: str, format: str = "fasta"
-    ) -> SeqRecord | list[SeqRecord]:
+    def load_sequence(self, file_path: str, format: str = "fasta") -> list[SeqRecord]:
         """
         Load sequence data from a file.
 
@@ -37,7 +35,7 @@ class SequenceAnalyzer:
             format: File format (default: "fasta")
 
         Returns:
-            Sequence record(s) from the file
+            list[SeqRecord]: Sequence records parsed from the file.
         """
         with open(file_path, encoding="utf-8") as handle:
             return list(SeqIO.parse(handle, format))

@@ -62,8 +62,8 @@ source and validator are authoritative; open a documentation issue.
 
 A module documentation template is available at
 [module_readme_template.md](module_readme_template.md). The template covers:
-overview, key concepts, core features, API reference, use cases, integration,
-troubleshooting, performance, and related documentation.
+Overview, Key Capabilities, Quick Start, Core Components, Integration, API
+Reference, Configuration, Testing, Documentation Hub, and License.
 
 ## Content Guidelines
 

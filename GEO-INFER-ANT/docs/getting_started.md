@@ -36,6 +36,7 @@ Optional dependencies for full integration:
 - `geo_infer_space` -- H3 spatial indexing (v4 API)
 - `geo_infer_act` -- Active Inference decision-making
 - `geo_infer_agent` -- Agent lifecycle management
+- `geo_infer_math` -- Shared mathematical and statistical utilities
 
 The module operates in standalone mode when optional dependencies are unavailable, falling back to distance-based calculations instead of H3 indexing and rule-based decisions instead of Active Inference.
 

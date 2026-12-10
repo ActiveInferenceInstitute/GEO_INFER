@@ -35,16 +35,22 @@ class LoggingConfig(BaseModel):
 
 
 class MonitoringConfig(BaseModel):
-    """Monitoring configuration."""
+    """Monitoring configuration.
+
+    ``/metrics`` is served on the API port (``service.port``); ``metrics_port``
+    mirrors that port rather than opening a separate listener.
+    """
 
     enabled: bool = Field(default=True, description="Enable monitoring")
-    metrics_port: int = Field(default=9090, description="Metrics server port")
+    metrics_port: int = Field(
+        default=8000, description="Metrics port (served on the API port)"
+    )
     metrics_path: str = Field(default="/metrics", description="Metrics endpoint path")
 
     @field_validator("metrics_port")
     @classmethod
     def validate_metrics_port(cls, v: int) -> int:
-        """Validate metrics port."""
+        """Validate the metrics port (served on the API port)."""
         if not 1 <= v <= 65535:
             raise ValueError("Port must be between 1 and 65535")
         return v

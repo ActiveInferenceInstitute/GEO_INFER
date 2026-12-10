@@ -1,6 +1,6 @@
 # GEO-INFER-ANT API Reference
 
-Complete class and method reference for the GEO-INFER-ANT swarm intelligence module.
+Core class and method reference for the GEO-INFER-ANT swarm intelligence module.
 
 ---
 
@@ -337,6 +337,9 @@ class SimulationResults:
 Information trace left by agents in the digital environment.
 
 ```python
+from dataclasses import dataclass, field
+from datetime import datetime
+
 @dataclass
 class DigitalTrace:
     trace_id: str
@@ -344,7 +347,7 @@ class DigitalTrace:
     information_type: str
     content: Dict[str, Any]
     location: Optional[np.ndarray] = None
-    timestamp: datetime
+    timestamp: datetime = field(default_factory=datetime.now)
     visibility_scope: str = 'public'
     persistence_duration: float = 3600.0
     credibility_score: float = 1.0

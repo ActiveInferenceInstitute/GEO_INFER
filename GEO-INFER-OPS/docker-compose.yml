@@ -8,8 +8,7 @@ services:
     image: geo-infer-ops:latest
     container_name: geo-infer-ops
     ports:
-      - "8000:8000"  # API port
-      - "9090:9090"  # Prometheus metrics
+      - "8000:8000"  # API port (also serves /metrics)
     volumes:
       - ./config:/app/config
       - ./logs:/app/logs

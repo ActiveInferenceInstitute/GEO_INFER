@@ -68,7 +68,7 @@ def test_monitoring_config():
     """Test MonitoringConfig creation and defaults."""
     config = MonitoringConfig()
     assert config.enabled is True
-    assert config.metrics_port == 9090
+    assert config.metrics_port == 8000
     assert config.metrics_path == "/metrics"
 
     config = MonitoringConfig(enabled=False, metrics_port=9091, metrics_path="/test")
@@ -172,7 +172,7 @@ def test_config_defaults():
 
     assert isinstance(config.monitoring, MonitoringConfig)
     assert config.monitoring.enabled is True
-    assert config.monitoring.metrics_port == 9090
+    assert config.monitoring.metrics_port == 8000
 
     assert isinstance(config.testing, OpsTestingConfig)
     assert config.testing.coverage_threshold == 95.0

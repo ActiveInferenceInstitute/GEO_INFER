@@ -77,7 +77,7 @@ gen = GenerativeMap.from_elevation(
 
 ## Data Flow
 
-1. **Input**: GeoJSON, Shapefiles, Rasters
+1. **Input**: GeoJSON, Rasters; shapefiles by constructing GeoArt from a GeoDataFrame
 2. **Transform**: Project, simplify, clip
 3. **Style**: Apply colors, strokes, fills
 4. **Render**: Generate pixels/vectors
