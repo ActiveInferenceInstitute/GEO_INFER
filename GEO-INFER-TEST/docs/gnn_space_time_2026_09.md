@@ -132,6 +132,14 @@ decision, never automatic:
    result and the [paired interchange receipts](gate.md#gnn-companion-conformance)
    for both GEO Python versions on the PR. The JSON pin path triggers the
    paired workflow when it is enabled.
+5. Refresh the Cascadia fixtures from the new pin with
+   `--refresh-fixtures` as described in
+   [The pinned GNN release](../../GEO-INFER-ACT/docs/cascadia_river_homing.md#the-pinned-gnn-release).
+   `examples/cascadia/local_check.py` fails its `gnn_provenance` stage, and the
+   dashboard's pin check reports a mismatch, while
+   `data/smith_river_homing.export.json` records another revision. Consumers
+   that copy that export record, such as a proof slice, carry the earlier
+   revision until they are refreshed too.
 
 ## Publication receipt
 
