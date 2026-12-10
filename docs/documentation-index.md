@@ -10,6 +10,8 @@ ownership.
 - [Agent operating contract](../AGENTS.md)
 - [Repository development and release procedures](development/README.md)
 - [Guides by workflow](guides/README.md)
+- [Worked examples](examples/README.md), including
+  [Homeward: simulation and active inference](examples/homeward/README.md)
 - [Manuscript generation and evidence](manuscript/README.md)
 
 ## Central documentation hub

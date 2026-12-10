@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `docs/examples/` holds one folder of short, numbered pages per runnable
+  example. `docs/examples/homeward/` explains the Homeward simulation in thirteen
+  pages: the scenario and its reference run, the river network and H3 cells, the
+  generative model (A, B, C, D, E), the closed loop, how active inference is used
+  (belief update, free energy, expected free energy as risk plus ambiguity, the
+  habit prior and action choice, with what is not used), GNN provenance, the
+  output files and dashboard, verification, the retained seed study, extension
+  patterns, a glossary and the agent runbook. The model and active-inference
+  pages carry Python examples that `validate_doc_examples.py` runs, and
+  `tests/integration/test_homeward_docs.py` ties the pages' links, paths, flags
+  and reference numbers to the example.
+- The Homeward dashboard has a Journey section (the kind of water the true fish
+  was in, stage by stage, with the lower-bound, natal-stream and home marks) and
+  a How the fish decides section (a static figure of the six-move loop with a
+  numbered explanation whose counts come from the model). The seed-study table
+  now says what each condition changes (`CONDITION_NOTES`, checked against
+  `condition_parameters`) and defines the identity gap and decision margin;
+  overlapping event labels on the charts move up a row.
 - The Homeward dashboard explains its own terms in a collapsed glossary (belief,
   free energy, expected free energy with risk and ambiguity, light cone, lower
   bound, H3, GNN). `AGENT_PROMPT.md` checks the installed uv against the
