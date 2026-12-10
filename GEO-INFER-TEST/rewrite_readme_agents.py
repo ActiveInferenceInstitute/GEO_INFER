@@ -1021,7 +1021,9 @@ See [GNN interchange](docs/gnn_interchange.md) for released producer commands.
 - `examples/cascadia/local_check.py` runs the example and its checks in one
   command and can serve an offline results page,
   `examples/cascadia/homeward_dashboard.py`, on 127.0.0.1 with `--serve`. See
-  `docs/cascadia_river_homing.md` and `docs/cascadia_dashboard.md`.
+  `docs/cascadia_river_homing.md` and `docs/cascadia_dashboard.md`. To have a
+  coding agent set it up and run it end to end, give it the prompt in
+  `examples/cascadia/AGENT_PROMPT.md`.
 - `geo_infer_act.core.efe_decomposition` evaluates risk and ambiguity and the
   exact relation to pymdp @PYMDP@'s score; see `docs/cascadia_river_homing.md`.
 - `examples/cascadia/cascadia_study.py` compares declared seed grids under

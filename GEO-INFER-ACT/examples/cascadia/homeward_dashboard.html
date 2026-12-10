@@ -129,6 +129,9 @@ button {
 }
 button:hover { border-color: var(--ink-3); }
 button[data-playing="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.gloss { margin: 12px 0 0; }
+.gloss dt { color: var(--ink); font-weight: 600; margin-top: 10px; }
+.gloss dd { margin: 2px 0 0; color: var(--ink-2); max-width: 70ch; }
 .render-error { border: 1px solid var(--bad); border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; }
 .slider { flex: 1 1 200px; display: grid; gap: 2px; min-width: 160px; }
 .btns { display: flex; gap: 8px; }
@@ -424,6 +427,25 @@ footer { border-top: 1px solid var(--line); padding: 16px 0 32px; color: var(--i
     <div><h3>Shown by this run</h3><ul id="scope-yes"></ul></div>
     <div><h3>Not established</h3><ul id="scope-no"></ul></div>
   </div>
+  <details><summary>How to read the terms on this page</summary>
+    <dl class="gloss">
+      <dt>Belief, prior, posterior</dt>
+      <dd>The fish never observes its cell. Its belief is a probability for each cell. The prior is the belief before a step's cue, the posterior after it.</dd>
+      <dt>Cue</dt>
+      <dd>What the fish senses at a step: a habitat reading (marine, estuary, river or creek) and a natal-odor reading (none, faint or strong), both noisy; the 12 combinations are the model's cues.</dd>
+      <dt>Free energy (nats)</dt>
+      <dd>How surprising the cue was under the model's prediction; here the negative log evidence of the cue. A large value marks a step where the cue disagreed with what the fish expected.</dd>
+      <dt>Expected free energy, risk, ambiguity</dt>
+      <dd>The score of a candidate action, one step ahead. Risk is how far its predicted cues fall from the preferred ones, and ambiguity is how uninformative those cues are about the cell. Lower totals give an action more probability. The run checks that pymdp's score equals risk plus ambiguity computed independently.</dd>
+      <dt>Prior light cone</dt>
+      <dd>The cells that can hold prior belief at step k, given where the fish starts and that it moves at most one edge per step. Prior belief outside it would break that rule; the checks require none.</dd>
+      <dt>Proven lower bound</dt>
+      <dd>The fewest steps any path along the network needs to reach home, recomputed here from the saved network. A fish that must infer its position is expected to take longer.</dd>
+      <dt>H3 cell, GNN</dt>
+      <dd>An H3 cell is one hexagon of a global grid; each cell of the model is a real one. GNN (Generalized Notation Notation) is the text specification the model is compiled from; its tag and revision are in the software chips.</dd>
+    </dl>
+    <p class="hint">Next: the retained seed study and how to vary a run are described in <code>GEO-INFER-ACT/docs/cascadia_river_homing.md</code>, and this page in <code>GEO-INFER-ACT/docs/cascadia_dashboard.md</code>.</p>
+  </details>
 </section>
 
 </div>

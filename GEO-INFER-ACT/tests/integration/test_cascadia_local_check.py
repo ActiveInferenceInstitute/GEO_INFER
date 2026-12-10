@@ -671,6 +671,14 @@ def _prompt_block() -> str:
     return text[start : text.index("\n````", start)]
 
 
+def test_agent_prompt_short_form_names_the_real_file():
+    text = PROMPT.read_text(encoding="utf-8")
+    url = re.search(r"https://raw\.githubusercontent\.com/\S+AGENT_PROMPT\.md", text)
+    assert url is not None
+    path = url.group(0).split("/GEO_INFER/main/", 1)[1]
+    assert (ROOT / path) == PROMPT
+
+
 def test_agent_prompt_commands_match_the_repository(local_check):
     """Every path, flag, extra and expected number in the prompt is real and current."""
     import tomllib
@@ -693,6 +701,9 @@ def test_agent_prompt_commands_match_the_repository(local_check):
     pinned_uv = tomllib.loads((ROOT / "uv.toml").read_text("utf-8"))["required-version"]
     assert pinned_uv.startswith("==")
     assert f"https://astral.sh/uv/{pinned_uv[2:]}/install.sh" in prompt
+    assert set(re.findall(r"astral\.sh/uv/([\d.]+)/install", prompt)) == {pinned_uv[2:]}
+    assert set(re.findall(r"==([\d.]+)", PROMPT.read_text("utf-8"))) == {pinned_uv[2:]}
+    assert f"`uv --version` prints {pinned_uv[2:]}" in prompt
     assert "astral.sh/uv/install.sh" not in prompt
     extras_in_install = set(re.findall(r"--extra (\w+)", local_check.INSTALL_COMMAND))
     assert extras_in_install <= extras
