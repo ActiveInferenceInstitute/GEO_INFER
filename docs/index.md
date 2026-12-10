@@ -14,6 +14,8 @@ reference, verification, or manuscript material.
 
 - [Homeward: simulation and active inference](examples/homeward/README.md), the
   Cascadia salmon-homing example explained page by page
+- [Flood-warning decisions](guides/flood-warning-zones.md), including the
+  costs of shared zone policies and paid gauge-cell lookup
 - [All examples](examples/README.md)
 
 ## Central documentation hub

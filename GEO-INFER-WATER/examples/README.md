@@ -7,6 +7,7 @@ Examples workspace within `GEO-INFER-WATER`.
 - `__init__.py`
 - `basic_water_analysis.py`
 - `flood_warning_zones.py`
+- `price_cell_location.py`
 - `water_quality_monitoring.py`
 
 ## Public Interface
@@ -19,6 +20,10 @@ Examples workspace within `GEO-INFER-WATER`.
 - `flood_warning_zones.py:pooling_curve` (function)
 - `flood_warning_zones.py:save_figure` (function)
 - `flood_warning_zones.py:main` (function)
+- `price_cell_location.py:RefinementChoice` (class)
+- `price_cell_location.py:choose_refinements` (function)
+- `price_cell_location.py:main` (function)
+- `price_cell_location.py:save_price_figure` (function)
 - `water_quality_monitoring.py:main` (function)
 
 ## Module Metadata
