@@ -18,6 +18,7 @@ Integration workspace within `GEO-INFER-ACT`.
 - `test_cascadia_study_design.py`
 - `test_gnn_model_mismatch.py`
 - `test_h3_example_smoke.py`
+- `test_homeward_docs.py`
 - `test_integration.py`
 - `test_model_matrix.py`
 - `test_model_pair_explorer.py`

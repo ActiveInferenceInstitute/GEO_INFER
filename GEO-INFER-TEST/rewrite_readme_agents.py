@@ -393,6 +393,8 @@ REPOSITORY_DOC_HUBS: dict[str, str] = {
   with GNN. [Guides](guides/README.md)
 - Find a module's package, implementation guide and supported interfaces.
   [Reference](reference/README.md)
+- Follow a runnable example from its scenario through its model to its
+  verification. [Examples](examples/README.md)
 - Validate documentation and source, contribute, or prepare a release.
   [Development](development/README.md)
 - Reproduce the framework manuscript and inspect research provenance.
@@ -410,6 +412,70 @@ contracts. Each module owns its own implementation and operational README.
 - [Run a first SPACE → ACT analysis](../../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
 - [Exchange models with GNN and find FEP_Formal evidence](gnn-interoperability.md)
 - [Locate the research artifact and manuscript render workflows](research-workflow.md)
+""",
+    "docs/examples": """# GEO-INFER worked examples
+
+Each folder documents one runnable example in short, numbered pages: the
+scenario, the model, how active inference is used, how to run it, what it writes,
+how it is verified and how to extend it. The pages summarize and link the
+module reference instead of repeating it.
+
+- Homeward: an adult salmon infers its position and homes up the lower Smith
+  River from noisy habitat and odor cues. [Homeward](homeward/README.md)
+
+To add an example, follow
+[Extending Homeward and writing your own example](homeward/11-extending-and-experiments.md).
+""",
+    "docs/examples/homeward": """# Homeward: simulation and active inference
+
+Homeward is the Cascadia river-homing example in `GEO-INFER-ACT`: an adult
+salmon returns from the Pacific up the lower Smith River toward its natal
+stream, Rowdy Creek. It never observes its position, only a noisy habitat cue
+and a noisy odor cue, so it infers where it is and acts on that belief. The
+habitat and odor rules are declared assumptions, not parameters fitted to fish
+telemetry. These pages explain the simulation and how active inference is used
+in it. The exhaustive reference stays in
+[`GEO-INFER-ACT/docs`](../../../GEO-INFER-ACT/docs/cascadia_river_homing.md).
+
+## Pages
+
+1. [Homeward at a glance](01-overview.md): the scenario, what is real and what
+   is assumed, the reference run, and what is not claimed.
+2. [Run Homeward and read its results](02-quickstart.md): requirements, the
+   one-prompt and manual routes, outputs, exit codes.
+3. [The river network and its H3 cells](03-river-network-and-h3.md): geometry,
+   roles, landmarks, adjacency, light cone and lower bound.
+4. [The generative model: states, cues, actions and matrices](04-generative-model.md):
+   A, B, C, D and E, with a runnable check against the committed fixtures.
+5. [The closed simulation loop](05-simulation-loop.md): what the world and the
+   agent do at each step, and a walk-through of the reference trajectory.
+6. [How active inference is used](06-active-inference-in-homeward.md): belief
+   update, free energy, expected free energy, habit prior, action choice, what
+   is not used, with a runnable worked step.
+7. [GNN specification, export and provenance](07-gnn-and-provenance.md): the
+   notation, the pinned release and the digests a run records.
+8. [Output files and the results dashboard](08-outputs-and-dashboard.md): every
+   file a run writes and a section-by-section reading guide to the dashboard.
+9. [Verification: checks, tests and gates](09-verification-and-tests.md): what
+   is recomputed, tested and gated, and what none of it proves.
+10. [The retained seed study](10-seed-study.md): three conditions on eight
+    seeds, as recorded.
+11. [Extending Homeward and writing your own example](11-extending-and-experiments.md):
+    safe variations and the pattern for a new example.
+12. [Glossary, FAQ and references](12-glossary-faq-references.md)
+13. [The one-prompt agent runbook](13-agent-runbook.md): why each step of the
+    agent prompt exists.
+
+## Reading paths
+
+- To understand the results page you just opened: 1, 5, 8, then 6.
+- To learn how active inference is used: 4, 6, 5, then 10.
+- To reproduce or modify the run: 2, 3, 4, 9, then 11.
+- To hand the example to an agent: 2, 13, then 9.
+
+[Run it with one prompt](../../../GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md) ·
+[ACT module reference](../../../GEO-INFER-ACT/docs/cascadia_river_homing.md) ·
+[Dashboard reference](../../../GEO-INFER-ACT/docs/cascadia_dashboard.md)
 """,
     "docs/reference": """# GEO-INFER reference
 
@@ -489,6 +555,9 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve
 - Full method, limits, study design and cross-repository ownership:
   [`docs/cascadia_river_homing.md`](../../docs/cascadia_river_homing.md); the
   results page: [`docs/cascadia_dashboard.md`](../../docs/cascadia_dashboard.md).
+- A page-by-page walk-through of the simulation, the generative model and how
+  active inference is used:
+  [`docs/examples/homeward`](../../../docs/examples/homeward/README.md).
 """,
     "GEO-INFER-ACT/tests/integration": """
 ## Cascadia river-homing tests

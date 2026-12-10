@@ -116,8 +116,14 @@ and say what you could not verify.
      between pymdp and the exact risk-plus-ambiguity identity (expected below
      1e-5); the light-cone violation list (expected empty); the GNN tag and
      revision, and whether gnn_pin.matches is true.
+     The journey: the kind of water the true fish was in, stage by stage (sea,
+     main stem, natal stream), with the steps at which it left the sea, entered
+     the natal stream and reached home (closed_loop.json and domain.json).
      Typed H3 network map: the cells of the lower Smith River coloured by role,
      and that the step slider moves the fish's belief and true position.
+     How the fish decides, one step at a time: the six moves in your own words
+     (cell, cue, belief update, expected-free-energy scoring, habit prior,
+     action).
      Belief, free energy and expected free energy over time: how the posterior on
      home and the free energy move (diagnostics.json), and the action counts
      (summary.json).
@@ -129,6 +135,9 @@ and say what you could not verify.
      Files in the run directory: that they are listed with SHA-256 digests and
      whether any digest mismatched.
      What this does and does not establish: restate it in your own words.
+   - where to read more: docs/examples/homeward/README.md inside the clone, the
+     step-by-step account of the simulation and of how active inference is used
+     in it;
    - how to stop the server: kill $(cat cascadia_outputs/server.pid), after which
      its log shows STOPPED (leave it running unless asked to stop it; if the
      server was ever killed with kill -9, the pid file is stale: check with

@@ -102,6 +102,40 @@ FIGURE_CAPTIONS = {
     "light_cone.png": "Cells the prior may reach at each step, against the belief.",
 }
 
+# What each seed-study condition changes, in the words of
+# ``geo_infer_act.models.river_homing_study.condition_parameters``. The
+# ``parameter`` is the RiverHomingParameters field the condition replaces; a test
+# recomputes it from that function, so the notes cannot drift from the code.
+CONDITION_NOTES: dict[str, dict[str, str | None]] = {
+    "reference": {
+        "parameter": None,
+        "changes": "Nothing",
+        "summary": (
+            "The model as specified: the habit prior E favours upstream, and "
+            "the reported odor depends on the true odor."
+        ),
+    },
+    "uniform_habit": {
+        "parameter": "habit",
+        "changes": "E, the habit prior over actions",
+        "summary": (
+            "All four actions get habit prior 1/4, so the fish has no built-in "
+            "preference for swimming upstream. Cues, movement and preferences "
+            "are unchanged."
+        ),
+    },
+    "uninformative_odor": {
+        "parameter": "odor_likelihood",
+        "changes": "The odor likelihood inside A",
+        "summary": (
+            "Every true odor reports none, faint and strong with probability "
+            "1/2, 1/4 and 1/4, so the odor reading says nothing about where "
+            "the fish is. The habitat reading, movement and preferences are "
+            "unchanged."
+        ),
+    },
+}
+
 MAP_UNITS_PER_DEGREE = 10_000.0
 MAP_PADDING = 8.0
 
@@ -803,6 +837,11 @@ def project_study(
         "summary_file": summary_path.name,
         "manifest_file": manifest_path.name if manifest else None,
         "rows": rows,
+        "condition_notes": {
+            str(row["condition"]): dict(CONDITION_NOTES[str(row["condition"])])
+            for row in rows
+            if str(row.get("condition")) in CONDITION_NOTES
+        },
         "design": {
             "conditions": design.get("conditions"),
             "seeds": design.get("seeds"),

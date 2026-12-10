@@ -10,6 +10,12 @@ reference, verification, or manuscript material.
 - [Contribution rules and release gates](development/README.md)
 - [Open task and backlog ledger](../TODO.md)
 
+## Worked examples
+
+- [Homeward: simulation and active inference](examples/homeward/README.md), the
+  Cascadia salmon-homing example explained page by page
+- [All examples](examples/README.md)
+
 ## Central documentation hub
 
 The INTRA module maintains the framework guide, architecture, integration

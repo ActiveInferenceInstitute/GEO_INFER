@@ -81,5 +81,7 @@
   "GEO-INFER-INTRA/docs/temporal_analysis_guide.md",
   "GEO-INFER-INTRA/docs/user_guide/active_inference_principles.md",
   "GEO-INFER-INTRA/docs/user_guide/cookbook.md",
-  "GEO-INFER-MATH/docs/channel_capacity.md"
+  "GEO-INFER-MATH/docs/channel_capacity.md",
+  "docs/examples/homeward/04-generative-model.md",
+  "docs/examples/homeward/06-active-inference-in-homeward.md"
 ]

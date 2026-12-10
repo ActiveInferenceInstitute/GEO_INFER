@@ -425,6 +425,13 @@ observations under each condition. `--seeds`, `--steps`, `--agent-seed` and
 empty grids, out-of-range integers and designs above 8,192 observed steps are
 rejected before creating output.
 
+Only the process seed changes a trajectory. The agent seed is recorded in every
+artifact and passed to JAX as `agent_seed + step`, but pymdp's action selection
+is deterministic here (the `run_pymdp_step` default), so the key is never read:
+agent seeds 0 and 5 gave the same true cells, cues and actions. The
+[closed simulation loop](../../docs/examples/homeward/05-simulation-loop.md)
+page shows the check.
+
 For portable configuration, pass
 `--design GEO-INFER-ACT/examples/cascadia/study_design.json`. This tracked JSON
 declares the same eight seeds, three conditions, 48 observations and agent seed

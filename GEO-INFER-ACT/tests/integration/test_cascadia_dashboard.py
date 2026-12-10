@@ -257,7 +257,9 @@ def test_page_has_every_section_in_order(page: str) -> None:
     sections = re.findall(r'<section class="card" id="([a-z]+)"', page)
     assert sections == [
         "verdict",
+        "journey",
         "map",
+        "loop",
         "series",
         "checks",
         "model",
@@ -946,3 +948,87 @@ def test_a_render_failure_is_shown_and_does_not_blank_the_page(page: str) -> Non
     assert "function guard(name, fn)" in page
     assert "class: 'render-error', role: 'alert'" in page
     assert "failures ? 'partial' : 'true'" in page
+
+
+def test_decision_loop_diagram_is_a_labelled_static_figure(page: str) -> None:
+    """The loop is inline SVG with a title and description, six numbered boxes and no URL."""
+    section = page[page.index('id="loop"') : page.index('id="series"')]
+    svg = section[section.index("<svg") : section.index("</svg>")]
+    assert 'role="img"' in svg and 'aria-labelledby="loop-title loop-desc"' in svg
+    assert '<title id="loop-title">' in svg and '<desc id="loop-desc">' in svg
+    assert len(re.findall(r'class="lp-n"', svg)) == 6
+    assert "http" not in svg and "<script" not in svg
+    for term in ("Update the belief", "Score each action", "habit prior E"):
+        assert term in svg
+    # The numbers in the words beside it come from the model data, never the figure.
+    words = re.sub(r"<[^>]+>", " ", svg)
+    assert not re.search(r"\b(26|12|48)\b", words)
+    assert 'id="loop-list"' in section
+
+
+def test_journey_roles_are_all_styled_by_the_page(page: str) -> None:
+    """Every kind of water the true fish can occupy has a colour in the page's table."""
+    styled = set(re.findall(r"^\s{2}(\w+): \{ name: '", page, flags=re.M))
+    data = embedded(page)
+    roles = {data["network"]["cells"][i]["role"] for i in data["steps"]["true_state"]}
+    assert roles and roles <= styled
+    assert "function journeyLegs()" in page and 'id="journey-list"' in page
+
+
+def test_chart_event_labels_move_up_a_row_instead_of_overlapping(page: str) -> None:
+    assert "const labelRows = []" in page and "e.row = row" in page
+
+
+def test_condition_notes_are_exactly_what_the_study_code_changes(
+    page: str, dashboard: Any
+) -> None:
+    """Each note names the parameter ``condition_parameters`` replaces, and its values."""
+    from geo_infer_act.models.river_homing import RiverHomingParameters  # noqa: PLC0415
+    from geo_infer_act.models.river_homing_study import (  # noqa: PLC0415
+        Condition,
+        condition_parameters,
+    )
+
+    reference = RiverHomingParameters()
+    assert set(dashboard.CONDITION_NOTES) == {
+        condition.value for condition in Condition
+    }
+    for condition in Condition:
+        changed = condition_parameters(reference, condition)
+        fields = [
+            name
+            for name in reference.__dataclass_fields__
+            if getattr(changed, name) != getattr(reference, name)
+        ]
+        note = dashboard.CONDITION_NOTES[condition.value]
+        assert fields == ([note["parameter"]] if note["parameter"] else [])
+    habit = condition_parameters(reference, Condition.UNIFORM_HABIT).habit
+    assert {str(value) for value in habit} == {"1/4"}
+    assert "habit prior 1/4" in dashboard.CONDITION_NOTES["uniform_habit"]["summary"]
+    odor = condition_parameters(reference, Condition.UNINFORMATIVE_ODOR).odor_likelihood
+    assert {tuple(str(v) for v in row) for row in odor} == {("1/2", "1/4", "1/4")}
+    assert (
+        "1/2, 1/4 and 1/4" in dashboard.CONDITION_NOTES["uninformative_odor"]["summary"]
+    )
+    study = embedded(page)["study"]
+    assert set(study["condition_notes"]) == {row["condition"] for row in study["rows"]}
+
+
+def test_a_condition_without_a_note_is_listed_without_one(
+    dashboard: Any, tmp_path: Path
+) -> None:
+    summary = read_json(dashboard.DEFAULT_STUDY_SUMMARY)
+    summary.append({**summary[0], "condition": "invented_condition"})
+    path = tmp_path / "invented_summary.json"
+    path.write_text(json.dumps(summary), encoding="utf-8")
+    study = dashboard.project_study(path, required=True)
+    assert "invented_condition" in {row["condition"] for row in study["rows"]}
+    assert "invented_condition" not in study["condition_notes"]
+    assert "reference" in study["condition_notes"]
+
+
+def test_the_glossary_points_to_a_real_docs_page(page: str) -> None:
+    """The one path the page names for the full walk-through exists in the repository."""
+    pointer = "docs/examples/homeward/README.md"
+    assert pointer in page
+    assert (EXAMPLE.parents[2] / pointer).is_file()
