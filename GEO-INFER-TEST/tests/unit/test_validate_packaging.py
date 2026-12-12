@@ -275,6 +275,23 @@ def _make_test_parity_module(tmp_path: Path, pyproject_extra: str) -> Path:
 WORKSPACE_PACKAGES = frozenset({"geo_infer_math", "geo_infer_sample"})
 
 
+def test_import_parity_maps_paho_without_installed_metadata(tmp_path, monkeypatch):
+    packaging = load_packaging_module()
+    monkeypatch.setattr(packaging, "_INSTALLED_ROOT_DISTRIBUTIONS", {})
+    module_dir = _make_test_parity_module(tmp_path, "")
+    (module_dir / "src" / "geo_infer_sample" / "ingestion.py").write_text(
+        "import paho.mqtt.client as mqtt\n", encoding="utf-8"
+    )
+    report = packaging.ContractReport()
+    packaging.validate_import_parity(
+        module_dir,
+        {"project": {"dependencies": ["paho-mqtt>=1.6.0"]}},
+        report,
+        WORKSPACE_PACKAGES,
+    )
+    assert report.errors == []
+
+
 def test_pyproject_group_names_resolves_include_group():
     packaging = load_packaging_module()
     pyproject = {
