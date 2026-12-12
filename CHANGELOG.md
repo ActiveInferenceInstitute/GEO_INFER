@@ -232,7 +232,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MLflow is only used by GEO-INFER-AI's `mlops` extra. That module's 221 tests,
   15 of them MLflow tests, pass on 3.18.0, as do all 45 integration suites.
 
-## [0.5.1] - 2026-12-01
+## [0.5.1] - 2026-12-01 (publication pending)
+
+[PR #160](https://github.com/ActiveInferenceInstitute/GEO_INFER/pull/160) prepared the version metadata on this date.
+The comparison ends at that merge. [Unreleased] covers later changes on
+`main`. The latest published packages are [v0.5.0](https://github.com/ActiveInferenceInstitute/GEO_INFER/releases/tag/v0.5.0).
 
 ### Changed
 
@@ -1597,7 +1601,7 @@ pass at that SHA.
 
 | Version | Date | Description |
 |---------|------|-------------|
-| 0.5.1 | 2026-12-01 | NumPy 2 support: BAYES drops `numpy<2`, caps `arviz<1` |
+| 0.5.1 (pending) | 2026-12-01 | NumPy 2 support: BAYES drops `numpy<2`, caps `arviz<1` |
 | 0.5.0 | 2026-11-30 | AGPL-3.0-only relicensing |
 | 0.4.0 | 2026-10-25 | Versioned GNN/FEP integration and qualified fleet release |
 | 0.3.0 | 2026-09-17 | Per-module manuscript catalog wave |
@@ -1609,8 +1613,8 @@ pass at that SHA.
 
 [0.2.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.1.0...v0.2.0
 [0.2.1]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.2.0...v0.2.1
-[Unreleased]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.5.1...HEAD
-[0.5.1]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.5.0...v0.5.1
+[Unreleased]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/de3c75a62cab8d49993cf4af54b3de47556a729f...main
+[0.5.1]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.5.0...de3c75a62cab8d49993cf4af54b3de47556a729f
 [0.5.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ActiveInferenceInstitute/GEO_INFER/compare/v0.2.1...v0.3.0
