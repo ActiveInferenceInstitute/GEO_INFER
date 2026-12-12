@@ -531,6 +531,7 @@ IMPORT_ROOT_ALIASES = {
     "strawberry": "strawberry-graphql",
     "_pytest": "pytest",
     "pymdp": "inferactively-pymdp",
+    "paho": "paho-mqtt",
 }
 
 # Installed import-root -> distribution map, so aliases above only need to
