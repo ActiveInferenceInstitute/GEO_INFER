@@ -254,8 +254,9 @@ CI configures the same lookup profile before its Python processes start.
   products are intentionally excluded.
 
 README.md and AGENTS.md files below the repository root are generated signposts,
-except the curated `.aii/` InstituteOS sidecar whose documents
-`aii_platform.aii_sidecar` regenerates. The generator derives signpost contents
+except the curated `.aii/` InstituteOS sidecar and the portable `skills/` guides.
+The sidecar uses `aii_platform.aii_sidecar`. The portable bundle has its own
+pinned manifest and file checks. The generator derives signpost contents
 from tracked files, public symbols, module metadata, validation commands, and
 test inventories; update the generator when the documentation contract itself
 changes.
@@ -276,6 +277,13 @@ The shared pytest policy treats warnings as errors, requires strict markers/conf
 ## Documentation Policy
 
 README.md and AGENTS.md files describe current, discoverable repository state. Do not add aspirational APIs to these files unless the implementation, export path, and validation command exist in this checkout. Keep module-local public exports and test commands synchronized through the generator.
+
+## Active Inference Skills
+
+The [repository skill bundle](skills/README.md) documents portable
+procedures for discrete perception, spatial inference and GNN validation.
+Check the recorded source and runtime before reusing a result. This bundle is
+separate from the packaged GEO-INFER module skills.
 
 ## InstituteOS sidecar
 
@@ -304,7 +312,3 @@ Bioregion Boundary data by Aquila Flower (CC BY-NC-SA 4.0), and U.S. Geological
 Survey and U.S. Census Bureau data (U.S. Government works, public domain).
 [`NOTICE`](NOTICE) lists them and [`REUSE.toml`](REUSE.toml)
 records their exact paths.
-
-## Active Inference Skills
-
-See the [repository skill bundle](skills/README.md) for portable procedures, their source revisions, and installation instructions.

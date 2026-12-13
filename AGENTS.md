@@ -34,6 +34,12 @@ reference bundle with `python -m geo_infer_api.agent_skills --repo . --output
 GEO-INFER-API/src/geo_infer_api/agent_skills.json`; its source-sync test checks
 all 46 skills and the guide.
 
+The [portable procedures](skills/README.md) have a separate upstream export.
+Compare a fresh export, its selection and all file digests before updating
+`_PORTABLE_INDEX` in `GEO-INFER-TEST/rewrite_readme_agents.py`. The two
+top-level portable guides stay curated. Only the verified managed directories
+inherit those guides. Run the documentation gate after every refresh.
+
 1. Inspect the relevant module before editing.
 2. Keep functionality in the owning module under `src/`.
 3. Keep scripts and examples as thin orchestration surfaces.
