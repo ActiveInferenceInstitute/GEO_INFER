@@ -26,6 +26,14 @@ from the repository root. Use **Experiment** in the offline dashboard to save a
 design or use the example below. Reading, changing or exporting a design on
 the offline page starts no simulation.
 
+### Start with one decision
+
+Before a fresh run, compare two observations in **Model → Try a cue**.
+You can do this offline. For example, at `#whatif/26/6` ask whether a new
+cue would change the leading action. To test a persistent change, use
+**Experiment** and pair cases on the same seeds. The first exercise holds
+the prior fixed. The second allows different paths and subsequent cues.
+
 ### Run from the browser
 
 ```bash

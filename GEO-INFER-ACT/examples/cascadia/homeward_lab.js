@@ -224,6 +224,9 @@ function compareSetup() {
     sel.onchange = () => {
       const url = new URL(location.href);
       url.searchParams.set('trace', sel.value);
+      const view = location.hash.slice(1).split('/')[0] || 'map';
+      const key = view === 'calculations' ? modelState.key : view === 'whatif' ? modelState.previewCue : null;
+      url.hash = viewLink(view, state.step, key);
       location.href = url.href;
     };
     const item = D.experiments[Number(sel.value)];
@@ -243,7 +246,15 @@ function compareSetup() {
     h(
       'pre',
       {},
-      JSON.stringify({ simulation: D.provenance.reproduction || null, viewerTemplateSHA256: D.viewer_sha256, archives: D.archives || null }, null, 2),
+      JSON.stringify(
+        {
+          simulation: D.provenance.reproduction || null,
+          viewerTemplateSHA256: D.viewer_sha256,
+          archives: D.archives || null,
+        },
+        null,
+        2,
+      ),
     ),
   );
   $('verdict').append(proof);

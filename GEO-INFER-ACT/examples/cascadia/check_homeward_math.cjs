@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Run with node check_homeward_math.cjs path/to/dashboard.html [...]
+// Run with node check_homeward_math.cjs [--all-cues] path/to/dashboard.html [...]
 // Evaluate only the checkout's calculator. The dashboards supply inert JSON.
 const { readFileSync } = require('node:fs');
 const { basename, dirname, resolve, join } = require('node:path');
@@ -9,7 +9,12 @@ const { createHash } = require('node:crypto');
 const { runInNewContext } = require('node:vm');
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const source = readFileSync(join(__dirname, 'homeward_math.js'), 'utf8');
-const calculate = runInNewContext(source + '\nmodelCalculation', {}, { filename: 'homeward_math.js' });
+const allCues = process.argv[2] === '--all-cues';
+const { modelCalculation: calculate, cueInference } = runInNewContext(
+  source + '\n({modelCalculation,cueInference})',
+  {},
+  { filename: 'homeward_math.js' },
+);
 const metrics = [
   'prior',
   'posterior',
@@ -25,10 +30,19 @@ const metrics = [
 const tolerances = Object.fromEntries(
   metrics.map((name) => [name, name === 'backend' ? '<1e-5' : name === 'policy' ? '<=1e-5' : '<=1e-10']),
 );
+const counters = [
+  'runs',
+  'frames',
+  'environment_observations',
+  'environment_moves',
+  'agent_zero_likelihood_at_true_cell',
+  'tied_priors',
+  'tied_posteriors',
+  'tied_forecasts',
+  ...(allCues ? ['supported_cues', 'zero_evidence_cues'] : []),
+];
 const summary = () => ({
-  runs: 0,
-  frames: 0,
-  tied_forecasts: 0,
+  ...Object.fromEntries(counters.map((key) => [key, 0])),
   max_absolute_error: Object.fromEntries(metrics.map((name) => [name, null])),
 });
 let context = 'inputs';
@@ -50,37 +64,89 @@ function vector(x, n, key, distribution = true) {
 function record(stats, key, value) {
   if (value !== null) stats.max_absolute_error[key] = Math.max(stats.max_absolute_error[key] ?? 0, value);
 }
-function checkRun(stats, model, steps, cells, label) {
+function tied(row) {
+  const peak = Math.max(...row);
+  return row.indexOf(peak) !== row.lastIndexOf(peak);
+}
+function checkLaws({ A, B }, cells, cues, actions, owner) {
+  // Homeward's declared laws are dyadic. Their columns must sum exactly to one.
+  function column(values, key) {
+    check(
+      values.every((p) => p >= 0 && p <= 1) && values.reduce((a, b) => a + b, 0) === 1,
+      'invalid distribution for ' + owner + ' ' + key,
+    );
+  }
+  array(A, cues, owner + ' A');
+  array(B, cells, owner + ' B');
+  for (const row of A) vector(row, cells, owner + ' A row', false);
+  for (const row of B) {
+    array(row, cells, owner + ' B row');
+    for (const entry of row) vector(entry, actions, owner + ' B entry', false);
+  }
+  for (let j = 0; j < cells; j++) {
+    column(
+      A.map((row) => row[j]),
+      'A column ' + j,
+    );
+    for (let a = 0; a < actions; a++)
+      column(
+        B.map((row) => row[j][a]),
+        'B column ' + j + ', action ' + a,
+      );
+  }
+}
+// Integrating over every possible observation must recover the same prior.
+// Include zero-evidence rows, for which there is no conditional distribution.
+function checkAlternatives(stats, values, prior) {
+  const recovered = prior.map(() => 0);
+  let total = 0;
+  for (const [cue, row] of values.A.entries()) {
+    const z = row.reduce((s, p, i) => s + p * prior[i], 0);
+    const frame = cueInference(values, prior, cue);
+    if (z === 0) {
+      check(frame === null, 'unexpected posterior for impossible cue ' + cue);
+      stats.zero_evidence_cues++;
+      continue;
+    }
+    check(frame && frame.evidence === z, 'incorrect evidence for cue ' + cue);
+    const { posterior, policies, freeEnergy, complexity, inaccuracy } = frame;
+    vector(posterior, prior.length, 'posterior for cue ' + cue);
+    vector(
+      policies.map((p) => p.probability),
+      values.E.length,
+      'policy for cue ' + cue,
+    );
+    check(Math.abs(freeEnergy - complexity - inaccuracy) <= 1e-10, 'F decomposition for cue ' + cue);
+    for (const p of policies)
+      check(Math.abs(p.efe - p.cost + p.gain) <= 1e-10, 'G decomposition for cue ' + cue);
+    posterior.forEach((q, i) => {
+      check(Math.abs(z * q - row[i] * prior[i]) <= 1e-10, 'incorrect joint for cue ' + cue);
+      recovered[i] += z * q;
+    });
+    total += z;
+    stats.supported_cues++;
+  }
+  check(Math.abs(total - 1) <= 1e-10, 'cue probabilities do not sum to one');
+  check(
+    recovered.every((p, i) => Math.abs(p - prior[i]) <= 1e-10),
+    'weighted posteriors do not recover prior',
+  );
+}
+function checkRun(stats, model, environment, steps, cells, label) {
   const count = steps?.count;
   check(Number.isSafeInteger(count) && count > 0, 'no frames');
-  const { A, B, C, D, E } = model.values;
+  const { A, C, D, E } = model.values;
   const actions = E.length,
     cues = C.length;
   check(cells > 0 && cues > 0 && actions > 0, 'empty model');
   vector(C, cues, 'C', false);
   vector(D, cells, 'D');
   vector(E, actions, 'E');
-  array(A, cues, 'A');
-  array(B, cells, 'B');
-  for (const row of A) vector(row, cells, 'A row', false);
-  for (const row of B) {
-    array(row, cells, 'B row');
-    for (const entry of row) vector(entry, actions, 'B entry', false);
-  }
-  for (let j = 0; j < cells; j++) {
-    vector(
-      A.map((row) => row[j]),
-      cues,
-      'A column',
-    );
-    for (let a = 0; a < actions; a++)
-      vector(
-        B.map((row) => row[j][a]),
-        cells,
-        'B column',
-      );
-  }
+  checkLaws(model.values, cells, cues, actions, 'agent');
+  const world = environment.values;
+  if (environment !== model) checkLaws(world, cells, cues, actions, 'environment');
   for (const name of [
+    'true_state',
     'action',
     'observation',
     'policies',
@@ -99,6 +165,19 @@ function checkRun(stats, model, steps, cells, label) {
       cue = steps.observation[t];
     check(Number.isInteger(a) && a >= 0 && a < actions, 'invalid action');
     check(Number.isInteger(cue) && cue >= 0 && cue < cues, 'invalid cue');
+    const current = steps.true_state[t];
+    check(Number.isInteger(current) && current >= 0 && current < cells, 'invalid true state');
+    // The environment samples the cue and the realized transition. A mismatched
+    // agent may assign zero likelihood at the true cell and still update elsewhere.
+    check(world.A[cue][current] > 0, 'observation has zero support under environment A');
+    stats.environment_observations++;
+    if (A[cue][current] === 0) stats.agent_zero_likelihood_at_true_cell++;
+    if (t > 0) {
+      const from = steps.true_state[t - 1],
+        action = steps.action[t - 1];
+      check(world.B[current][from][action] > 0, 'incoming move has zero support under environment B');
+      stats.environment_moves++;
+    }
     for (const name of ['prior', 'posterior', 'next_prior']) vector(steps[name][t], cells, name);
     for (const name of ['identity_gap', 'posterior_entropy', 'free_energy'])
       check(Number.isFinite(steps[name][t]), 'non-numeric ' + name);
@@ -132,8 +211,10 @@ function checkRun(stats, model, steps, cells, label) {
     check(result.agrees === true && result.selected === a && result.cue === cue, 'reconstruction disagrees');
     const forecast = result.policies[a].states;
     vector(forecast, cells, 'forecast');
-    const peak = Math.max(...forecast);
-    if (forecast.filter((p) => p === peak).length > 1) stats.tied_forecasts++;
+    if (tied(steps.prior[t])) stats.tied_priors++;
+    if (tied(steps.posterior[t])) stats.tied_posteriors++;
+    if (tied(forecast)) stats.tied_forecasts++;
+    if (allCues) checkAlternatives(stats, model.values, steps.prior[t]);
     stats.frames++;
   }
   stats.runs++;
@@ -178,11 +259,13 @@ function inspect(path) {
         'unexpected or duplicate run',
       );
       check(run.steps.count === data.design.run.steps, 'incorrect horizon');
+      check(data.models[run.agent]?.values, 'missing agent');
       check(data.models[run.process]?.values, 'missing environment');
     }
     checkRun(
       stats,
       reference ? data.model : data.models[run.agent],
+      reference ? data.model : data.models[run.process],
       run.steps,
       data.network.cells.length,
       context,
@@ -196,7 +279,7 @@ function inspect(path) {
   return stats;
 }
 try {
-  const paths = process.argv.slice(2).map((path) => resolve(path));
+  const paths = process.argv.slice(allCues ? 3 : 2).map((path) => resolve(path));
   check(
     paths.length > 0 && new Set(paths).size === paths.length,
     'supply one or more distinct dashboard paths',
@@ -204,7 +287,7 @@ try {
   const sets = paths.map(inspect);
   const overall = summary();
   for (const stats of sets) {
-    for (const key of ['runs', 'frames', 'tied_forecasts']) overall[key] += stats[key];
+    for (const key of counters) overall[key] += stats[key];
     for (const key of metrics) record(overall, key, stats.max_absolute_error[key]);
   }
   console.log(

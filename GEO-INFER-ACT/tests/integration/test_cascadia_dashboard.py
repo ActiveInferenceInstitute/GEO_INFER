@@ -1244,17 +1244,17 @@ def test_homeward_evidence_short_runs_are_censored(dashboard, tmp_path, count):
     assert data["events"]["reached_home_step"] is None
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="optional Node audit")
-def test_model_audit_checks_all_steps_and_rejects_changed_evidence(
-    dashboard: Any, page: str, tmp_path: Path
-) -> None:
+@pytest.fixture
+def audit_page(tmp_path: Path) -> Callable[[str, int], dict[str, Any]]:
+    if shutil.which("node") is None:
+        pytest.skip("optional Node audit")
     path = tmp_path / "dashboard.html"
-    checker = dashboard.TEMPLATE_PATH.with_name("check_homeward_math.cjs")
+    checker = EXAMPLE / "check_homeward_math.cjs"
 
     def audit(html: str, status: int):
         path.write_text(html, encoding="utf-8")
         result = subprocess.run(
-            ["node", str(checker), str(path)],
+            ["node", str(checker), "--all-cues", str(path)],
             capture_output=True,
             text=True,
             timeout=30,
@@ -1262,13 +1262,100 @@ def test_model_audit_checks_all_steps_and_rejects_changed_evidence(
         assert result.returncode == status, result.stdout + result.stderr
         return json.loads(result.stdout)
 
-    good = audit(page, 0)
+    return audit
+
+
+def test_model_audit_checks_all_steps_and_rejects_changed_evidence(
+    dashboard: Any, page: str, audit_page: Callable[[str, int], dict[str, Any]]
+) -> None:
+    good = audit_page(page, 0)
     assert good["ok"] and good["overall"]["frames"] == 48
+    assert good["overall"]["environment_observations"] == 48
+    assert good["overall"]["environment_moves"] == 47
+    stats = good["overall"]
+    assert stats["supported_cues"] + stats["zero_evidence_cues"] == 12 * 48
+    assert stats["zero_evidence_cues"] >= 3
+    assert good["overall"]["agent_zero_likelihood_at_true_cell"] == 0
     assert (
         good["sets"][0]["dashboard_sha256"] == hashlib.sha256(page.encode()).hexdigest()
     )
     data = embedded(page)
     data["steps"]["free_energy"][32] += 0.1
-    bad = audit(dashboard.render_html(data), 1)
+    bad = audit_page(dashboard.render_html(data), 1)
     assert not bad["ok"] and "step 32" in bad["context"]
     assert "freeEnergy" in bad["error"]
+
+    data = embedded(page)
+    data["steps"]["true_state"][0] = -1
+    bad = audit_page(dashboard.render_html(data), 1)
+    assert "invalid true state" in bad["error"] and "step 0" in bad["context"]
+
+
+def test_model_audit_checks_the_process_even_when_the_agent_disagrees(
+    audit_page: Callable[[str, int], dict[str, Any]],
+    dashboard: Any,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Run two real pairs, then alter the law used only by the environment."""
+    monkeypatch.syspath_prepend(str(EXAMPLE))
+    experiment = load_example("homeward_experiment", "dashboard_audit_experiment")
+    results = load_example("homeward_results", "dashboard_audit_results")
+    design = experiment.validate_design(
+        {
+            "schema_version": "geo-infer-act/homeward-experiment/1",
+            "models": [
+                {"name": "reference", "preset": "reference"},
+                {"name": "weak", "preset": "uninformative_odor"},
+            ],
+            "cases": [
+                {"name": "matched", "agent": "reference", "process": "reference"},
+                {"name": "mismatch", "agent": "reference", "process": "weak"},
+            ],
+            "run": {"steps": 27, "seeds": [0], "agent_seed": 0},
+        }
+    )
+    root = tmp_path / "pairs"
+    experiment.run_experiment(design, root)
+    original = results.build_results(root).read_text(encoding="utf-8")
+    good = audit_page(original, 0)
+    for stats in (good["overall"], good["sets"][0]):
+        assert stats["environment_observations"] == 54
+        assert stats["environment_moves"] == 52
+        assert stats["agent_zero_likelihood_at_true_cell"] == 4
+        assert stats["tied_priors"] == 1 and stats["tied_posteriors"] == 3
+
+    data = embedded(original)
+    steps = data["experiments"][1]["steps"]
+    agent = data["models"]["reference"]["values"]
+    world = data["models"]["weak"]["values"]
+    cell, cue = steps["true_state"][19], steps["observation"][19]
+    assert agent["A"][cue][cell] == 0 and world["A"][cue][cell] > 0
+
+    # Keep the column normalized but rule out the observed cue at the true cell.
+    world["A"][0][cell] += world["A"][cue][cell]
+    world["A"][cue][cell] = 0
+    bad = audit_page(dashboard.render_html(data), 1)
+    assert "zero support under environment A" in bad["error"]
+    assert "run 1 step 19" in bad["context"]
+
+    # Remove the first realized transition from the environment, preserving unit mass.
+    data = embedded(original)
+    movement = data["models"]["weak"]["values"]["B"]
+    origin, destination = steps["true_state"][:2]
+    action = steps["action"][0]
+    alternative = (destination + 1) % len(movement)
+    movement[alternative][origin][action] += movement[destination][origin][action]
+    movement[destination][origin][action] = 0
+    bad = audit_page(dashboard.render_html(data), 1)
+    assert "zero support under environment B" in bad["error"]
+    assert "run 1 step 1" in bad["context"]
+
+    # Even an unused action slice and an unseen cell must form valid laws.
+    data = embedded(original)
+    world = data["models"]["weak"]["values"]
+    world["B"][-1][-1].pop()
+    assert "environment B entry" in audit_page(dashboard.render_html(data), 1)["error"]
+    data = embedded(original)
+    data["models"]["weak"]["values"]["A"][0][-1] += 1 / 64
+    assert "environment A column" in audit_page(dashboard.render_html(data), 1)["error"]

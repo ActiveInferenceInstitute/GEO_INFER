@@ -33,6 +33,8 @@ Cascadia workspace within `GEO-INFER-ACT`.
 - `cascadia_homing.yaml`
 - `check_homeward_math.cjs`
 - `homeward.css`
+- `homeward_cues.css`
+- `homeward_cues.js`
 - `homeward_dashboard.html`
 - `homeward_ensemble.js`
 - `homeward_evidence.js`
@@ -140,6 +142,7 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve -
   import is `h3`.
 - Begin in Journey. Model opens the A–E arrays, a worked Bayesian update,
   free energy, policy scores and next-state forecasts at the same step.
+  In Try a cue, hold the prior fixed and change just the observation.
   Compare aligns recorded paths. Experiment exports designs or runs them
   through the optional app. Evidence lists checks and file digests.
 - To upgrade a saved study, run `homeward.py rebuild --source OLD --output NEW`.

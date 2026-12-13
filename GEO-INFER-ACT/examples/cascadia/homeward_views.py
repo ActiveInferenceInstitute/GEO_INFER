@@ -21,6 +21,8 @@ def assemble(template: str) -> str:
     for asset in (
         "homeward.css",
         "homeward_model.css",
+        "homeward_cues.css",
+        "homeward_cues.js",
         "homeward_math.js",
         "homeward_model.js",
         "homeward_workings.js",

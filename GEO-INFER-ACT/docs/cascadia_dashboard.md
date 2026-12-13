@@ -144,6 +144,23 @@ policy probability tolerance is 1e−5. Zero-probability terms contribute
 zero to entropy. Invalid evidence prevents the calculation and its export.
 The page's checks supplement the independent Python verifier.
 
+### Change one observation
+
+Open `#whatif/0/4` on the reference. Switch between the recorded marine
+cue and estuary with faint odor. Compare the probabilities of the
+sea and outlet cells, then inspect all four policy scores. The
+[arithmetic](../../docs/examples/homeward/06-active-inference-in-homeward.md#change-only-the-first-cue)
+predicts a tie between cells 0 and 1 and no change in the leading action.
+At `#whatif/26/6` the leading action does change.
+
+`homeward_math.js` contains the calculation without browser dependencies.
+`cueInference` accepts the model, prior and cue. `modelCalculation` also
+checks a recorded step against the trajectory. `homeward_cues.js` renders
+the preview and `homeward_cues.css` styles it. The preview never conditions
+on the simulated location. `check_homeward_math.cjs --all-cues` checks
+the same kernel for all cues, including unsupported ones. A mismatch in
+the environmental support of an actual cue or move fails the check.
+
 ### Run checks
 
 Each check records its observed value, its rule and the files it read. A check

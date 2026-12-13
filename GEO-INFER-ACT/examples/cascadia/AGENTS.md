@@ -50,6 +50,8 @@
 - `cascadia_homing.yaml`
 - `check_homeward_math.cjs`
 - `homeward.css`
+- `homeward_cues.css`
+- `homeward_cues.js`
 - `homeward_dashboard.html`
 - `homeward_ensemble.js`
 - `homeward_evidence.js`

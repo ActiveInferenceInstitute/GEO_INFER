@@ -2,6 +2,14 @@
 const home = D.network.landmarks.find((l) => l.key === 'home').index;
 const beliefAt = (i) => D.steps[state.source][i];
 const peak = (row) => row.indexOf(Math.max(...row));
+function peakDescription(row) {
+  const tied = maxima(row);
+  const names = tied.map((i) => 'cell ' + i + ', ' + cells[i].label).join(' and ');
+  return names + ', ' + pct(row[tied[0]]) + (tied.length > 1 ? ' each' : '');
+}
+function viewLink(view, step, key) {
+  return '#' + view + '/' + step + (key == null ? '' : '/' + key);
+}
 const lesson = D.events.reference.comparable
   ? [0, 8, 13, 23, 26, 47]
   : (() => {
@@ -38,12 +46,8 @@ function atlas(svg, probabilities, truth, step, main = false) {
     'Step ' +
       step +
       (visible ? '. Fish at ' + cells[truth[step]].label : '') +
-      '. Most likely cell ' +
-      peak(probabilities) +
-      ', ' +
-      cells[peak(probabilities)].label +
-      ', ' +
-      pct(Math.max(...probabilities)),
+      '. Most likely ' +
+      peakDescription(probabilities),
   );
   // An abstract background keeps schematic context separate from measured H3 boundaries.
   const decor = s('g', { 'aria-hidden': true });
@@ -220,19 +224,19 @@ function teach() {
     S = D.steps,
     E = D.events,
     mass = beliefAt(t),
-    top = peak(mass);
+    leaders = maxima(mass);
   const stopIndex = lesson.findLastIndex((x) => x <= t);
   const reveal = $('truth').checked;
   const cue = obsLabels[S.observation[t]].split('|');
   $('stop-label').textContent = 'Stop ' + (stopIndex + 1) + ' of ' + lesson.length;
   $('elapsed').textContent = hrs(t);
-  const place = cells[top].label;
+  const place = leaders.map((i) => cells[i].label + ' #' + i).join(' and ');
   const homeMass = pct(mass[home]);
   const shift =
-    'Before this cue, the most likely cell was ' +
-    peak(S.prior[t]) +
-    '. After the cue it is ' +
-    peak(S.posterior[t]) +
+    'Before the cue, ' +
+    peakDescription(S.prior[t]) +
+    '. After the cue, ' +
+    peakDescription(S.posterior[t]) +
     '.';
   let title = 'Reading the river',
     body = shift;
@@ -287,7 +291,14 @@ function teach() {
     h(
       'span',
       {},
-      state.source + ' peak · ' + place + ' #' + top + ' (' + pct(mass[top]) + ') · home ' + homeMass,
+      state.source +
+        (leaders.length > 1 ? ' tie · ' : ' peak · ') +
+        place +
+        ' (' +
+        pct(mass[leaders[0]]) +
+        (leaders.length > 1 ? ' each' : '') +
+        ') · home ' +
+        homeMass,
     ),
   );
   const box = $('probability');
@@ -386,7 +397,7 @@ function play() {
 
 function routeView() {
   const [id, target, key] = (location.hash.slice(1) || 'map').split('/');
-  const modelTab = ['calculations', 'belief', 'policy', 'forecast'].includes(id);
+  const modelTab = ['calculations', 'belief', 'policy', 'forecast', 'whatif'].includes(id);
   const main = modelTab ? 'calculations' : ['map', 'experiment', 'compare'].includes(id) ? id : 'verdict';
   stop();
   document.querySelectorAll('.masthead nav a').forEach((a) => {
@@ -417,10 +428,12 @@ function routeView() {
   }
   if (modelTab) {
     modelState.view = id;
-    if (key && /^[ABCDE]$/.test(key)) selectMatrix(key);
-    if (/^\d+$/.test(target) && Number(target) < N) setStep(Number(target));
-    else renderModelStep();
+    if (id === 'calculations' && key && /^[ABCDE]$/.test(key)) selectMatrix(key);
+    if (id === 'whatif' && key !== undefined)
+      modelState.alternative = /^\d+$/.test(key) && Number(key) < obsLabels.length ? Number(key) : null;
   }
+  if (/^\d+$/.test(target) && Number(target) < N) setStep(Number(target));
+  else if (modelTab) renderModelStep();
   if (main === 'map') updateMap();
   if (main === 'compare') refreshPair();
   if (main === 'verdict' && id !== 'verdict' && $(id)) $(id).scrollIntoView();

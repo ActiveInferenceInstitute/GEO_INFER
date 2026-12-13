@@ -70,6 +70,23 @@ reported trajectories. Use `check --delivery --replay` for a fresh execution
 of the model pairs. The optional Node check adds no requirement for learners
 opening the offline page.
 
+### Check every alternative cue
+
+Add `--all-cues` immediately before the first dashboard path to test the
+preview. Each prior gives 12 cue probabilities. The tool checks that they
+sum to one, that the evidence-weighted posteriors recover every starting
+cell probability, and that the F and G decompositions agree. Zero-evidence
+cues have no posterior. The two counters `supported_cues` and
+`zero_evidence_cues` should add up to 12 times the frame count.
+
+The tool separately checks positive support for each recorded cue and each
+observed move under the **environment**. The final forecast has no recorded
+move to test. The count `agent_zero_likelihood_at_true_cell` describes where
+the agent would have ruled out the observation at the simulated location.
+This can happen in a mismatched model even when the observation is possible
+elsewhere. The posterior is still well defined if total evidence is positive.
+Support alone cannot establish how frequently an event should occur.
+
 ## The stages of `local_check.py`
 
 The one-command check runs seven stages. Each prints one `PASS` or `FAIL` line.
