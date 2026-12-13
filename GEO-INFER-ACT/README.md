@@ -61,6 +61,24 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
 ```
 
 
+## Which posterior sampler should I select?
+
+`GenerativeModel.integrate_bayeux` defaults to NumPy random-walk Metropolis.
+Use `backend="numpyro"` with the `numpyro` extra for a single NUTS chain on
+unconstrained real parameters. The differentiable log density takes keyword
+arguments and returns one scalar. Draws have a leading sample axis. Inspect
+the measured divergence count before interpreting posterior moments.
+A zero count alone cannot establish convergence.
+
+The direct sampler does not import Bayeux. It can run in an independent ACT
+wheel environment with current JAX. The shared workspace lock and the
+`backends` extra retain the JAX ceiling required by `backend="bayeux"`.
+Only that route accepts `transform_fn`. Errors propagate from the selected
+sampler without substitution.
+
+Check the direct path against a two-dimensional Gaussian with correlation
+0.6 using `uv run --frozen python -m pytest GEO-INFER-ACT/tests/integration/test_bayeux_backend.py -k direct_numpyro`.
+
 ## Implemented H3 Active Inference Contracts
 
 - `core.gnn_factored_batch.FactoredPolicyEvaluator` evaluates bounded batches
