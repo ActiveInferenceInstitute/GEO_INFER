@@ -1388,12 +1388,14 @@ class GenerativeModel:
 
         The CPU default is an explicit symmetric random-walk Metropolis chain.
         ``backend="bayeux"`` calls Bayeux's real NumPyro NUTS implementation;
-        the density callable must accept keyword parameters and be JAX traceable.
-        Neither path claims a marginal likelihood or unmeasured effective sample
+        only that path accepts a transform. Use ``backend="numpyro"`` to run
+        NUTS directly on unconstrained real parameters. Both NUTS paths
+        require a JAX-traceable scalar log density with keyword parameters.
+        No sampler claims a marginal likelihood or unmeasured effective sample
         size. Caller density errors propagate, including errors after warmup.
         """
-        if backend not in {"numpy_metropolis", "bayeux"}:
-            raise ValueError("backend must be numpy_metropolis or bayeux")
+        if backend not in {"numpy_metropolis", "bayeux", "numpyro"}:
+            raise ValueError("backend must be numpy_metropolis, bayeux or numpyro")
         for name, value, minimum in (
             ("n_samples", n_samples, 1),
             ("warmup", warmup, 0),
@@ -1413,13 +1415,57 @@ class GenerativeModel:
                 raise ValueError("transform_fn requires backend='bayeux'")
         if not isinstance(test_point, Mapping) or not test_point:
             raise ValueError("test_point must be a non-empty parameter mapping")
+        if backend == "numpyro" and any(
+            not np.size(value) or np.iscomplexobj(value)
+            for value in test_point.values()
+        ):
+            raise ValueError("NumPyro requires nonempty real coordinates")
         test_point = {
             key: np.asarray(value, dtype=float).copy()
             for key, value in test_point.items()
         }
         if not all(np.all(np.isfinite(value)) for value in test_point.values()):
             raise ValueError("test_point values must be finite")
-        if backend == "bayeux":
+        if backend == "numpyro":
+            import jax
+            import jax.numpy as jnp
+            from numpyro.infer import MCMC, NUTS
+
+            def potential(point):
+                """Return the negative log density in the caller’s coordinates."""
+                return -log_density_fn(**point)
+
+            # Direct NUTS works in the caller's coordinates. Check the
+            # potential and its gradient at the actual JAX precision.
+            initial = {key: jnp.asarray(value) for key, value in test_point.items()}
+            energy, gradient = jax.value_and_grad(potential)(initial)
+            if not np.isfinite(energy) or not all(
+                np.all(np.isfinite(value)) for value in gradient.values()
+            ):
+                raise ValueError(
+                    "log_density_fn and its gradient must be finite at test_point"
+                )
+            sampler = MCMC(
+                NUTS(potential_fn=potential),
+                num_samples=int(n_samples),
+                num_warmup=int(warmup),
+                num_chains=1,
+                progress_bar=False,
+            )
+            seed = int(self.parameters.get("random_seed", 0) or 0)
+            sampler.run(jax.random.PRNGKey(seed), init_params=initial)
+            posterior_samples = {
+                key: np.asarray(value).copy()
+                for key, value in sampler.get_samples().items()
+            }
+            diagnostics = {
+                "sampler": "numpyro_nuts",
+                "chains": 1,
+                "divergences": int(
+                    np.count_nonzero(sampler.get_extra_fields()["diverging"])
+                ),
+            }
+        elif backend == "bayeux":
             bx = _import_bayeux()
             import jax
 
