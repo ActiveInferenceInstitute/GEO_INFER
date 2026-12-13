@@ -165,3 +165,20 @@ def test_authored_and_resolved_figures_use_the_same_output_files(
             assert (tmp_path / "output/pdf" / IMAGE_TARGET.search(combined)[1]).resolve() == expected
             checked += 1
     assert checked > 0
+
+
+def test_figures_use_neutral_ink_and_red_only(generator) -> None:
+    """Keep source, test and failure marks distinguishable in the paper."""
+    colours = (
+        generator.SOURCE_COLOR,
+        generator.TEST_COLOR,
+        generator.CATEGORY_COLOR,
+        generator.SURFACE_COLOR,
+        generator.SPINE_COLOR,
+        *generator.STATUS_COLORS.values(),
+    )
+    for colour in colours:
+        red, green, blue = bytes.fromhex(colour.removeprefix("#"))
+        assert red >= green == blue, colour
+    assert generator.SOURCE_COLOR != generator.TEST_COLOR
+    assert len(set(generator.STATUS_COLORS.values())) == len(generator.STATUS_COLORS)
