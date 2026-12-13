@@ -105,7 +105,10 @@ described below. Use GEO-INFER-ACT/docs/cascadia_river_homing.md to diagnose.
    recorded home step and the last observation. Compare the probability of
    being home at both times. At step 32 distinguish the minimum expected free
    energy from the selected action. Check Compare, the offline Experiment
-   designer and Evidence. Return to Journey at the recorded home step. Save
+   designer and Evidence. In Experiment load the 32-seed preset and verify
+   its preview shows 192 trajectories and 9,216 observations. Load the
+   sensitivity preset and check for 40 trajectories. These are previews,
+   so do not report new outcomes or submit a job. Return to Journey at the recorded home step. Save
    and inspect a screenshot at cascadia_outputs/dashboard.png. When HTTP is
    unavailable, try dashboard.html from disk. Install no browser. Mark skipped
    interactions explicitly. Leave the run service and exporter setup off.
@@ -143,7 +146,10 @@ described below. Use GEO-INFER-ACT/docs/cascadia_river_homing.md to diagnose.
    - Compare. Distinguish archived trajectories from new simulations. Report
      any missing comparison data. Include the selected cases and seeds.
    - Experiment. Describe exporting a design and the separate opt-in local
-     application. Do not execute a new design during this reproduction.
+     application. The agent uses A through E to choose an action. The
+     environment generates cues and motion from its own A and B. Explain how
+     a mismatch could change the outcome. Do not execute a new design
+     during this reproduction.
    - Evidence. Checks. Name the applicable run checks and all CLI stages. Report any
      failures, skips or cases where a check could not be compared.
    - The model. Give the GNN dimensions and the roles of A, B, C, D and E.
@@ -169,6 +175,10 @@ described below. Use GEO-INFER-ACT/docs/cascadia_river_homing.md to diagnose.
 - The committed GNN export record is compared with `.github/gnn-pair.json`.
   Matching the release revision and the recorded clean flag verifies the pin
   comparison. Re-export and the Lean proof are separate workflows.
+- The working exporter pin for this edition is GNN v2026.12.12. Older archives
+  retain their recorded producers. Verify each artifact against its own edition.
+  Inspecting an old study and replaying it with the original owners are separate
+  checks. The optional research workflow uses `homeward.py study`.
 - For experiments after reproduction, see [the design and local app guide](../../../docs/examples/homeward/11-extending-and-experiments.md).
   A supplied GNN checkout or isolated setup is needed only for custom exports.
 - With no `--output`, a new run gets a fresh system temporary directory.

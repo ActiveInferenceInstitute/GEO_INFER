@@ -622,7 +622,7 @@ async function poll() {
         h(
           'p',
           {},
-          j.id.slice(-8) + ' · ' + j.status + ' ',
+          (j.title || j.id.slice(-8)) + ' · ' + j.status + ' ',
           j.url
             ? [h('a', { href: j.url }, 'Open journey'), h('a', { href: j.bundle }, 'Download bundle')]
             : j.message,

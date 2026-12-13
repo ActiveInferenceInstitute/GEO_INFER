@@ -71,6 +71,7 @@ class Jobs:
         self.stopped = False
         self.records: dict[str, dict[str, Any]] = {}
         self.inventories: dict[str, dict[str, str]] = {}
+        self.included: dict[str, Path] = {}
         for folder in self.root.iterdir():
             if (
                 not re.fullmatch(JOB, folder.name)
@@ -115,7 +116,7 @@ class Jobs:
             "id": uid,
             "resumable": state in {"failed", "cancelled"}
             and (self.root / uid / "result/study.json").is_file()
-            and not (self.root / uid / "result/study_manifest.json").exists(),
+            and (self.root / uid / "request.json").is_file(),
             "status": state,
             "message": message,
             "url": f"/runs/{uid}/dashboard.html" if done else None,
@@ -259,12 +260,39 @@ class Jobs:
         if self.thread:
             self.thread.join(timeout=5)
 
+    def include(self, path: Path) -> str:
+        """Offer an explicitly supplied result without copying or rewriting it."""
+        import homeward_study
+
+        inventory = delivery.verify(path)
+        if delivery.ARCHIVE not in inventory:
+            raise ValueError(
+                "include requires a complete producer directory with its ZIP"
+            )
+        is_study = homeward_study.MANIFEST in inventory
+        check = homeward_study.check_study if is_study else experiment.check_experiment
+        record = check(path)
+        uid = "0000000000000000000-" + inventory[delivery.ARCHIVE][:16]
+        if uid in self.records:
+            raise ValueError("duplicate release")
+        title = (
+            "Study" if is_study else "Experiment"
+        ) + f" · {record['run_count']} journeys"
+        self.included[uid] = path.resolve()
+        self.inventories[uid] = inventory
+        self.records[uid] = dict(
+            self._view(uid, "completed", "Verified release"), title=title
+        )
+        return uid
+
     def asset(self, uid: str, name: str) -> bytes:
         with self.lock:
             if self.records.get(uid, {}).get("status") != "completed":
                 raise FileNotFoundError(uid)
             inventory = self.inventories[uid]
-        return _asset(self.root / uid / "result", name, inventory)
+        return _asset(
+            self.included.get(uid, self.root / uid / "result"), name, inventory
+        )
 
 
 class AppServer(ThreadingHTTPServer):
@@ -419,7 +447,9 @@ class AppHandler(BaseHTTPRequestHandler):
             self._reply(202, {"id": uid})
 
 
-def serve(output: Path, tools: Path, reference: Path | None, port: int) -> int:
+def serve(
+    output: Path, tools: Path, reference: Path | None, port: int, include=()
+) -> int:
     """The app is opt-in and does not change local_check.py's read-only service."""
     if not 0 <= port <= 65535:
         raise ValueError("port must be in 0..65535")
@@ -443,6 +473,12 @@ def serve(output: Path, tools: Path, reference: Path | None, port: int) -> int:
         if not report["passed"]:
             raise ValueError(f"a verified current reference is required: {reference}")
         jobs = Jobs(output / "runs", tools)
+        for path in include:
+            uid = jobs.include(path)
+            print(
+                f"Loaded {jobs.records[uid]['title']} at /runs/{uid}/dashboard.html",
+                flush=True,
+            )
         with AppServer(jobs, reference, report["artifacts"], port) as server:
             print(f"READY http://{server.host}/", flush=True)
             try:

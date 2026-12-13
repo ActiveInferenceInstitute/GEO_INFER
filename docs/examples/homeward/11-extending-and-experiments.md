@@ -39,6 +39,67 @@ bounded design in Experiment, inspect progress, then open the completed
 comparison. To stop the service, use Ctrl-C in its terminal. Keep the service
 local. Only this separate app can launch a run from a browser.
 
+### Paired studies
+
+Load the 32-seed study in **Experiment** or use the commands below. The first
+command installs the pinned custom exporter in isolation. The three archived
+or committed presets work without that setup. A clean supplied checkout is
+also supported by the setup command.
+
+```bash
+C=GEO-INFER-ACT/examples/cascadia
+uv run --no-sync python "$C/homeward.py" prepare-gnn
+uv run --no-sync python "$C/homeward.py" study --output outputs/paired
+uv run --no-sync python "$C/homeward.py" check --output outputs/paired --delivery
+uv run --no-sync python "$C/homeward.py" study --design "$C/homeward_sensitivity.json" --output outputs/sensitivity
+```
+
+The [paired design](../../../GEO-INFER-ACT/examples/cascadia/homeward_study.json)
+uses seeds 0 through 31, six ordered agent and environment cases and 48
+observations. Two blocks of 16 keep each matrix at 4,608 observations. The
+[sensitivity design](../../../GEO-INFER-ACT/examples/cascadia/homeward_sensitivity.json)
+varies one assumption per case over eight seeds. Both use the same watershed.
+Change a copy of a design to test another question. The study format
+`geo-infer-act/homeward-study/1` extends the experiment fields with
+`batch_size`, default 16. Choose up to 64 unique seeds, 8,192 observations
+per matrix and 32,768 per study. The first case is the comparison baseline.
+
+After an interruption, repeat the same study command with `--resume`.
+The runner verifies complete blocks and their owners before reuse. A partial
+block stays beside the result for diagnosis. A different design requires a
+new directory. In the app, choose **Resume study** after the worker stops.
+Pass `--include outputs/paired` to the app to show a verified release in
+the run list. Supply one such option per complete producer directory.
+Only explicitly selected local results and the app’s own jobs are served.
+
+**Read the curves.** In Compare, scrub the follow-up time. Each line counts
+first visits, including earlier visits by fish that later left home. An arrival
+on the last observation counts. Step 47 is 282 hours after step 0. A reachable
+route with no visit by that time is censored. A graph with no path from the
+starting cell is unreachable. Failed execution produces no completed study.
+The final 95% Wilson intervals describe simulated arrival counts. Structural
+impossibility is fixed at zero. The agent’s belief about the route can differ
+from the environment’s movement law.
+
+**Read the paired table.** Capped time uses the earlier of first arrival and
+the final observation, retaining all seeds. The separate mean among arrivals
+only uses observed arrivals. Each difference subtracts the same seed’s baseline
+value before averaging. Brier score sums squared errors over the 26 location
+probabilities. Entropy uses natural logarithms. A zero probability on the
+actual cell contributes a zero-mass flag and infinite surprisal. The explicit
+seed controls random draws. Different models can still take different paths.
+These intervals quantify variation in the finite simulation. They provide no
+evidence about the frequency of homing in wild salmon.
+
+**Check a delivery.** Keep the ZIP checksum separately. Compare it with the
+download before extracting. Run `check` with `--delivery` on the resulting
+directory to check every member, including the page, analysis and CSV. Add
+`--replay` to recompute the trajectories with matching code and dependencies.
+A digest detects change relative to a trusted copy. It cannot authenticate a
+producer by itself. Earlier bundles without a delivery inventory support the
+scientific check alone. The canonical model digest and the file SHA-256 are
+different identities, recorded as `artifact_sha256` and `input_sha256`.
+
 ### Run from a file
 
 Save the following as `experiment.json`. It changes the agent's ability to

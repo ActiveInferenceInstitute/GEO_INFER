@@ -9,11 +9,15 @@ Cascadia workspace within `GEO-INFER-ACT`.
 - `cascadia_study.py`
 - `check_homeward_browser.py`
 - `homeward.py`
+- `homeward_analysis.py`
 - `homeward_app.py`
+- `homeward_batches.py`
 - `homeward_dashboard.py`
+- `homeward_delivery.py`
 - `homeward_evidence.py`
 - `homeward_experiment.py`
 - `homeward_results.py`
+- `homeward_study.py`
 - `homeward_views.py`
 - `local_check.py`
 - `plot_model_pairs.py`
@@ -29,9 +33,12 @@ Cascadia workspace within `GEO-INFER-ACT`.
 - `cascadia_homing.yaml`
 - `homeward.css`
 - `homeward_dashboard.html`
+- `homeward_ensemble.js`
 - `homeward_evidence.js`
 - `homeward_lab.js`
 - `homeward_replay.js`
+- `homeward_sensitivity.json`
+- `homeward_study.json`
 - `model_matrix_design.json`
 - `study_design.json`
 - `study_explorer.html`
@@ -135,6 +142,10 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve -
   models work without an exporter checkout. Custom parameters require the
   explicit `homeward.py prepare-gnn` setup. See the
   [experiment guide](../../../docs/examples/homeward/11-extending-and-experiments.md).
+- `homeward.py study --output outputs/paired` runs two verified blocks of 16
+  seeds for six paired conditions. After interruption use `--resume`. Check
+  the complete result with `homeward.py check --output outputs/paired --delivery`.
+  The sensitivity study uses `--design GEO-INFER-ACT/examples/cascadia/homeward_sensitivity.json`.
 - The committed fixtures were exported by GNN v2026.12.12, the revision pinned in
   `.github/gnn-pair.json`. Each run records the comparison as `gnn_pin` in
   `run_manifest.json`, and `--refresh-fixtures` is refused unless `--gnn-repo`

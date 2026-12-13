@@ -571,6 +571,10 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve -
   models work without an exporter checkout. Custom parameters require the
   explicit `homeward.py prepare-gnn` setup. See the
   [experiment guide](../../../docs/examples/homeward/11-extending-and-experiments.md).
+- `homeward.py study --output outputs/paired` runs two verified blocks of 16
+  seeds for six paired conditions. After interruption use `--resume`. Check
+  the complete result with `homeward.py check --output outputs/paired --delivery`.
+  The sensitivity study uses `--design GEO-INFER-ACT/examples/cascadia/homeward_sensitivity.json`.
 - The committed fixtures were exported by GNN v2026.12.12, the revision pinned in
   `.github/gnn-pair.json`. Each run records the comparison as `gnn_pin` in
   `run_manifest.json`, and `--refresh-fixtures` is refused unless `--gnn-repo`
@@ -596,6 +600,8 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve -
   one-command check, its server, the agent prompt and its failure messages.
 - `test_homeward_experiment.py` covers portable designs and exported models.
   `test_homeward_app.py` exercises the local execution service.
+  `test_homeward_study.py` covers paired summaries, interrupted studies,
+  delivery inventories and altered bundles.
 - The seed-study files (`test_cascadia_study*.py`, `test_cascadia_explorer.py`,
   `test_cascadia_diagnostics.py`) cover design, custody, display and scores.
 - The focused command is in

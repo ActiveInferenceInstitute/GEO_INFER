@@ -48,6 +48,13 @@ def _parser() -> argparse.ArgumentParser:
     )
     app = commands.add_parser("app", help="Open a loopback-only experiment server")
     app.add_argument(
+        "--include",
+        type=Path,
+        action="append",
+        default=[],
+        help="Also offer a completed local release directory in the run list (repeatable)",
+    )
+    app.add_argument(
         "--reference", type=Path, help="Use an existing verified local_check output"
     )
     app.add_argument(
@@ -71,7 +78,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "app":
             from homeward_app import serve
 
-            return serve(args.output, args.tools, args.reference, args.port)
+            return serve(
+                args.output, args.tools, args.reference, args.port, args.include
+            )
         import homeward_experiment as experiment
 
         import homeward_delivery as delivery
@@ -124,7 +133,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
                 progress("Building the offline comparison")
                 page = build_results(output)
-            bundle = delivery.seal(output)
+            bundle = delivery.seal(
+                output, resume=args.command == "study" and args.resume
+            )
             result = {
                 "dashboard": str(page),
                 "bundle": str(bundle),

@@ -50,12 +50,22 @@ def study_record(output: Path, *, replay=False):
     )
 
 
+def presentation(output):
+    return {
+        n: homing.sha256_file(output / n)
+        for n in ("dashboard.html", "analysis.json", "outcomes.csv")
+    }
+
+
 def finish(output):
     from homeward_results import build_results
 
+    if (output / MANIFEST).exists():
+        check_study(output)
+        return
     record = study_record(output)
     build_results(output, study=record)
-    _publish(output / MANIFEST, record)
+    _publish(output / MANIFEST, dict(record, presentation=presentation(output)))
 
 
 def check_study(output, *, replay=False):
@@ -63,6 +73,7 @@ def check_study(output, *, replay=False):
     from homeward_analysis import analyze, csv_text
 
     record = study_record(output, replay=replay)
+    record["presentation"] = presentation(output)
     if _json(output / MANIFEST) != record:
         raise ValueError("study manifest differs")
     design = _json(output / DESIGN)

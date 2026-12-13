@@ -103,6 +103,7 @@ function renderEnsemble() {
         ['right', c.name],
       ])
         $(side).value = String(D.experiments.findIndex((r) => r.name === name && r.seed === useSeed));
+      $('compare-step').max = N - 1;
       $('compare-step').value = control.value;
       refreshPair();
       $('left').focus();
