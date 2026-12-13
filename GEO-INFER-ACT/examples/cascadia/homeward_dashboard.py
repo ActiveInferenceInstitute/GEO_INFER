@@ -555,6 +555,10 @@ def project_steps(run: RunData, network: Mapping[str, Any]) -> dict[str, Any]:
         "free_energy": [record["free_energy"] for record in diagnostics],
         "posterior_entropy": [record["posterior_entropy"] for record in diagnostics],
         "identity_gap": [record["pymdp_identity_gap"] for record in diagnostics],
+        "next_prior": [frame["next_prior"] for frame in trace_steps],
+        "backend_scores": [
+            frame["backend"]["negative_expected_free_energy"] for frame in trace_steps
+        ],
         "policies": policies,
     }
 

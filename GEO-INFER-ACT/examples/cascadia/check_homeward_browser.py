@@ -7,6 +7,9 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import json
+import math
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -18,6 +21,80 @@ def visit(page: Page, url: str) -> None:
     expect(page.locator("html")).to_have_attribute("data-ready", "true")
     expect(page.locator("#map")).to_be_visible()
     expect(page.locator("#quick-check")).to_have_text("Verified")
+
+
+def exercise_model(page: Page) -> None:
+    """Read the actual weights, switch matrix slices, and audit exported calculations."""
+    page.locator(".masthead a[href='#calculations']").click()
+    expect(page.locator("#calc-step")).to_have_value("47")
+    page.locator("#calc-step").press("Home")
+    expect(page.locator("#matrix-grid tbody tr")).to_have_count(12)
+    expect(page.locator("#matrix-grid button")).to_have_count(12 * 26)
+    detail = page.locator("#matrix-detail")
+    expect(detail).to_contain_text("9/16")
+    focus = page.locator("#matrix-grid [aria-pressed=true]")
+    focus.press("ArrowRight")
+    expect(detail).to_contain_text("3/32")
+    page.locator("#focus-cell").select_option("auto")
+    expect(detail).to_contain_text("A[1, 0]")
+    with page.expect_download() as csv_file:
+        page.locator("#matrix-download").click()
+    rows = list(csv.reader(csv_file.value.path().read_text().splitlines()))
+    assert len(rows) == 13 and float(rows[2][1]) == 9 / 16
+    for key, count in (("B", 676), ("C", 12), ("D", 26), ("E", 4)):
+        page.locator(f'#matrix-keys [data-key="{key}"]').click()
+        expect(page.locator("#matrix-grid button")).to_have_count(count)
+        expect(page.locator("#matrix-inspector pre")).not_to_be_empty()
+        if key == "B":
+            page.locator("#focus-action").select_option("0")
+            expect(detail).to_contain_text("B[0, 0, 0]")
+            page.locator("#focus-action").select_option("auto")
+            focus.press("End")
+            for _ in range(14):
+                focus.press("ArrowDown")
+            expect(detail).to_contain_text("B[14, 25, 2]")
+            page.locator("#focus-cell").select_option("auto")
+    page.locator(".model-tabs [href='#belief']").click()
+    expect(page.locator("#workings")).to_contain_text("57/128")
+    expect(page.locator("#workings")).to_contain_text("18/19")
+    expect(page.locator("#belief-rows tbody tr")).to_have_count(26)
+    with page.expect_download() as event:
+        page.locator("#step-download").click()
+    packet = json.loads(event.value.path().read_bytes())
+    frame = packet["reconstructed"]
+    assert frame["step"] == 0 and frame["agrees"]
+    assert (
+        frame["evidence"] == 57 / 128 and abs(frame["posterior"][0] - 18 / 19) < 1e-12
+    )
+    assert abs(frame["freeEnergy"] + math.log(57 / 128)) < 1e-12
+    assert abs(sum(p["probability"] for p in frame["policies"]) - 1) < 1e-12
+    page.locator(".model-tabs [href='#policy']").click()
+    for step, low in ((26, "turn"), (32, "downstream")):
+        page.locator("#calc-step").fill(str(step))
+        expect(page.locator("#workings .working-lead strong")).to_have_text(low)
+        expect(page.locator("#policy-rows")).to_contain_text("upstream · chosen")
+    page.locator(".model-tabs [href='#forecast']").click()
+    page.locator("#focus-action").select_option("0")
+    expect(page.locator("#workings")).to_contain_text("Alternative action")
+    page.locator("#focus-action").select_option("auto")
+    page.locator("#calc-step").press("End")
+    expect(page.locator("#workings")).to_contain_text("last observation")
+    expect(page.locator("#model-error")).to_be_hidden()
+    page.locator(".model-tabs [href='#belief']").click()
+    checked = page.evaluate("""() => {
+      const slider = document.querySelector('#calc-step');
+      return Array.from({length:Number(slider.max)+1},(_,step)=>{
+        slider.value=step;
+        slider.dispatchEvent(new Event('input'));
+        return document.querySelector('#model-error').hidden &&
+          document.querySelector('#model-caption').textContent.startsWith('Reconstructed values agree');
+      });
+    }""")
+    assert len(checked) == 48 and all(checked)
+    page.locator("#calc-step").fill("26")
+    page.locator(".masthead nav [href='#map']").click()
+    expect(page.locator("#step")).to_have_value("26")
+    expect(page.locator("#stop-title")).to_have_text("Home at last")
 
 
 def exercise(page: Page) -> None:
@@ -80,7 +157,7 @@ def exercise(page: Page) -> None:
         (1440, 920),
     ):
         page.set_viewport_size(dict(width=width, height=height))
-        for tab in ("Journey", "Compare", "Experiment", "Evidence"):
+        for tab in ("Journey", "Model", "Compare", "Experiment", "Evidence"):
             page.locator(".masthead nav").get_by_text(tab, exact=True).click()
             expect(page.locator(".masthead [aria-current=page]")).to_have_text(tab)
             assert page.evaluate(
@@ -96,8 +173,7 @@ def exercise(page: Page) -> None:
                 page.locator("#swap").click()
     page.locator("#charts").press("End")
     expect(step).to_have_value("47")
-    page.locator("#matrix-inspector button").last.click()
-    expect(page.locator("#matrix-inspector pre")).not_to_be_empty()
+    exercise_model(page)
     page.locator(".masthead nav").get_by_text("Experiment").click()
     page.locator("#seeds").fill("7,7")
     expect(page.locator("#save")).to_be_disabled()
@@ -140,10 +216,18 @@ def exercise_pair(page: Page, path: Path) -> None:
     page.locator(".curve button").last.click()
     expect(page.locator("#compare-step")).to_have_value(horizon)
     expect(page.locator("#right-text")).to_contain_text("unreachable")
-    page.locator(".masthead nav a[href='#verdict']").click()
-    page.locator("#matrix-inspector select").select_option("process")
-    page.locator('#matrix-inspector button[data-key="B"]').click()
-    expect(page.locator("#matrix-inspector p")).to_contain_text("Environment")
+    page.locator(".masthead a[href='#calculations']").click()
+    page.locator('#matrix-keys [data-key="B"]').click()
+    detail = page.locator("#matrix-detail")
+    expect(detail).to_contain_text("B[0, 0, 2]")
+    expect(detail.locator(".matrix-value")).to_contain_text("1/2")
+    page.locator("#matrix-owner").select_option("process")
+    expect(detail.locator(".matrix-value")).to_contain_text("100%")
+    expect(page.locator('#matrix-keys [data-key="E"]')).to_be_disabled()
+    page.locator(".model-tabs [href='#forecast']").click()
+    expect(page.locator("#workings .law-pair")).to_contain_text("100%")
+    expect(page.locator("#workings .substitute")).to_contain_text("0.4736842")
+    expect(page.locator("#model-error")).to_be_hidden()
 
 
 def execute(page: Page, custom: bool) -> None:
@@ -167,6 +251,12 @@ def execute(page: Page, custom: bool) -> None:
     expect(page.locator("#experiment-select select")).to_have_value("1")
     expect(page.locator("#foot")).to_contain_text("Process seed 7")
     expect(page.locator("#journey")).not_to_contain_text("step null")
+    page.locator(".masthead a[href='#calculations']").click()
+    page.locator(".model-tabs [href='#policy']").click()
+    page.locator("#calc-step").press("End")
+    expect(page.locator("#calc-step")).to_have_value("3")
+    expect(page.locator("#model-caption")).to_contain_text("agree with")
+    expect(page.locator("#model-error")).to_be_hidden()
 
 
 def main() -> None:

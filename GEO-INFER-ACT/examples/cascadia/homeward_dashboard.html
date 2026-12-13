@@ -9,6 +9,7 @@
 <title>Homeward results dashboard</title>
 <style>
 __homeward.css__
+__homeward_model.css__
 </style>
 </head>
 <body>
@@ -18,7 +19,7 @@ __homeward.css__
  <div class="brand"><svg viewBox="0 0 80 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
  <path d="M3 9L18 15Q48 1 74 15L77 18Q55 34 18 21L3 28L8 18Z M36 9L40 3L49 8 M30 25L33 31L40 26 M61 12Q56 17 62 23 M70 19L76 18 M17 15L17 21 M42 17L49 20L43 22"/>
  <circle cx="68" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>Homeward</div>
- <nav aria-label="Views"><a href="#map" aria-current="page">Journey</a><a href="#compare">Compare</a><a href="#experiment">Experiment</a><a href="#verdict">Evidence</a></nav>
+ <nav aria-label="Views"><a href="#map" aria-current="page">Journey</a><a href="#calculations">Model</a><a href="#compare">Compare</a><a href="#experiment">Experiment</a><a href="#verdict">Evidence</a></nav>
  <a id="quick-check" href="#verdict"></a>
  </div>
 </header>
@@ -27,6 +28,55 @@ __homeward.css__
 <h1>How does a salmon find home?</h1>
 <p id="intro">Follow a simulated salmon from the Pacific to Rowdy Creek.</p>
 <div id="experiment-select" hidden></div>
+<div id="model-pane" hidden>
+ <div class="model-clock">
+   <button type="button" id="calc-prev" aria-label="Previous model step">‹</button>
+   <output id="calc-index" for="calc-step"></output>
+   <input type="range" id="calc-step" min="0" max="0" value="0" aria-label="Model step">
+   <span id="calc-hours"></span>
+   <span id="calc-cue"></span><span id="calc-action"></span>
+   <button type="button" id="calc-next" aria-label="Next model step">›</button>
+ </div>
+ <nav class="model-tabs" aria-label="Model views">
+   <a href="#calculations">Matrices</a><a href="#belief">Belief update</a>
+   <a href="#policy">Policy scores</a><a href="#forecast">Next move</a>
+ </nav>
+ <div id="model-error" role="alert" hidden></div>
+ <div class="model-paper" id="matrix-inspector">
+   <div class="matrix-menu">
+     <div id="matrix-keys" role="group" aria-label="Model matrix"></div>
+     <select id="matrix-owner" aria-label="Matrix owner">
+       <option value="agent">Agent · A–E</option>
+       <option value="process">Environment · A and B</option>
+     </select>
+   </div>
+   <div class="matrix-body">
+     <div class="matrix-chart">
+       <div id="matrix-layer" hidden></div>
+       <div id="matrix-mobile"></div>
+       <div id="matrix-grid" class="matrix-scroll"></div>
+       <div id="matrix-scale"></div>
+     </div>
+     <div class="matrix-info">
+       <h2>Selected entry</h2>
+       <div id="matrix-info-owner"></div>
+       <div id="matrix-detail" aria-live="polite"></div>
+       <div id="matrix-pickers"></div>
+     </div>
+   </div>
+   <div class="matrix-export">
+     <button type="button" id="matrix-download">Download CSV</button>
+     <details id="matrix-raw"><summary>Exact values</summary><p id="matrix-axes"></p><pre tabindex="0"></pre></details>
+   </div>
+ </div>
+ <div class="model-paper" id="workings" hidden></div>
+ <div class="model-bottom">
+  <a href="#map">← Back to the journey</a>
+  <a id="step-link" href="#calculations">Link to this step</a>
+  <button id="step-download" type="button">Download calculation JSON</button>
+ </div>
+ <p class="hint" id="model-caption"></p>
+</div>
 <div id="compare" hidden>
  <div class="sides"></div>
  <div class="toolbar"><label for="compare-step">Step <output id="compare-out"></output></label>
@@ -126,7 +176,8 @@ __homeward.css__
      <div class="decisions"><strong>Which action is most likely?</strong><div id="probability"></div></div>
      <div class="stops"><button id="back-stop" aria-label="Previous stop"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5L4 12L11 19"/></svg></button><button class="primary" id="next-stop"><span>Next stop</span><svg viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12L13 19"/></svg></button></div>
      <details id="why"><summary>Why this action?</summary>
-     <p id="ro-why"></p><p id="movement"></p></details><div id="role-law"></div>
+     <p id="ro-why"></p><p id="movement"></p></details>
+     <a class="work-link" href="#belief">See the calculation →</a><div id="role-law"></div>
      <p class="sr-only" id="ro-live" aria-live="polite"></p>
     </aside>
   </div>
@@ -151,7 +202,7 @@ __homeward.css__
 <section class="card" id="loop" aria-labelledby="h-loop">
   <h2 id="h-loop">How the fish decides, one step at a time</h2>
   <p class="caption">The same six moves repeat at every step. The dashed boxes belong to the simulated world, which the fish cannot see; the solid boxes are the fish's own model and choices. Active inference is the choice of belief update and action scoring in boxes 3 to 5.</p>
-  <div id="matrix-inspector"></div><div class="loop">
+  <p><a href="#calculations">Explore the matrices</a> or <a href="#belief">work through the current observation</a>.</p><div class="loop">
     <svg viewBox="0 0 400 624" role="img" aria-labelledby="loop-title loop-desc">
       <title id="loop-title">The loop the fish runs at every step</title>
       <desc id="loop-desc">Six boxes joined by downward arrows, with a return arrow from the last to the first. The world holds the fish's cell and produces a cue. The fish updates its belief from the cue, scores each action by expected free energy, weighs the scores with its habit prior and takes the most probable action. The action moves the fish to a new cell and the loop repeats.</desc>
@@ -230,6 +281,7 @@ __homeward.css__
 
 <section class="card" id="model" aria-labelledby="h-model">
   <h2 id="h-model">The model: GNN v1 specification</h2>
+  <p><a href="#calculations">Inspect all five matrices</a> · <a href="#policy">Reconstruct the decision</a></p>
   <p class="caption">The generative model the run was made from: its sizes, the five matrices and the length of a step. This summarises the rendered GNN source; the preferences and the habit prior below are the numbers the fish acts on.</p>
   <ul class="kpis" id="model-kpis"></ul>
   <table class="tbl stack matrices" id="model-matrices"><caption>Matrices declared in the specification</caption><thead><tr><th scope="col">Name</th><th scope="col">Shape</th><th scope="col">Meaning</th><th scope="col" class="num">Common denominator</th></tr></thead><tbody></tbody></table>
@@ -295,6 +347,9 @@ __homeward.css__
 'use strict';
 __homeward_evidence.js__
 __homeward_replay.js__
+__homeward_math.js__
+__homeward_model.js__
+__homeward_workings.js__
 __homeward_ensemble.js__
 __homeward_lab.js__
 init();

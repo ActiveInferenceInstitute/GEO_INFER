@@ -211,3 +211,26 @@ def test_interrupted_attempt_retains_design_without_success(backend, tmp_path):
     assert validate_design((folder / "experiment.json").read_bytes()) == design
     with pytest.raises(FileExistsError):
         backend.run_experiment(design, folder)
+
+
+def test_full_setup_design_and_retained_only_rebuild(backend, tmp_path):
+    """Keep the prompt's quick experiment and both model owners executable."""
+    import homeward_delivery
+    import homeward_results
+    import homeward
+
+    example = Path(backend.__file__).parent
+    design = validate_design((example / "homeward_smoke.json").read_bytes())
+    assert list(design.run.seeds) == [7] and design.run.steps == 4
+    assert [case.name for case in design.cases] == [
+        "matched_reference",
+        "no_upstream_environment",
+    ]
+    assert design.models[1].preset == "custom"
+    old, new = tmp_path / "old", tmp_path / "new"
+    backend.run_experiment(validate_design(recipe("uniform_habit")), old)
+    homeward_results.build_results(old)
+    homeward_delivery.seal(old)
+    assert homeward.main(["rebuild", "--source", str(old), "--output", str(new)]) == 0
+    assert homeward_delivery.verify(new) == homeward_delivery.verify(old)
+    assert backend.check_experiment(new)["current_exporter"] is None
