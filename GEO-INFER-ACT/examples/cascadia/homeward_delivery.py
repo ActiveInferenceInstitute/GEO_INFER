@@ -158,13 +158,18 @@ def rebuild(source: Path, output: Path) -> dict:
     source, output = source.resolve(strict=True), output.resolve()
     if output.is_relative_to(source):
         raise ValueError("choose an output outside the original delivery")
+    if not (source / INVENTORY).is_file():
+        raise ValueError(
+            "rebuild requires a sealed result with delivery.json. "
+            "Keep legacy archives in their original viewer."
+        )
     original = verify(source)
     study = (source / MANIFEST).is_file()
     check = check_study if study else check_experiment
     record = check(source)
     # Copy only the declared scientific inputs. The source viewer is never executed.
     presentation = {"dashboard.html", "analysis.json", "outcomes.csv", MANIFEST}
-    names = expected(source) - presentation
+    names = set(original) - presentation - {INVENTORY, ARCHIVE, CHECKSUM}
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent, prefix=".homeward-rebuild-") as tmp:
         stage = Path(tmp) / "delivery"
@@ -193,6 +198,7 @@ def rebuild(source: Path, output: Path) -> dict:
         "bundle": str(output / ARCHIVE),
         "source_delivery_sha256": original[INVENTORY],
         "delivery_sha256": fresh[INVENTORY],
+        "dashboard_sha256": fresh["dashboard.html"],
         "scientific_files_preserved": len(names),
         "run_count": record["run_count"],
         "delivery_verified": True,

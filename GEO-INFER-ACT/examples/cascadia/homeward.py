@@ -38,7 +38,8 @@ def _parser() -> argparse.ArgumentParser:
         help="Reuse verified blocks from the same unfinished design",
     )
     rebuild = commands.add_parser(
-        "rebuild", help="Give a verified experiment or study a new offline viewer"
+        "rebuild",
+        help="Upgrade the viewer of a sealed experiment or study containing delivery.json",
     )
     rebuild.add_argument("--source", type=Path, required=True)
     check = commands.add_parser("check", help="Check a completed experiment")

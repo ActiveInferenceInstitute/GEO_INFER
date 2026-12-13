@@ -354,10 +354,18 @@ The verification receipt also compiles four mutated instances that must fail:
 transposed B axes, one H3 adjacency edge removed, an arrival bound one step
 too strong, and a wrong posterior. Each is rejected by Lean.
 
+## Inspect one inference step
+
+Choose **Model** in the [dashboard](cascadia_dashboard.md#follow-one-calculation)
+to inspect the arrays, the update for a cell, the score of every one-step
+policy and the next predicted distribution. The [setup prompt](../examples/cascadia/AGENT_PROMPT.md)
+also runs a four-observation comparison of the reference and a blocked
+environment. Ask for *reference only* to skip that part.
+
 ## Fresh experiments
 
 Start from [the experiment guide](../../docs/examples/homeward/11-extending-and-experiments.md).
-`homeward.py` provides `run`, `check` and `app`. Each uses the same model
+`homeward.py` provides `run`, `study`, `check`, `rebuild` and `app`. Each uses the same model
 matrix contracts. `check --replay` requires compatible implementation
 fingerprints. Custom parameters require a prior `prepare-gnn` step. The
 reference checker and preset runs use existing exported artifacts. New

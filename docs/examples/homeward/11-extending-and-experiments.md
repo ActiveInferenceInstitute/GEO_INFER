@@ -39,6 +39,30 @@ bounded design in Experiment, inspect progress, then open the completed
 comparison. To stop the service, use Ctrl-C in its terminal. Keep the service
 local. Only this separate app can launch a run from a browser.
 
+### Upgrade a saved experiment or study
+
+Use a sealed result containing `delivery.json`, either extracted or in its
+complete producer directory. Older archives without that inventory, such as
+the original 12-journey example, must keep their original viewer. Keep the
+original unchanged. The following command checks its inventory, uses only
+the scientific inputs and writes a separate, verified ZIP and dashboard.
+
+```bash
+C=GEO-INFER-ACT/examples/cascadia
+uv run --no-sync python "$C/homeward.py" rebuild --source outputs/old-study --output outputs/new-viewer
+uv run --no-sync python "$C/homeward.py" check --output outputs/new-viewer --delivery
+```
+
+The new viewer includes Model even when the original page predates it.
+Evidence separates the simulation record from the SHA-256 of the assembled
+viewer template, before any run data are inserted. The rebuild receipt also
+identifies the complete dashboard file by its SHA-256. Rebuilding does not
+re-execute the simulation. Use `check --delivery --replay` with compatible
+owners to do so. A changed or incomplete original fails verification.
+To view the verified edition in the browser app, add
+`--include outputs/new-viewer` at app startup. For a standalone reference,
+use [the reference dashboard builder](../../../GEO-INFER-ACT/docs/cascadia_dashboard.md#build-it).
+
 ### Paired studies
 
 Load the 32-seed study in **Experiment** or use the commands below. The first

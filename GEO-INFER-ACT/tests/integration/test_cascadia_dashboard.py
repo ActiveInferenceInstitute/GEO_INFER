@@ -324,6 +324,17 @@ def test_reference_constants_agree_with_local_check(dashboard: Any) -> None:
     assert dashboard.IDENTITY_GAP_LIMIT == local.IDENTITY_GAP_LIMIT
 
 
+def test_viewer_fingerprint_covers_the_template_and_inline_assets(dashboard, page):
+    template = dashboard.TEMPLATE_PATH.read_text(encoding="utf-8")
+    assembled = dashboard.homeward_views.assemble(template)
+    assert (
+        embedded(page)["viewer_sha256"]
+        == hashlib.sha256(assembled.encode()).hexdigest()
+    )
+    edited = dashboard.render_html({}, template + "<!-- different viewer -->")
+    assert embedded(edited)["viewer_sha256"] != embedded(page)["viewer_sha256"]
+
+
 def test_embedded_series_match_the_run_files(page: str, run_dir: Path) -> None:
     data = embedded(page)
     steps = data["steps"]
@@ -340,6 +351,12 @@ def test_embedded_series_match_the_run_files(page: str, run_dir: Path) -> None:
     ]
     for step in range(count):
         posterior = closed["trace"]["steps"][step]["posterior"]
+        raw = closed["trace"]["steps"][step]
+        assert steps["next_prior"][step] == raw["next_prior"]
+        assert (
+            steps["backend_scores"][step]
+            == raw["backend"]["negative_expected_free_energy"]
+        )
         assert steps["posterior"][step] == posterior
         assert steps["mass_home"][step] == posterior[home]
         assert steps["mass_natal"][step] == pytest.approx(
@@ -1225,3 +1242,33 @@ def test_homeward_evidence_short_runs_are_censored(dashboard, tmp_path, count):
     assert data["events"]["last_observation"] == count - 1
     assert data["events"]["reference"]["comparable"] is False
     assert data["events"]["reached_home_step"] is None
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="optional Node audit")
+def test_model_audit_checks_all_steps_and_rejects_changed_evidence(
+    dashboard: Any, page: str, tmp_path: Path
+) -> None:
+    path = tmp_path / "dashboard.html"
+    checker = dashboard.TEMPLATE_PATH.with_name("check_homeward_math.cjs")
+
+    def audit(html: str, status: int):
+        path.write_text(html, encoding="utf-8")
+        result = subprocess.run(
+            ["node", str(checker), str(path)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert result.returncode == status, result.stdout + result.stderr
+        return json.loads(result.stdout)
+
+    good = audit(page, 0)
+    assert good["ok"] and good["overall"]["frames"] == 48
+    assert (
+        good["sets"][0]["dashboard_sha256"] == hashlib.sha256(page.encode()).hexdigest()
+    )
+    data = embedded(page)
+    data["steps"]["free_energy"][32] += 0.1
+    bad = audit(dashboard.render_html(data), 1)
+    assert not bad["ok"] and "step 32" in bad["context"]
+    assert "freeEnergy" in bad["error"]

@@ -314,8 +314,10 @@ function policyWorking(f) {
 function forecastWorking(f) {
   const t = f.step,
     a = modelAction(),
-    j = modelCell(),
     p = f.policies[a],
+    highest = Math.max(...p.states),
+    destinations = p.states.flatMap((v, i) => (v === highest ? [i] : [])),
+    j = modelState.destination ?? destinations[0],
     m = D.model.values,
     world = D.environment?.values ?? m;
   const n = (x) => numberText(x, 7),
@@ -345,14 +347,16 @@ function forecastWorking(f) {
       actual
         ? 'The selected action is ' + actions[a] + '.'
         : 'Alternative action · ' + actions[a] + '. The recorded action remains ' + actions[f.selected] + '.',
-      ' The most likely next cell in this forecast is ',
-      h('strong', {}, cellTitle(peak(p.states))),
+      destinations.length === 1
+        ? ' The most likely next cell is '
+        : ' The most likely next cells are tied at ' + percentText(highest) + ' each · ',
+      h('strong', {}, destinations.map(cellTitle).join(', ')),
       '.',
     ),
     h(
       'div',
       { class: 'working-line' },
-      chooseWorking('Predict a destination', 'Cell', cellPicker()),
+      chooseWorking('Predict a destination', 'Cell', cellPicker('destination')),
       h(
         'p',
         {},

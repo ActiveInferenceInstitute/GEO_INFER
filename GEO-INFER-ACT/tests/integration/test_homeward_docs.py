@@ -281,4 +281,26 @@ def test_documented_experiment_designs_and_cli_arguments() -> None:
                 args = shlex.split(line)
                 assert args[:4] == ["uv", "run", "--no-sync", "python"]
                 commands.add(parser.parse_args(args[5:]).command)
-    assert commands == {"app", "prepare-gnn", "run", "check", "study"}
+    assert commands == {"app", "prepare-gnn", "run", "check", "study", "rebuild"}
+
+
+def test_full_setup_block_uses_one_isolated_lab_and_current_cli() -> None:
+    prompt = (EXAMPLE / "AGENT_PROMPT.md").read_text(encoding="utf-8")
+    [block] = re.findall(r"^````text\n(.*?)^````$", prompt, re.S | re.M)
+    assert 'export UV_PROJECT_ENVIRONMENT="$LAB/venv"' in block
+    assert (
+        "uv sync --locked --package geo-infer-act --extra examples --extra gnn" in block
+    )
+    parser = example_module("homeward", "homeward_docs_setup")._parser()
+    parsed = []
+    for line in block.replace("\\\n", " ").splitlines():
+        if line.strip().startswith('uv run --no-sync python "$C/homeward.py"'):
+            parsed.append(parser.parse_args(shlex.split(line)[5:]))
+    assert [p.command for p in parsed] == ["prepare-gnn", "run", "check", "app"]
+    prepare, run, check, app = parsed
+    assert prepare.tools == run.tools == app.tools == Path("$LAB/tools")
+    assert run.design == Path("$C/homeward_smoke.json")
+    assert run.output == check.output == Path("$LAB/smoke")
+    assert check.delivery and check.replay
+    assert app.include == [check.output] and app.reference == Path("cascadia_outputs")
+    assert app.output == Path("$LAB/jobs") and app.port == 0

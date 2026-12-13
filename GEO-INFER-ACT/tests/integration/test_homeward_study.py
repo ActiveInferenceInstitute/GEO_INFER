@@ -176,6 +176,14 @@ def test_study_resume_and_sealed_delivery(tmp_path, lab):
     receipt = delivery.rebuild(extracted, rebuilt)
     assert receipt["run_count"] == 2 and receipt["replayed"] is False
     assert receipt["delivery_verified"] and receipt["scientific_files_preserved"] > 0
+    assert receipt["dashboard_sha256"] == delivery.digest(rebuilt / "dashboard.html")
+    inventory = extracted / delivery.INVENTORY
+    saved = inventory.read_bytes()
+    inventory.unlink()
+    with pytest.raises(ValueError, match="delivery.json"):
+        delivery.rebuild(extracted, tmp_path / "legacy")
+    assert not (tmp_path / "legacy").exists()
+    inventory.write_bytes(saved)
     assert delivery.digest(archive) == before
     assert delivery.verify(rebuilt)["study.json"] == delivery.digest(
         root / "study.json"

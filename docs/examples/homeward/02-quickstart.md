@@ -1,10 +1,9 @@
 # Run Homeward and read its results
 
-A full Homeward run takes about 35 seconds on the machine used to write these pages,
-once its packages are installed. This page gives two ways to run it, a coding agent
-following one prompt and a short list of shell commands, then shows what a passing run
-prints, where the files land, how to open the results dashboard offline or serve it,
-and what to read first in the output.
+Choose the [single agent prompt](13-agent-runbook.md) for a full setup or use
+the manual steps below for the read-only example. The full setup also prepares
+a pinned exporter, runs two short trajectories, checks their replay and starts
+a separate browser app that can execute new experiments.
 
 The run reproduces one simulated fish under declared assumptions. Nothing in it is
 fitted to fish telemetry, so a pass shows that the model and the code agree with
@@ -16,8 +15,8 @@ their recorded reference, not that real salmon behave this way.
 | --- | --- |
 | Operating system | macOS or Linux; on Windows use WSL |
 | Tools | `git` and `curl`; `uv` at exactly 0.13.7 |
-| Network | GitHub and PyPI for the first install; nothing after that, and the dashboard makes no network request |
-| Disk and time | the agent prompt budgets about 3 GB and several minutes for the first install, because it downloads JAX and pymdp |
+| Network | GitHub and PyPI for initial setup, including the optional exporter. Open a saved dashboard offline. |
+| Disk and time | Allow several GB and time for the locked environment, JAX, pymdp and the separate exporter |
 | Optional | `ffmpeg` with H.264 encoding for the optional MP4 |
 
 Python is not a separate requirement: `uv` provisions it (`.python-version` is
@@ -36,16 +35,16 @@ similar) on a machine with `git`, `curl` and internet access. It has eight steps
 2. Use the requested checkout or make a fresh clone. Record the SHA and local changes.
 3. Check the pinned uv version and install the example from the lockfile.
 4. Run `local_check.py` and read the stage lines.
-5. Serve the dashboard on `127.0.0.1`.
-6. Verify HTTP 200 and compare the served page with the file on disk.
-7. Take a screenshot if a browser tool is already present.
-8. Report the results using the run files and the dashboard.
+5. Serve the verified file on `127.0.0.1` and check its bytes over HTTP.
+6. Prepare the exporter, run the small paired design, replay it and launch the app.
+7. Exercise the five views and check the displayed calculations in a browser.
+8. Report results, URLs, output paths, checks and restart commands.
 
-The example output goes into `cascadia_outputs` inside the clone. The installer,
-when needed, goes into `outputs/homeward-uv`. An agent that
-can fetch URLs needs one sentence, given at the top of the prompt file: open the
-file's raw URL, read the fenced block and follow it exactly. [The one-prompt agent
-runbook](13-agent-runbook.md) explains each step and its guardrails.
+Add **reference only** to skip step 6. The prompt uses an isolated virtual
+environment and preserves prior runs. Keep its `LAB` directory to restart.
+For an unpublished build, supply its checkout or Git bundle and the matching
+prompt. The public branch may contain an earlier version.
+[The agent guide](13-agent-runbook.md) explains the checks and service lifetimes.
 
 ## Route 2: the commands
 
@@ -245,11 +244,12 @@ is six hours, so step 23 is hour 138.
 
 ### 3. The dashboard
 
-Start with the four views.
+Start with the five views.
 
 | View | First exercise |
 | --- | --- |
 | Journey | At step 8 compare the predicted distribution with the posterior. At steps 26 and 47 compare the true location with the measured confidence in home. |
+| Model | At step 0 read A[1, 0]. Follow the likelihood 9/16 through the update to 18/19. Preview all four actions. |
 | Compare | Choose the same seed in two recorded conditions. Watch for a different path even with the same seed. |
 | Experiment | Choose a preset, inspect the workload and save a portable design. Use the local app for execution. |
 | Evidence | Inspect the action scores, model, numerical checks, historical study, provenance and file digests. |

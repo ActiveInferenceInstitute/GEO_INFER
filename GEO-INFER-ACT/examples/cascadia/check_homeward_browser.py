@@ -49,11 +49,31 @@ def exercise_model(page: Page) -> None:
             page.locator("#focus-action").select_option("0")
             expect(detail).to_contain_text("B[0, 0, 0]")
             page.locator("#focus-action").select_option("auto")
+            focus.press("ArrowDown")
+            expect(detail).to_contain_text("B[1, 0, 2]")
+            page.locator("#matrix-pickers a").click()
+            expect(page.locator("#workings .equation").first).to_contain_text(
+                "P(next = 1)"
+            )
+            page.locator(".model-tabs [href='#calculations']").click()
+            focus.press("ArrowUp")
             focus.press("End")
             for _ in range(14):
                 focus.press("ArrowDown")
             expect(detail).to_contain_text("B[14, 25, 2]")
             page.locator("#focus-cell").select_option("auto")
+        elif key == "C":
+            size = page.viewport_size
+            page.set_viewport_size({"width": 390, "height": 844})
+            for _ in range(11):
+                focus.press("ArrowDown")
+            assert focus.evaluate("""node => {
+              const b = node.getBoundingClientRect();
+              const grid = document.getElementById('matrix-grid').getBoundingClientRect();
+              return node === document.activeElement && b.bottom <= grid.bottom + 1 && b.top >= grid.top;
+            }""")
+            if size:
+                page.set_viewport_size(size)
     page.locator(".model-tabs [href='#belief']").click()
     expect(page.locator("#workings")).to_contain_text("57/128")
     expect(page.locator("#workings")).to_contain_text("18/19")
@@ -62,6 +82,11 @@ def exercise_model(page: Page) -> None:
         page.locator("#step-download").click()
     packet = json.loads(event.value.path().read_bytes())
     frame = packet["reconstructed"]
+    record = packet["recorded"]
+    assert len(packet["viewerTemplateSHA256"]) == 64
+    assert record["previousAction"] is None and record["previousPosterior"] is None
+    assert record["followingPrior"] == record["nextPrior"]
+    assert abs(record["posteriorEntropy"] - frame["posteriorEntropy"]) < 1e-12
     assert frame["step"] == 0 and frame["agrees"]
     assert (
         frame["evidence"] == 57 / 128 and abs(frame["posterior"][0] - 18 / 19) < 1e-12
@@ -100,6 +125,7 @@ def exercise_model(page: Page) -> None:
 def exercise(page: Page) -> None:
     """Exercise the reference in a browser, including the six previously wrong maxima."""
     page.set_default_timeout(6000)
+    assert page.locator("#play").get_attribute("aria-pressed") is None
     step = page.locator("#step")
     step.focus()
     page.keyboard.press("ArrowRight")
@@ -203,7 +229,19 @@ def exercise(page: Page) -> None:
 
 def exercise_pair(page: Page, path: Path) -> None:
     """The two-seed, six-case release design has the blocked process at index 11."""
-    visit(page, path.resolve().as_uri() + "?trace=11")
+    base = path.resolve().as_uri()
+    visit(page, base + "?trace=4")
+    for node, value, owner in [(1, "56.25%", "process"), (2, "18.75%", "agent")]:
+        page.locator(".masthead a[href='#verdict']").click()
+        page.locator(".loop rect.lp-box").nth(node).press("Enter")
+        expect(page.locator("#matrix-owner")).to_have_value(owner)
+        expect(page.locator("#matrix-detail .matrix-value")).to_contain_text(value)
+    page.goto(base + "?trace=0#forecast/25")
+    tied = page.locator("#workings .working-lead")
+    expect(tied).to_contain_text("tied")
+    expect(tied).to_contain_text("#22")
+    expect(tied).to_contain_text("#23")
+    visit(page, base + "?trace=11")
     expect(page.locator("#role-law")).to_contain_text("50.0% to stay")
     expect(page.locator("#role-law")).to_contain_text("100.000% to stay")
     page.locator(".masthead a[href='#compare']").click()

@@ -313,6 +313,15 @@ assert [float(x) for x in D_hand] == D.tolist() and [float(x) for x in E_hand] =
 print("A, B, C, D and E rebuilt from the rules equal the committed artifact exactly")
 ```
 
+## Read the arrays in the dashboard
+
+On **Model → Matrices**, open A at step 0 and move right from cell 0 to
+cell 1. The same observation has a different probability. Switch to B and
+choose upstream. Read down a column to find all possible destinations from a
+single origin. Switch to E to compare the prior weights over actions with
+the calculated policy probabilities. The model uses column-stochastic A
+and B. Summing across a row generally gives no probability law.
+
 ## Where this lives
 
 - `GEO-INFER-ACT/src/geo_infer_act/models/river_homing.py`: `RiverHomingParameters`
