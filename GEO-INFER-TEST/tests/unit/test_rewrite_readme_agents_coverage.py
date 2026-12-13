@@ -150,3 +150,42 @@ def test_documentation_hub_preserves_spatial_assumptions_guide() -> None:
     text = module.render_readme(module.REPO_ROOT / "docs" / "README.md", None, {})
     assert "[methods](manuscript/03_methods.md)" in text
     assert "[module catalogue](manuscript/S02_module_catalog.md)" in text
+
+
+def test_portable_skills_keep_curated_guides_and_manifest_coverage():
+    module = load_rewriter_module()
+    readmes, agents = module.repository_doc_files()
+    assert REPO_ROOT / "skills/README.md" not in readmes
+    assert REPO_ROOT / "skills/AGENTS.md" not in agents
+    covered = module.portable_skill_directories(REPO_ROOT)
+    assert Path("skills/aii-run-spatial-inference/references") in covered
+    assert Path("skills") not in covered
+    assert Path("skills/unmanaged") not in covered
+    assert Path("src/skills") not in covered
+
+
+@pytest.mark.parametrize(
+    "variant", ["missing", "tampered", "extra", "symlink", "manifest", "guide"]
+)
+def test_portable_skill_exceptions_require_a_verified_export(tmp_path, variant):
+    import shutil
+
+    module = load_rewriter_module()
+    root = tmp_path / "skills"
+    shutil.copytree(REPO_ROOT / "skills", root)
+    member = root / "aii-discrete-perception/references/shaded-disc.md"
+    if variant == "missing":
+        member.unlink()
+    elif variant == "tampered":
+        member.write_text("changed")
+    elif variant == "extra":
+        (member.parent / "extra.md").write_text("new")
+    elif variant == "symlink":
+        saved = member.rename(tmp_path / "saved")
+        member.symlink_to(saved)
+    elif variant == "manifest":
+        (root / ".aii-skills-install.json").write_text("{}")
+    elif variant == "guide":
+        (root / "README.md").unlink()
+    with pytest.raises(module.CoverageError):
+        module.portable_skill_directories(tmp_path)

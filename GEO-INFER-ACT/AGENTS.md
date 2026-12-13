@@ -39,6 +39,14 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
 ```
 
 
+## Posterior sampling contracts
+
+- Keep `backend="numpyro"` independent of Bayeux. Exercise its correlated
+  Gaussian test with and without Bayeux present and preserve the rejection
+  of nonfinite starting gradients and unsupported transforms.
+- Keep the all-extras lock compatible with the Bayeux cold import and its
+  real NumPyro NUTS tests. Direct sampling cannot qualify Bayeux on new JAX.
+
 ## Current H3 Contracts
 
 - The Cascadia explorer CLI rejects existing destinations before scientific
