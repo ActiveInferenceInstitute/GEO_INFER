@@ -1432,6 +1432,7 @@ class GenerativeModel:
             from numpyro.infer import MCMC, NUTS
 
             def potential(point):
+                """Return the negative log density in the caller’s coordinates."""
                 return -log_density_fn(**point)
 
             # Direct NUTS works in the caller's coordinates. Check the
