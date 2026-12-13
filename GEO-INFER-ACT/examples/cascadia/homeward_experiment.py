@@ -464,6 +464,20 @@ def _verify(output: Path, design: ExperimentDesign, *, replay: bool) -> dict[str
     }
 
 
+def exporter_status(models, pin):
+    """Retained presets keep their historical producer independently of the current pin."""
+    return {
+        name: (
+            "retained_archive"
+            if m["preset"] not in ("custom", "reference")
+            else "current_pin"
+            if m["gnn_revision"] == pin
+            else "archived_pin"
+        )
+        for name, m in models.items()
+    }
+
+
 def check_experiment(output: Path, *, replay: bool = False) -> dict[str, Any]:
     """Inspect a closed experiment. Replay additionally executes every frozen pair."""
     path = output / RECEIPT
@@ -488,16 +502,15 @@ def check_experiment(output: Path, *, replay: bool = False) -> dict[str, Any]:
     ):
         raise ValueError("experiment manifest or model inventory differs")
     pin = homing.read_gnn_pin(PIN).revision
-    current_exporter = all(
-        m["gnn_revision"] == pin
-        for m in record["models"].values()
-        if m["preset"] in ("custom", "reference")
-    )
+    statuses = exporter_status(record["models"], pin)
+    relevant = set(statuses.values()) - {"retained_archive"}
+    current_exporter = (relevant == {"current_pin"}) if relevant else None
     return dict(
         record,
         replayed=replay,
         environment_matches=environment == current,
         current_exporter=current_exporter,
+        exporter_status=statuses,
     )
 
 

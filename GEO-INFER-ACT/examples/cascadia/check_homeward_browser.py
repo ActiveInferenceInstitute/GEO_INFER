@@ -134,7 +134,7 @@ def exercise_pair(page: Page, path: Path) -> None:
     expect(page.locator(".curve")).to_have_count(6)
     page.locator(".curve button").last.click()
     expect(page.locator("#right-text")).to_contain_text("unreachable")
-    page.locator(".masthead a[href='#verdict']").click()
+    page.locator(".masthead nav a[href='#verdict']").click()
     page.locator("#matrix-inspector select").select_option("process")
     page.locator('#matrix-inspector button[data-key="B"]').click()
     expect(page.locator("#matrix-inspector p")).to_contain_text("Environment")
