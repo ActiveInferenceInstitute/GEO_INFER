@@ -49,6 +49,27 @@ These run in `run_gnn_inference` and `run_closed_loop` and raise instead of reco
 
 Use the check names and applicability in the generated page. They are consistency checks of a saved run against itself and the documented reference. They do not rerun the model.
 
+## Reconstruct every displayed calculation
+
+The Model tab checks the current step immediately. With Node.js available,
+audit all steps of a saved page in one command. Pass additional dashboard
+files as separate arguments to check several deliveries together.
+
+```bash
+node GEO-INFER-ACT/examples/cascadia/check_homeward_math.cjs cascadia_outputs/dashboard.html
+```
+
+The checker uses the local calculation code, requires its presence in each
+page and reads the embedded JSON without running the page. It checks
+dimensions, probabilities, the case and seed roster, and the recorded
+action. Its JSON reports file hashes, tied forecasts and maximum absolute
+errors. A disagreement exits with status 1. The thresholds are below
+`1e-5` for the backend score, at most `1e-5` for action probabilities and
+at most `1e-10` for the remaining numerical comparisons. This checks the
+reported trajectories. Use `check --delivery --replay` for a fresh execution
+of the model pairs. The optional Node check adds no requirement for learners
+opening the offline page.
+
 ## The stages of `local_check.py`
 
 The one-command check runs seven stages. Each prints one `PASS` or `FAIL` line.
@@ -100,7 +121,8 @@ uv run --no-sync python -m pytest GEO-INFER-ACT/tests/unit/test_h3_flow_network.
   GEO-INFER-ACT/tests/integration/test_cascadia_gnn_pin.py \
   GEO-INFER-ACT/tests/integration/test_cascadia_dashboard.py \
   GEO-INFER-ACT/tests/integration/test_cascadia_local_check.py \
-  GEO-INFER-ACT/tests/integration/test_cascadia_clean_start.py -q
+  GEO-INFER-ACT/tests/integration/test_cascadia_clean_start.py \
+  GEO-INFER-ACT/tests/integration/test_homeward_*.py -q
 ```
 
 To list what a file contains without running it, add `--collect-only -q`. Test counts change as the suite grows, so this page does not quote them.

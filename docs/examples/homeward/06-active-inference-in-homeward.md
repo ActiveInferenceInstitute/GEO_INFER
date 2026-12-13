@@ -138,6 +138,23 @@ Ties go to the first maximum. The smallest decision margin in the reference run 
 
 Randomness enters the loop in one place: the process RNG, seeded by `process_seed`, samples the observation from `A[:, true_state]` and the next state from `B[:, s, a]`. The starting true state is not random; `run_closed_loop` takes it as an explicit `initial_state` argument, which overrides the process D. Changing the process seed changes the observations and can change the trajectory. Changing the agent seed does not.
 
+## Cross-check the live calculation
+
+Start at step 0 in **Model → Belief update** and inspect cell 0. Read the
+three lines of arithmetic below against the displayed cell weights. At step
+8, switch between cells 3 and 4. The cell with the largest prior probability
+can differ from the one with the largest posterior probability.
+
+In **Policy scores** at step 26, compare the minimum G with the largest
+habit-weighted probability. At step 32 repeat the comparison. In **Next
+move**, change the preview to hold. The recorded next prior belongs only
+to the chosen action. To compare movement laws directly, open the blocked
+example from the full setup. At step 0, given sea, upstream stays at sea
+with probability 1/2 under the agent and 1 under the environment. The
+agent’s averaged next sea probability is 9/19 because its posterior gives
+the sea 18/19 and the other possible cell does not move to sea under this
+action.
+
 ## Worked example: step 0
 
 The reference run starts with the true state at the sea cell. The agent does not know that; its prior is D, sea 3/4 and outlet 1/4. The first observation is symbol 1, marine habitat with faint odor.

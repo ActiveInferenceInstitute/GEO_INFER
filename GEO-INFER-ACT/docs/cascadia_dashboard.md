@@ -83,6 +83,7 @@ to the report and bound files. Running the application is a separate choice.
 | View | Interaction | Evidence |
 | --- | --- | --- |
 | Journey | Step through the river map, compare prior and posterior belief, then reveal the true location. Compare arrival at step 26 with confidence at step 47. | Ordered H3 cells, trace, diagnostics and domain sidecar |
+| Model | Inspect A–E, calculate the belief and policy probabilities, then try a different action. | Model arrays and the same recorded observation, posterior and backend scores as Journey |
 | Compare | Select two cases and seeds on a common clock, inspect arrival and confidence, and export a CSV. | The retained three-condition study and four-case matrix, or fresh experiment results |
 | Experiment | Configure seeds, horizon, presets or custom assumptions. Export a design for the CLI. | Portable design checked against ACT's typed model and matrix constraints |
 | Evidence | Read the verdict, time series, A–E model, numerical checks, historical study, digests, figures and scope. | Run files, source, manifest, recorded stage results and validated historical summaries |
@@ -91,7 +92,7 @@ Rank actions with full-precision scores. The selected action maximizes the
 habit-weighted policy probability. A movement is sampled separately. Changing
 from Posterior to Prior changes the cell probabilities and the most probable
 cell. No posterior-derived maximum is reused when describing the prior.
-If a run ends without arrival, the observation is censored at its final step.
+A reachable run with no arrival is censored at its last step. A movement graph with no path to home is reported separately as unreachable.
 
 Historical matrix models are matched to archived study domains by artifact
 digest. Comparisons require compatible ordered state and cue labels, action
@@ -104,6 +105,44 @@ The page lists at most 500 files. Figure PNGs are embedded as collapsed
 (`EMBED_BUDGET_BYTES`); above that they become relative links, and the page
 says so. The GIF and MP4 animations are always linked by relative path. A
 dashboard written inside the run directory is left out of its own listing.
+
+### Follow one calculation
+
+Open **Model** from Journey, or use **See the calculation** next to the
+selected action. Both views share the step. Try the following reference
+locations by appending a fragment to the dashboard URL.
+
+| Fragment | Question | Check |
+| --- | --- | --- |
+| `#calculations/0/A` | How likely is the first cue at sea? | Row 1, column 0 gives 9/16. Column 1 gives 3/32. |
+| `#belief/0` | How does belief change? | The cue probability is 57/128. Cell 0 changes from 3/4 to 18/19. |
+| `#policy/26` | Does the lowest score win? | Turning has the smallest G, yet the upstream habit makes upstream most probable. |
+| `#forecast/47` | Is the final movement observed? | The trace contains the next prior. There is no subsequent observed cell. |
+
+The matrix panel uses zero-based indices. Select a square by touch or
+keyboard. Arrow keys move between neighbors, and Home and End go to the row
+ends. The selectors provide the same access for small screens. A and B use
+a fixed probability scale. C shows signed log weights and their normalized
+preferred distribution. D and E show state and action probabilities.
+Inspect the **same** cell and action under either owner when a process
+differs from the agent. Only A and B generate observations and transitions.
+A preview changes the inspected distribution and leaves the trajectory intact.
+
+**Download CSV** exports the chosen matrix for the selected owner. B contains
+all four action slices with explicit next and current indices. **Download
+calculation JSON** exports a `homeward-step/1` record with the ordered states,
+cues, actions, agent arrays, recorded terms and reconstructed quantities.
+The file is a worksheet for one step. Use the complete delivery for replay.
+
+The page embeds the recorded `next_prior` and raw backend scores. The
+[one-step calculation](../examples/cascadia/homeward_math.js) recomputes the
+posterior from the recorded prior and compares that prior with D or the
+preceding prediction. It checks the terms of each policy and the predicted
+prior for the recorded action. The absolute tolerance for the analytic
+comparisons is 1e−10. The backend identity gap must be below 1e−5, and the
+policy probability tolerance is 1e−5. Zero-probability terms contribute
+zero to entropy. Invalid evidence prevents the calculation and its export.
+The page's checks supplement the independent Python verifier.
 
 ### Run checks
 
@@ -200,12 +239,16 @@ only after setting up GNN. Keep the app idle while running these checks.
 The Homeward workflow exercises the local file, read-only HTTP service and
 opt-in app on macOS and Linux. The tests check both belief distributions
 and the lowest expected free energy across every frame of the reference.
+They also check matrix navigation and CSV, the JSON calculation export,
+all 48 reconstructions, alternative actions and the terminal forecast.
+Pass `--pairs` with the two-seed, six-case page to test the blocked process.
+The smaller two-trajectory setup example has its own checks in the prompt.
 
 ## Research results and delivery
 
 The dashboard schema retains the reference format and adds a `kind` discriminator
 for reference, experiment and study views. The two multi-run views share
-one scientific projection. Evidence distinguishes the agent’s A–E matrices
+one scientific projection. Model distinguishes the agent’s A–E matrices
 from the environment’s A and B. For the blocked process with seed 7, step 0,
 the agent assigns probability 0.5 to staying at sea under the upstream action.
 The environment keeps it there with probability 1. The two statements concern

@@ -442,6 +442,11 @@ in it. The exhaustive reference stays in
 
 ## Start here
 
+- **Set up** with one [agent prompt](../../../GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md).
+  It verifies a reference and a four-observation custom experiment and starts
+  two local services. Ask for *reference only* to skip the experiment app.
+- **Calculate** the first update in [Model](08-outputs-and-dashboard.md).
+  Select A[1, 0], see the cue probability 9/16 and follow the belief to 18/19.
 - **Learn** by following the [guided replay](08-outputs-and-dashboard.md).
   At step 26, compare the true location with the model's belief about home.
 - **Reproduce** the [reference run](02-quickstart.md), then inspect
@@ -561,8 +566,12 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve -
   and free-energy series, the run's checks recomputed from its files, the GNN
   model, the retained seed study and the file digests. Its only third-party
   import is `h3`.
-- Begin in Journey. Compare two recorded paths at the same seed. Use
-  Experiment to export a portable design and Evidence to inspect the model.
+- Begin in Journey. Model opens the A–E arrays, a worked Bayesian update,
+  free energy, policy scores and next-state forecasts at the same step.
+  Compare aligns recorded paths. Experiment exports designs or runs them
+  through the optional app. Evidence lists checks and file digests.
+- To upgrade a saved study, run `homeward.py rebuild --source OLD --output NEW`.
+  This verifies the original and creates a new delivery without simulation.
 - `homeward.py app --output outputs/homeward-experiments --port 0` starts the
   optional local application. It can run designs from the browser.
   `homeward.py run --design experiment.json --output outputs/homeward-pairs`
@@ -579,9 +588,9 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve -
   `.github/gnn-pair.json`. Each run records the comparison as `gnn_pin` in
   `run_manifest.json`, and `--refresh-fixtures` is refused unless `--gnn-repo`
   is a clean checkout at the pinned revision.
-- [`AGENT_PROMPT.md`](AGENT_PROMPT.md) is one prompt that gets a coding agent
-  from a clean machine to a verified run, a served dashboard and a
-  plain-language report.
+- [`AGENT_PROMPT.md`](AGENT_PROMPT.md) covers the locked install, read-only
+  reference, isolated exporter, [paired test](homeward_smoke.json), replay and
+  local app. Ask for *reference only* for the shorter path.
 - Full method, limits, study design and cross-repository ownership:
   [`docs/cascadia_river_homing.md`](../../docs/cascadia_river_homing.md); the
   results page: [`docs/cascadia_dashboard.md`](../../docs/cascadia_dashboard.md).

@@ -239,11 +239,11 @@ function compareSetup() {
   const proof = h(
     'details',
     {},
-    h('summary', {}, 'Reproduction receipt and historical archive hashes'),
+    h('summary', {}, 'Simulation provenance, viewer and historical archive hashes'),
     h(
       'pre',
       {},
-      JSON.stringify({ run: D.provenance.reproduction || null, archives: D.archives || null }, null, 2),
+      JSON.stringify({ simulation: D.provenance.reproduction || null, viewerTemplateSHA256: D.viewer_sha256, archives: D.archives || null }, null, 2),
     ),
   );
   $('verdict').append(proof);

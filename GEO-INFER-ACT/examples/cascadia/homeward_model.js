@@ -1,5 +1,13 @@
 // A single inspector follows both the reference replay and the currently selected experiment.
-const modelState = { view: 'calculations', key: 'A', cell: null, row: null, action: null, frame: null };
+const modelState = {
+  view: 'calculations',
+  key: 'A',
+  cell: null,
+  destination: null,
+  row: null,
+  action: null,
+  frame: null,
+};
 const matrixNames = { A: 'Cues', B: 'Movement', C: 'Preferences', D: 'Start', E: 'Habits' };
 const axes = {
   A: 'A[cue, cell] · Each column is a distribution over the 12 cues.',
@@ -10,6 +18,7 @@ const axes = {
 };
 const cellTitle = (i) => '#' + i + ' · ' + cells[i].label;
 const cueTitle = (i) => obsLabels[i].replace('|', ' · ');
+const cueReading = (i) => cueTitle(i).replace(/none$/, 'no') + ' odor';
 const modelCell = () => modelState.cell ?? peak(D.steps.posterior[state.step]);
 const modelAction = () => modelState.action ?? D.steps.action[state.step];
 const numberText = (x, d = 6) => (x == null ? '—' : x !== 0 && Math.abs(x) < 10 ** -d ? sci(x) : nf(x, d));
@@ -34,14 +43,14 @@ function modelSelect(id, label, options, selected, change) {
   };
   return el;
 }
-function cellPicker() {
+function cellPicker(field = 'cell') {
   return modelSelect(
     'focus-cell',
-    'Inspect cell',
+    field === 'cell' ? 'Inspect cell' : 'Predict destination',
     [['auto', 'Follow most likely cell'], ...cells.map((_, i) => [i, cellTitle(i)])],
-    modelState.cell ?? 'auto',
+    modelState[field] ?? 'auto',
     (value) => {
-      modelState.cell = value === 'auto' ? null : Number(value);
+      modelState[field] = value === 'auto' ? null : Number(value);
       renderModelStep();
     },
   );
@@ -116,6 +125,7 @@ function inspectMatrices() {
     const t = f.step;
     const packet = {
       schema: 'homeward-step/1',
+      viewerTemplateSHA256: D.viewer_sha256,
       case: D.name ?? D.model_name,
       agent: D.agent ?? 'reference',
       environment: D.process ?? 'reference',
@@ -126,6 +136,12 @@ function inspectMatrices() {
       actions,
       agentMatrices: D.model.values,
       recorded: {
+        observation: D.steps.observation[t],
+        prior: D.steps.prior[t],
+        previousPosterior: t ? D.steps.posterior[t - 1] : null,
+        previousAction: t ? D.steps.action[t - 1] : null,
+        posteriorEntropy: D.steps.posterior_entropy[t],
+        followingPrior: t + 1 < N ? D.steps.prior[t + 1] : null,
         action: D.steps.action[t],
         posterior: D.steps.posterior[t],
         freeEnergy: D.steps.free_energy[t],
@@ -144,14 +160,29 @@ function inspectMatrices() {
   $('calc-prev').onclick = () => setStep(Math.max(0, state.step - 1));
   $('calc-next').onclick = () => setStep(Math.min(N - 1, state.step + 1));
   // Use the diagram's six positions to open the corresponding working.
-  document.querySelectorAll('.loop rect.lp-box').forEach((node, i) => {
+  const diagram = document.querySelector('.loop svg');
+  diagram.setAttribute('role', 'group');
+  diagram.querySelectorAll('text, circle').forEach((el) => {
+    el.style.pointerEvents = 'none';
+  });
+  diagram.querySelectorAll('rect.lp-box').forEach((node, i) => {
     const key = ['D', 'A', 'A', 'C', 'E', 'B'][i];
     if (!key) return;
-    node.parentElement.querySelectorAll('text').forEach((el) => {
-      el.style.pointerEvents = 'none';
-    });
+    const process = D.environment && (i === 1 || i === 5);
+    node.setAttribute('tabindex', '0');
+    node.setAttribute('role', 'link');
+    node.setAttribute(
+      'aria-label',
+      'Open ' + (process ? 'environment' : 'agent') + ' matrix ' + key + ' · ' + matrixNames[key],
+    );
     node.style.cursor = 'pointer';
+    node.onkeydown = (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      node.onclick();
+    };
     node.onclick = () => {
+      owner.value = process ? 'process' : 'agent';
       selectMatrix(key);
       location.hash = 'calculations';
     };
@@ -168,7 +199,7 @@ function renderModelStep() {
   $('calc-prev').disabled = t === 0;
   $('calc-next').disabled = t === N - 1;
   $('calc-hours').textContent = hrs(t);
-  $('calc-cue').replaceChildren(h('strong', {}, 'Cue '), cueTitle(D.steps.observation[t]) + ' odor');
+  $('calc-cue').replaceChildren(h('strong', {}, 'Cue '), cueReading(D.steps.observation[t]));
   $('calc-action').replaceChildren(h('strong', {}, 'Action '), actions[D.steps.action[t]]);
   for (const a of document.querySelectorAll('.model-tabs a')) {
     if (a.hash === '#' + view) a.setAttribute('aria-current', 'page');
@@ -280,6 +311,8 @@ function renderMatrix(f) {
   const body = h('tbody');
   const strength = Math.max(1, ...m.C.map(Math.abs));
   function describe() {
+    // The origin and destination of a transition are different axes.
+    if (key === 'B') modelState.destination = row;
     const value = rows[row][col];
     $('matrix-info-owner').textContent =
       owner +
@@ -304,9 +337,9 @@ function renderMatrix(f) {
       ),
     );
     const phrase = {
-      A: () => cueTitle(row) + ' odor given ' + cellTitle(col),
+      A: () => cueReading(row) + ' given ' + cellTitle(col),
       B: () => cellTitle(col) + ' → ' + cellTitle(row) + ' when choosing ' + actions[a],
-      C: () => cueTitle(row) + ' odor · preferred probability ' + percentText(f.preferred[row]),
+      C: () => cueReading(row) + ' · preferred probability ' + percentText(f.preferred[row]),
       D: () => 'Initial belief in ' + cellTitle(row),
       E: () => 'Prior weight for ' + actions[row],
     }[key]();
@@ -389,15 +422,13 @@ function renderMatrix(f) {
       current.focus({ preventScroll: true });
     }
     describe();
-    if (!scalar || key === 'D') {
-      const b = current.getBoundingClientRect(),
-        box = grid.getBoundingClientRect();
-      const left = box.left + thead.cells[0].offsetWidth;
-      if (!scalar && (b.left < left || b.right > box.right))
-        grid.scrollLeft += b.left - left - (box.right - left - b.width) / 2;
-      if (b.top < box.top + thead.offsetHeight || b.bottom > box.bottom)
-        grid.scrollTop += b.top - box.top - (box.height - b.height) / 2;
-    }
+    const b = current.getBoundingClientRect(),
+      box = grid.getBoundingClientRect();
+    const left = box.left + thead.cells[0].offsetWidth;
+    if (!scalar && (b.left < left || b.right > box.right))
+      grid.scrollLeft += b.left - left - (box.right - left - b.width) / 2;
+    if (b.top < box.top + thead.offsetHeight || b.bottom > box.bottom)
+      grid.scrollTop += b.top - box.top - (box.height - b.height) / 2;
   }
   rows.forEach((values, i) => {
     const tr = h('tr', {}, h('th', { scope: 'row' }, label(i)));

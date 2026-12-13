@@ -149,7 +149,7 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/homeward_dashboard.py OU
 - Figures are embedded as data URIs while the finished page stays under `EMBED_BUDGET_BYTES` (6,000,000 bytes), otherwise they are listed as links. The file listing stops at `FILE_LIMIT` (500 files).
 - Its only third-party import is `h3`. The page re-derives what the saved files allow (the prior light cone, the home lower bound, file and source digests). It does not rerun the model and does not check the Lean proof.
 
-For the reference run a freshly built page is about 1.4 MB with the figures embedded, and the build takes well under a second.
+Page size depends on the figures and the number of trajectories. Matrix views use the selected trajectory and compute just one step at a time.
 
 ### Reading it, section by section
 
@@ -159,6 +159,27 @@ alongside the map. In the reference replay try steps 0, 8, 13, 23, 26 and 47.
 The most probable cell is computed separately for each distribution.
 The true position is available to the reader, never directly to the agent.
 Use the slider and keyboard controls for precise navigation.
+
+**Model** keeps the same clock. In Matrices, use a square or the arrow keys
+to read the selected entry. A column tells you how one cell can produce
+different cues. A row tells you how one cue could arise in different cells.
+In B, pin an action to inspect a slice. Try C, D and E to separate what the
+fish prefers, where it starts and how it tends to act.
+
+In **Belief update**, pin cell 25 at arrival and read its prior, cue
+likelihood, joint weight and posterior. In **Policy scores**, switch the
+inspected action. Expand the cue and state tables to see what contributes
+to risk and ambiguity. **Next move** compares the whole distribution with
+the simulator's movement from the actual cell when the location is visible.
+Use the bottom link to return to a particular step. Download CSV or
+calculation JSON to check the numbers yourself. The calculation file includes
+the model, the previous action and posterior when available, the recorded
+quantities at this step, the next frame’s prior when available, and the
+independent reconstruction. The final step still has a prediction but no
+following observation. A tied forecast lists every maximum. Select a B row
+to carry its destination into Next move. The column remains the origin.
+[Matrix axes and exported fields](../../../GEO-INFER-ACT/docs/cascadia_dashboard.md#follow-one-calculation)
+describe the file formats and tolerances.
 
 **Compare** synchronizes two recorded paths on a common clock. Choose
 corresponding seeds first, then change one case. Historical study and matrix

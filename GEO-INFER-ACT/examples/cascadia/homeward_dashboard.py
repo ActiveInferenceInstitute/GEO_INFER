@@ -1533,6 +1533,8 @@ def render_html(payload: Mapping[str, Any], template: str | None = None) -> str:
             f"{TEMPLATE_PATH.name} must contain {PLACEHOLDER} exactly once"
         )
     view = dict(payload)
+    # Hash the assembled offline template separately from the scientific record.
+    view["viewer_sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
     view.setdefault("kind", "reference")
     view["recipes"] = {
         name: json.loads((EXAMPLE_DIR / f"homeward_{name}.json").read_bytes())
