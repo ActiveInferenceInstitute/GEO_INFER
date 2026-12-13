@@ -76,8 +76,8 @@ Unified testing framework for quality assurance across all GEO-INFER modules wit
 - `rewrite_readme_agents.py:git_ls_files` (function)
 - `rewrite_readme_agents.py:tracked_files` (function)
 - `rewrite_readme_agents.py:tracked_directories` (function)
+- `rewrite_readme_agents.py:portable_skill_directories` (function)
 - `rewrite_readme_agents.py:requirement_lines` (function)
-- `rewrite_readme_agents.py:declared_dependencies` (function)
 
 ## Module Metadata
 
