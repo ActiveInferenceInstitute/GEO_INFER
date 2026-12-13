@@ -159,3 +159,47 @@ def validate_design(raw: bytes | str | Mapping[str, Any]) -> ExperimentDesign:
         return ExperimentDesign.model_validate_json(raw)
     except RecursionError as error:
         raise ValueError("experiment design is nested too deeply") from error
+
+
+class StudyDesign(_Strict):
+    """Paired seed blocks, each subject to all existing experiment constraints."""
+
+    schema_version: Literal["geo-infer-act/homeward-study/1"]
+    models: tuple[ExperimentModel, ...] = Field(min_length=1, max_length=8)
+    cases: tuple[MatrixCase, ...] = Field(min_length=1, max_length=64)
+    run: ExperimentRun
+    batch_size: int = Field(default=16, ge=1, le=64)
+
+    def batches(self) -> tuple[ExperimentDesign, ...]:
+        seeds = self.run.seeds
+        return tuple(
+            ExperimentDesign(
+                schema_version="geo-infer-act/homeward-experiment/1",
+                cases=self.cases,
+                models=self.models,
+                run=self.run.model_copy(
+                    update={"seeds": seeds[i : i + self.batch_size]}
+                ),
+            )
+            for i in range(0, len(seeds), self.batch_size)
+        )
+
+    @model_validator(mode="after")
+    def check_batches(self) -> Self:
+        seeds = self.run.seeds
+        if not 1 <= len(seeds) <= 64 or len(set(seeds)) != len(seeds):
+            raise ValueError("a study requires 1 to 64 distinct process seeds")
+        if len(seeds) * len(self.cases) * self.run.steps > 32768:
+            raise ValueError("study exceeds 32768 observations")
+        self.batches()
+        return self
+
+
+def validate_study(raw: bytes) -> StudyDesign:
+    if len(raw) > DESIGN_BYTES:
+        raise ValueError("study design exceeds 64 KiB")
+    try:
+        json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+        return StudyDesign.model_validate_json(raw)
+    except RecursionError as error:
+        raise ValueError("study design is nested too deeply") from error

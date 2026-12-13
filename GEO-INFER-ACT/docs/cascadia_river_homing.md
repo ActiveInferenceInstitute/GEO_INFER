@@ -107,11 +107,11 @@ interpreter and H3 versions, and digests).
 
 ## The pinned GNN release
 
-The committed fixtures were exported by GNN v6.0.0, revision
-`574a43ed25670d52e1e6c0a8418ab25cb2f47041`. That is the revision in
+The committed fixtures were exported by GNN v2026.12.12, revision
+`2bb42d5b8acc5ccb20709aa83c9f7832933bbfd5`. That is the revision in
 `.github/gnn-pair.json` (schema `gnn-importer-pin/v1`), the single pin of the
 repository's GNN companion. `data/smith_river_homing.export.json` records the
-same revision, the tag `v6.0.0` and `gnn_dirty: false`.
+same revision, the tag `v2026.12.12` and `gnn_dirty: false`.
 
 The refresh from the previous pin changed no model bytes. The artifact's
 canonical digest stays `50810e9083d63492e51f923f7c36f2622160033e9d2d8dfafb08bee523fa870c`,
@@ -149,7 +149,7 @@ geo-infer` in that checkout); the run puts the worktree's `src` first on
 `PYTHONPATH`, so the interpreter may come from another GNN checkout:
 
 ```bash
-git -C ../Generalized_Notation_Notation worktree add --detach ../gnn-pinned v6.0.0
+git -C ../Generalized_Notation_Notation worktree add --detach ../gnn-pinned v2026.12.12
 uv run --no-sync python GEO-INFER-ACT/examples/cascadia/cascadia_homing.py \
   --gnn-repo ../gnn-pinned \
   --gnn-python ../Generalized_Notation_Notation/.venv/bin/python \

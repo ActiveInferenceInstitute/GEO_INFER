@@ -146,7 +146,7 @@ reached home             step 26
 network lower bound      13 steps from prior support, 14 from the sea
 identity gap             5.6e-7, below the 1e-5 limit
 light-cone violations    none
-gnn_pin.matches          true, tag v6.0.0
+gnn_pin.matches          true, tag v2026.12.12
 CLI stage report         7 of 7 stages
 dashboard verdict        applicable checks and 6 stages before construction
 ```

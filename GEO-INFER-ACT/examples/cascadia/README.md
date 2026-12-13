@@ -135,7 +135,7 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve -
   models work without an exporter checkout. Custom parameters require the
   explicit `homeward.py prepare-gnn` setup. See the
   [experiment guide](../../../docs/examples/homeward/11-extending-and-experiments.md).
-- The committed fixtures were exported by GNN v6.0.0, the revision pinned in
+- The committed fixtures were exported by GNN v2026.12.12, the revision pinned in
   `.github/gnn-pair.json`. Each run records the comparison as `gnn_pin` in
   `run_manifest.json`, and `--refresh-fixtures` is refused unless `--gnn-repo`
   is a clean checkout at the pinned revision.

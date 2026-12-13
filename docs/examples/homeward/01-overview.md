@@ -122,7 +122,7 @@ and leaves the discrete events unchanged; this page did not test other builds.
 | Smallest margin between the two best actions | 0.032, at step 23 |
 | Mean free energy | 1.13 nats per step |
 | Versions | Python 3.12.16, pymdp 1.0.5, JAX 0.4.38, H3 4.5.0, NumPy 2.5.5 |
-| GNN export | GNN v6.0.0, revision `574a43ed`, clean; artifact digest `50810e90` |
+| GNN export | GNN v2026.12.12, revision `2bb42d5b`, clean; artifact digest `50810e90` |
 
 In outline, the fish leaves the sea at once, climbs the main stem and passes the
 Tryon confluence at step 14 without turning. It then spends seven steps (15 to 21) at

@@ -129,7 +129,7 @@ In the first edition `workspace_dirty` is true because documentation generation 
 
 Both manifests record `complete` and `qualified` as true and `native_claim_ready` as false. An archive holds `study_design.json`, `study_manifest.json`, `summary.json`, `outcomes.json`, the outcomes figure as PNG and SVG, the frozen `source_owners/` tree, and one directory per condition with its GNN source, state IDs, domain, artifact and export record and a `seed_N/` directory per seed with `closed_loop.json`, `diagnostics.json`, `outcome.json` and `summary.json`.
 
-The retained editions were run with pymdp 1.0.4, Python 3.12.11 and NumPy 1.26.4. The current example requires pymdp 1.0.5, and its fixtures were later re-exported from GNN v6.0.0. The retained editions are not re-exported, so their GNN identities describe those editions.
+The retained editions were run with pymdp 1.0.4, Python 3.12.11 and NumPy 1.26.4. The current example requires pymdp 1.0.5, and its fixtures were later re-exported from GNN v2026.12.12. The retained editions are not re-exported, so their GNN identities describe those editions.
 
 ### Checking the archive
 
