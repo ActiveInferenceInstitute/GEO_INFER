@@ -79,6 +79,7 @@ record evidence and outstanding acceptance requirements.
 ## Documentation Map
 
 - Repository documentation: [`docs/`](docs/README.md)
+- Portable Active Inference Skills: [`skills/`](skills/README.md)
 - User documentation hub: [`GEO-INFER-INTRA/docs/index.md`](GEO-INFER-INTRA/docs/index.md)
 - Installation and first workflow: [`GEO-INFER-INTRA/docs/getting_started/index.md`](GEO-INFER-INTRA/docs/getting_started/index.md)
 - Framework architecture: [`GEO-INFER-INTRA/docs/overview.md`](GEO-INFER-INTRA/docs/overview.md)
@@ -184,8 +185,8 @@ the exact reproducible exception list.
 | Modules | 45 |
 | Python source files | 1047 |
 | Python test files | 838 |
-| Repository README.md files | 877 |
-| Repository AGENTS.md files | 877 |
+| Repository README.md files | 884 |
+| Repository AGENTS.md files | 884 |
 
 These are file inventories, not executed-test or coverage counts. Regenerate
 them with `uv run python GEO-INFER-TEST/rewrite_readme_agents.py`.
@@ -304,7 +305,3 @@ Bioregion Boundary data by Aquila Flower (CC BY-NC-SA 4.0), and U.S. Geological
 Survey and U.S. Census Bureau data (U.S. Government works, public domain).
 [`NOTICE`](NOTICE) lists them and [`REUSE.toml`](REUSE.toml)
 records their exact paths.
-
-## Active Inference Skills
-
-See the [repository skill bundle](skills/README.md) for portable procedures, their source revisions, and installation instructions.

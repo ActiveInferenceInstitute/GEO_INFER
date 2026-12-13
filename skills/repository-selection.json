@@ -61,5 +61,19 @@
         "run_ids": []
       }
     ]
+  },
+  "host_guides": {
+    "aii-discrete-perception/AGENTS.md": "d41230768ae93aaa4116eea831450ca565acbab4954a675902ed12a25c59f214",
+    "aii-discrete-perception/README.md": "cad14c163c927b3b2a0196d90e29a44907e988009670fb8366443336e20150d7",
+    "aii-discrete-perception/references/AGENTS.md": "6af29bf4b6e05d26abbbe7c15f7a4c7a5ddfe9b3865ac4a43226ebb46d9a01b4",
+    "aii-discrete-perception/references/README.md": "03a1d93e897ab9811c399209bf58b337f3bdeae13e07bc909003583f99dba24d",
+    "aii-run-spatial-inference/AGENTS.md": "4a5ac1efc2b89f3fb7f829ed90157988c5e8c2262fd056f5fd91df356ee0938b",
+    "aii-run-spatial-inference/README.md": "0b6d48201be28b28f09c101a7393464ac0446f58c8722764ecb3832dc2ce521f",
+    "aii-run-spatial-inference/references/AGENTS.md": "33959bc59213ddd2d882a08083805cbb369fd51dfd5ed52890fa1688cd0b2438",
+    "aii-run-spatial-inference/references/README.md": "e58195f7d5926382c08c4149f3850967d03651eef3e3db454047e119c07c86c8",
+    "aii-validate-gnn/AGENTS.md": "aca4b5275dedf9865eae8bd369377eb2ef5203e58a522c0243157618720f378e",
+    "aii-validate-gnn/README.md": "1d80231f54e5c0d5f0e8a15c3bb7e64e76639e62e81fc4e346de50b505f80dd8",
+    "aii-validate-gnn/references/AGENTS.md": "b617572aa769ddf319e7e8c49a0d7eaa48e86459c6e090e341be233ae733669b",
+    "aii-validate-gnn/references/README.md": "a1f048f1f7efa35f10e14182414ca8230f5e3785e49d8d5da54307474209d66f"
   }
 }
