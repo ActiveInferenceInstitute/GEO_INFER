@@ -139,3 +139,29 @@ def test_default_render_receipt_binds_source_and_pdf_bytes(
     refreshed = json.loads(receipt_path.read_text())
     assert refreshed["pdf_sha256"] != receipt["pdf_sha256"]
     assert refreshed["pdf_bytes"] == pdf.stat().st_size
+
+
+def test_authored_and_resolved_figures_use_the_same_output_files(
+    repo_root: Path, generator, tmp_path: Path
+) -> None:
+    """A publication image must resolve from source and from both staging directories."""
+    source = tmp_path / "docs/manuscript"
+    source.mkdir(parents=True)
+    figures = tmp_path / "output/figures"
+    renderer = runpy.run_path(str(repo_root / "scripts/render_manuscript_pdf.py"))
+    checked = 0
+    for section in _published_sources(repo_root):
+        for raw in IMAGE_TARGET.findall(section.read_text(encoding="utf-8")):
+            if "output/figures/" not in raw:
+                continue
+            expected = figures / Path(raw).name
+            assert (source / raw).resolve() == expected, section.name
+            (source / section.name).write_text(f"![Figure]({raw})", encoding="utf-8")
+            generator.write_resolved_manuscript(tmp_path, {})
+            page = tmp_path / "output/manuscript" / section.name
+            rendered = page.read_text(encoding="utf-8")
+            assert (page.parent / IMAGE_TARGET.search(rendered)[1]).resolve() == expected
+            combined = renderer["_rewrite_image_targets"](rendered)
+            assert (tmp_path / "output/pdf" / IMAGE_TARGET.search(combined)[1]).resolve() == expected
+            checked += 1
+    assert checked > 0
