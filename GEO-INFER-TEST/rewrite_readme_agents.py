@@ -974,6 +974,24 @@ def module_readme_notes(path: Path, module: ModuleInfo | None) -> str:
 """
     if module.name == "GEO-INFER-ACT":
         return """
+## Which posterior sampler should I select?
+
+`GenerativeModel.integrate_bayeux` defaults to NumPy random-walk Metropolis.
+Use `backend="numpyro"` with the `numpyro` extra for a single NUTS chain on
+unconstrained real parameters. The differentiable log density takes keyword
+arguments and returns one scalar. Draws have a leading sample axis. Inspect
+the measured divergence count before interpreting posterior moments.
+A zero count alone cannot establish convergence.
+
+The direct sampler does not import Bayeux. It can run in an independent ACT
+wheel environment with current JAX. The shared workspace lock and the
+`backends` extra retain the JAX ceiling required by `backend="bayeux"`.
+Only that route accepts `transform_fn`. Errors propagate from the selected
+sampler without substitution.
+
+Check the direct path against a two-dimensional Gaussian with correlation
+0.6 using `uv run --frozen python -m pytest GEO-INFER-ACT/tests/integration/test_bayeux_backend.py -k direct_numpyro`.
+
 ## Implemented H3 Active Inference Contracts
 
 - `core.gnn_factored_batch.FactoredPolicyEvaluator` evaluates bounded batches
@@ -1373,6 +1391,14 @@ def module_agent_notes(path: Path, module: ModuleInfo | None) -> str:
 """
     if module.name == "GEO-INFER-ACT":
         return """
+## Posterior sampling contracts
+
+- Keep `backend="numpyro"` independent of Bayeux. Exercise its correlated
+  Gaussian test with and without Bayeux present and preserve the rejection
+  of nonfinite starting gradients and unsupported transforms.
+- Keep the all-extras lock compatible with the Bayeux cold import and its
+  real NumPyro NUTS tests. Direct sampling cannot qualify Bayeux on new JAX.
+
 ## Current H3 Contracts
 
 - The Cascadia explorer CLI rejects existing destinations before scientific
