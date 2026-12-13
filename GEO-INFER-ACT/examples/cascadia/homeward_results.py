@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from collections import deque
+from homeward_analysis import analyze, csv_text, transition_depths
+from homeward_batches import blocks, validate_study
 
 import homeward_dashboard as dashboard
 import homeward_views as views
@@ -13,21 +14,6 @@ from homeward_experiment import check_experiment
 
 def _read(path: Path):
     return json.loads(path.read_bytes())
-
-
-def transition_depths(transitions, sources):
-    """Shortest paths using positive entries of B[next][current][action]."""
-    depth = [None] * len(transitions)
-    queue = deque(sources)
-    for i in sources:
-        depth[i] = 0
-    while queue:
-        state = queue.popleft()
-        for i, row in enumerate(transitions):
-            if depth[i] is None and any(value > 0 for value in row[state]):
-                depth[i] = depth[state] + 1
-                queue.append(i)
-    return depth
 
 
 def _trajectory(root, case, seed, domain, network, models):
@@ -72,8 +58,17 @@ def _trajectory(root, case, seed, domain, network, models):
     events["agent_depths"] = transition_depths(
         agent["B"], [i for i, p in enumerate(agent["D"]) if p > 0]
     )
-    if events["process_to_home"] is None:
-        events["ratio_to_bound"] = None
+    events["start_to_home"] = events["process_to_home"]
+    events["home_depth"] = events["home_lower_bound_steps"] = events["agent_depths"][
+        destination
+    ]
+    arrival = events["reached_home_step"]
+    events["home_censored"] = arrival is None and events["process_to_home"] is not None
+    events["ratio_to_bound"] = (
+        arrival / events["home_depth"]
+        if arrival is not None and events["home_depth"]
+        else None
+    )
     return dict(
         **case,
         seed=seed,
@@ -87,14 +82,22 @@ def _trajectory(root, case, seed, domain, network, models):
     )
 
 
-def build_results(output: Path) -> Path:
-    """Never write into the sealed matrix or model directories."""
-    record = check_experiment(output)
-    design = _read(output / "experiment.json")
+def projected_runs(output: Path, design: dict):
+    if design["schema_version"].endswith("homeward-study/1"):
+        study = validate_study((output / "study.json").read_bytes())
+        sources = {
+            seed: path
+            for path, batch in blocks(output, study)
+            for seed in batch.run.seeds
+        }
+    else:
+        sources = {seed: output for seed in design["run"]["seeds"]}
+    root = next(iter(sources.values()))
+    record = _read(root / "experiment_manifest.json")
     models = {}
     domains = {}
     for name in record["models"]:
-        folder = output / "models" / name
+        folder = root / "models" / name
         domain = _read(folder / "smith_river_homing.domain.json")
         if domains and not views.compatible(next(iter(domains.values())), domain):
             raise ValueError("Model map, labels or clock do not align")
@@ -121,10 +124,26 @@ def build_results(output: Path) -> Path:
         if not models[name]["consistent"]:
             raise ValueError("Experiment model disagrees with its source")
     runs = [
-        _trajectory(output, case, seed, domains[case["agent"]], network, models)
+        _trajectory(sources[seed], case, seed, domains[case["agent"]], network, models)
         for case in design["cases"]
         for seed in design["run"]["seeds"]
     ]
+    return runs, models, network, domain, root
+
+
+def build_results(output: Path, study=None) -> Path:
+    """Render from one scientific projection; keep all sealed inputs immutable."""
+    design_name = "study.json" if study else "experiment.json"
+    if not study:
+        check_experiment(output)
+    design = _read(output / design_name)
+    runs, models, network, domain, root = projected_runs(output, design)
+    record = _read(root / "experiment_manifest.json")
+    analysis = analyze(runs, design)
+    dashboard.write_atomic(
+        output / "analysis.json", json.dumps(analysis, allow_nan=False, indent=2) + "\n"
+    )
+    dashboard.write_atomic(output / "outcomes.csv", csv_text(analysis))
     gap = max(abs(value) for run in runs for value in run["steps"]["identity_gap"])
     if gap >= dashboard.IDENTITY_GAP_LIMIT:
         raise ValueError("Policy decomposition exceeds the numerical tolerance")
@@ -135,7 +154,7 @@ def build_results(output: Path) -> Path:
             True,
             str(len(models)),
             "Match the experiment design",
-            "experiment.json",
+            design_name,
         ),
         dashboard.check_record(
             "policy",
@@ -151,32 +170,45 @@ def build_results(output: Path) -> Path:
             True,
             f"{len(runs)} trajectories",
             "Validated manifest and file digests",
-            "matrix/matrix_manifest.json",
+            "study_manifest.json" if study else "matrix/matrix_manifest.json",
             group="files",
         ),
     ]
-    files = [
-        dict(
-            name=name,
-            href=name,
-            bytes=(output / name).stat().st_size,
-            sha256=digest,
-            status="verified",
+    files = []
+    names = [design_name, "analysis.json", "outcomes.csv"]
+    if study:
+        for key in study["batches"]:
+            names.extend(
+                f"batches/{key}/{name}"
+                for name in (
+                    "experiment_manifest.json",
+                    "matrix/matrix_manifest.json",
+                    "matrix/comparison.html",
+                )
+            )
+        names.extend(
+            f"batches/001/{name}"
+            for name in record["files"]
+            if name.startswith("models/")
         )
-        for name, digest in record["files"].items()
-    ]
-    for name in [
-        "experiment_manifest.json",
-        "matrix/comparison.html",
-        "matrix/comparison.svg",
-    ]:
+    else:
+        names.extend(
+            [
+                *record["files"],
+                "experiment_manifest.json",
+                "matrix/comparison.html",
+                "matrix/comparison.svg",
+            ]
+        )
+    for name in dict.fromkeys(names):
+        path = output / name
         files.append(
             dict(
                 name=name,
                 href=name,
-                bytes=(output / name).stat().st_size,
-                sha256=dashboard.sha256_file(output / name),
-                status="manifest" if name == "experiment_manifest.json" else "verified",
+                bytes=path.stat().st_size,
+                sha256=dashboard.sha256_file(path),
+                status="manifest" if name.endswith("manifest.json") else "verified",
             )
         )
     env = record["environment"]
@@ -193,12 +225,14 @@ def build_results(output: Path) -> Path:
             dict(label=name, sha256=m["artifact_sha256"])
             for name, m in record["models"].items()
         ],
-        reproduction=env,
+        reproduction=dict(env, study=study, models=record["models"]),
     )
     payload = dict(
         schema=dashboard.SCHEMA,
         network=network,
         experiments=runs,
+        analysis=analysis,
+        kind="study" if study else "experiment",
         models=models,
         design=design,
         provenance=provenance,

@@ -5,39 +5,11 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
-from tempfile import NamedTemporaryFile
-from zipfile import ZIP_DEFLATED, ZipFile
 
 DEFAULT_TOOLS = Path(__file__).resolve().parents[3] / "outputs/homeward-gnn"
-
-
-def build_bundle(output: Path, receipt: dict) -> Path:
-    """Package only validated scientific files and the generated offline page."""
-    matrix = json.loads((output / "matrix/matrix_manifest.json").read_bytes())
-    names = {"experiment_manifest.json", "dashboard.html", *receipt["files"]}
-    names.update(f"matrix/{name}" for name in matrix["files"])
-    bundle = output / "experiment.zip"
-    with NamedTemporaryFile(dir=output, delete=False) as tmp:
-        scratch = Path(tmp.name)
-    try:
-        with ZipFile(scratch, "w", compression=ZIP_DEFLATED) as archive:
-            for name in sorted(names):
-                path = output / name
-                if (
-                    not path.is_file()
-                    or path.is_symlink()
-                    or not path.resolve().is_relative_to(output.resolve())
-                ):
-                    raise ValueError(f"unavailable bundle member: {name}")
-                archive.write(path, name)
-        os.replace(scratch, bundle)
-    finally:
-        scratch.unlink(missing_ok=True)
-    return bundle
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -54,9 +26,25 @@ def _parser() -> argparse.ArgumentParser:
         "run", help="Run a portable experiment and publish an offline dashboard"
     )
     run.add_argument("--design", required=True, type=Path)
+    study = commands.add_parser(
+        "study", help="Run a paired study as bounded, verified seed blocks"
+    )
+    study.add_argument(
+        "--design", type=Path, default=Path(__file__).with_name("homeward_study.json")
+    )
+    study.add_argument(
+        "--resume",
+        action="store_true",
+        help="Reuse verified blocks from the same unfinished design",
+    )
     check = commands.add_parser("check", help="Check a completed experiment")
     check.add_argument(
         "--replay", action="store_true", help="Re-execute all frozen model pairs"
+    )
+    check.add_argument(
+        "--delivery",
+        action="store_true",
+        help="Require the complete delivery inventory including the viewer",
     )
     app = commands.add_parser("app", help="Open a loopback-only experiment server")
     app.add_argument(
@@ -65,9 +53,9 @@ def _parser() -> argparse.ArgumentParser:
     app.add_argument(
         "--port", type=int, default=0, help="Loopback port, 0 selects a free port"
     )
-    for command in (run, check, app):
+    for command in (run, study, check, app):
         command.add_argument("--output", required=True, type=Path)
-    for command in (prepare, run, app):
+    for command in (prepare, run, study, app):
         command.add_argument(
             "--tools",
             type=Path,
@@ -86,29 +74,57 @@ def main(argv: Sequence[str] | None = None) -> int:
             return serve(args.output, args.tools, args.reference, args.port)
         import homeward_experiment as experiment
 
+        import homeward_delivery as delivery
+        import homeward_study as study
+
         if args.command == "prepare-gnn":
             result = experiment.prepare_gnn(
                 args.tools, gnn_repo=args.gnn_repo, gnn_python=args.gnn_python
             )
         elif args.command == "check":
-            result = experiment.check_experiment(args.output, replay=args.replay)
+            fn = (
+                study.check_study
+                if (args.output / study.MANIFEST).is_file()
+                else experiment.check_experiment
+            )
+            sealed = (args.output / delivery.INVENTORY).exists()
+            if args.delivery or sealed or fn is study.check_study:
+                delivery.verify(args.output)
+            result = dict(fn(args.output, replay=args.replay), delivery_verified=sealed)
         else:
             from homeward_results import build_results
 
+            from homeward_batches import run_blocks, validate_study
+
             with args.design.open("rb") as stream:
-                design = experiment.validate_design(stream.read(65537))
+                raw = stream.read(65537)
             output = args.output.absolute()
 
             def progress(message: str) -> None:
                 print(message, file=sys.stderr, flush=True)
 
-            manifest = experiment.run_experiment(
-                design, output, tools=args.tools, progress=progress
-            )
-            progress("Building the offline comparison")
-            receipt = experiment.check_experiment(output)
-            page = build_results(output)
-            bundle = build_bundle(output, receipt)
+            if args.command == "study":
+                run_blocks(
+                    validate_study(raw),
+                    output,
+                    args.tools,
+                    progress,
+                    resume=args.resume,
+                )
+                progress("Building the offline ensemble")
+                study.finish(output)
+                manifest = output / study.MANIFEST
+                page = output / "dashboard.html"
+            else:
+                manifest = experiment.run_experiment(
+                    experiment.validate_design(raw),
+                    output,
+                    tools=args.tools,
+                    progress=progress,
+                )
+                progress("Building the offline comparison")
+                page = build_results(output)
+            bundle = delivery.seal(output)
             result = {
                 "dashboard": str(page),
                 "bundle": str(bundle),
