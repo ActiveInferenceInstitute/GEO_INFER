@@ -1,4 +1,4 @@
-# Active Inference Skills for GEO_INFER
+# Active Inference Skills for GEO-INFER
 
 Use this portable bundle to choose a procedure and record what its result supports.
 
@@ -30,4 +30,12 @@ PYTHONPATH="$skills_source/src" python3.14 -m aii_skills export \
 
 For Claude Code use `--target claude`. For Markdown that can be read without agent discovery use `--target portable`. An existing managed installation can be upgraded after inspecting conflicts. A fresh export to an empty staging directory gives an independent copy for comparison.
 
-The [selection receipt](repository-selection.json) records the host baseline, source revision, closure and route evidence. The [install manifest](.aii-skills-install.json) maps files to SHA-256 hashes. Each skill directory carries its own license and notices.
+The [selection receipt](repository-selection.json) records the host baseline, source revision, closure and route evidence. The [install manifest](.aii-skills-install.json) maps files to SHA-256 hashes. Each skill directory carries its license. See the [bundle notice](NOTICE) for attribution.
+
+## Verify documentation changes
+
+From the repository root, run the canonical documentation gate.
+
+```bash
+uv run --frozen python scripts/gate.py docs
+```
