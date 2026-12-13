@@ -148,6 +148,13 @@ def test_presets_matrix_replay_and_integrity(backend, tmp_path):
     assert record["replayed"] is True
     assert record["run_count"] == record["observed_steps"] == 3
     assert record["models"]["reference"]["origin"] == "reference_fixture"
+    assert record["current_exporter"] is True
+    assert record["exporter_status"]["reference"] == "current_pin"
+    assert record["exporter_status"]["uniform_habit"] == "retained_archive"
+    assert (
+        backend.exporter_status(record["models"], "other")["reference"]
+        == "archived_pin"
+    )
     assert record["models"]["uniform_habit"]["origin"] == backend.STUDY.name
     for name in (
         "experiment.json",
