@@ -20,6 +20,10 @@ def assemble(template: str) -> str:
     """Inline only the known files, independently of the working directory."""
     for asset in (
         "homeward.css",
+        "homeward_model.css",
+        "homeward_math.js",
+        "homeward_model.js",
+        "homeward_workings.js",
         "homeward_replay.js",
         "homeward_lab.js",
         "homeward_ensemble.js",

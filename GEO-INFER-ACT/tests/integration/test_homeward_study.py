@@ -171,10 +171,27 @@ def test_study_resume_and_sealed_delivery(tmp_path, lab):
         z.extractall(extracted)
     delivery.verify(extracted)
     assert study.check_study(extracted)["observed_steps"] == 2
+    rebuilt = tmp_path / "rebuilt"
+    before = delivery.digest(archive)
+    receipt = delivery.rebuild(extracted, rebuilt)
+    assert receipt["run_count"] == 2 and receipt["replayed"] is False
+    assert receipt["delivery_verified"] and receipt["scientific_files_preserved"] > 0
+    assert delivery.digest(archive) == before
+    assert delivery.verify(rebuilt)["study.json"] == delivery.digest(
+        root / "study.json"
+    )
+    assert "Inside the model" in (rebuilt / "dashboard.html").read_text()
+    with pytest.raises(ValueError, match="new output"):
+        delivery.rebuild(root, rebuilt)
+    with pytest.raises(ValueError, match="outside"):
+        delivery.rebuild(root, root / "subfolder")
     page = extracted / "dashboard.html"
     page.write_text("changed")
     with pytest.raises(ValueError, match="digest"):
         delivery.verify(extracted)
+    with pytest.raises(ValueError, match="digest"):
+        delivery.rebuild(extracted, tmp_path / "refused")
+    assert not (tmp_path / "refused").exists()
     shutil.copyfile(root / "dashboard.html", page)
     (extracted / "extra").touch()
     with pytest.raises(ValueError, match="unexpected"):

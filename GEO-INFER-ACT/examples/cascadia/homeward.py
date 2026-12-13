@@ -37,6 +37,10 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Reuse verified blocks from the same unfinished design",
     )
+    rebuild = commands.add_parser(
+        "rebuild", help="Give a verified experiment or study a new offline viewer"
+    )
+    rebuild.add_argument("--source", type=Path, required=True)
     check = commands.add_parser("check", help="Check a completed experiment")
     check.add_argument(
         "--replay", action="store_true", help="Re-execute all frozen model pairs"
@@ -60,7 +64,7 @@ def _parser() -> argparse.ArgumentParser:
     app.add_argument(
         "--port", type=int, default=0, help="Loopback port, 0 selects a free port"
     )
-    for command in (run, study, check, app):
+    for command in (run, study, check, rebuild, app):
         command.add_argument("--output", required=True, type=Path)
     for command in (prepare, run, study, app):
         command.add_argument(
@@ -90,6 +94,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = experiment.prepare_gnn(
                 args.tools, gnn_repo=args.gnn_repo, gnn_python=args.gnn_python
             )
+        elif args.command == "rebuild":
+            result = delivery.rebuild(args.source, args.output)
         elif args.command == "check":
             fn = (
                 study.check_study

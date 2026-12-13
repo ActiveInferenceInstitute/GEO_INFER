@@ -353,7 +353,7 @@ function setStep(step) {
   teach();
   renderReadout();
   updateCharts();
-  $('matrix-inspector').refresh?.();
+  if (!$('model-pane').hidden) renderModelStep();
   $('ro-live').textContent =
     $('map-svg').getAttribute('aria-label') + '. Action ' + actions[D.steps.action[step]] + '.';
 }
@@ -384,79 +384,10 @@ function play() {
   );
 }
 
-function inspectMatrices() {
-  const panel = $('matrix-inspector'),
-    values = D.model.values;
-  if (!values) return;
-  const buttons = h('div', { class: 'toolbar' }),
-    detail = h('pre', { tabindex: 0 });
-  const explain = h('p');
-  const role = h(
-    'select',
-    { 'aria-label': 'Matrix owner' },
-    h('option', { value: 'agent' }, 'Agent · A–E'),
-    h('option', { value: 'process' }, 'Environment · A and B'),
-  );
-  if (D.environment) panel.append(role);
-  panel.append(buttons, explain, detail);
-  const names = { A: 'Sense cues', B: 'Move', C: 'Prefer outcomes', D: 'Start', E: 'Weigh habits' };
-  const show = (k) => {
-    const process = role.value === 'process' && ['A', 'B'].includes(k);
-    if (!process && role.value === 'process') {
-      role.value = 'agent';
-      for (const b of buttons.children) b.disabled = false;
-    }
-    const values = process ? D.environment.values : D.model.values;
-    explain.textContent =
-      (process ? 'Environment · ' : 'Agent · ') +
-      D.model.matrices.find((m) => m.name === k).meaning +
-      ' · ' +
-      k;
-    const t = state.step,
-      cue = D.steps.observation[t],
-      action = D.steps.action[t],
-      top = process ? D.steps.true_state[t] : peak(D.steps.posterior[t]);
-    const row = {
-      A: 'Likelihood of the observed cue in cell ' + top + ' · ' + nf(values.A[cue][top], 5),
-      B:
-        'Chance to stay in cell ' +
-        top +
-        ' given ' +
-        actions[action] +
-        ' · ' +
-        nf(values.B[top][top][action], 5),
-      C: 'Preference for ' + obsLabels[cue] + ' · ' + values.C[cue],
-      D: 'Initial belief in cell ' + top + ' · ' + values.D[top],
-      E: 'Habit for ' + actions[action] + ' · ' + values.E[action],
-    };
-    explain.append(h('strong', {}, ' · Step ' + t + ' · ' + row[k]));
-    panel.dataset.active = k;
-    detail.textContent = values[k].map((r, i) => i + '   ' + JSON.stringify(r)).join('\n');
-    for (const b of buttons.children) b.classList.toggle('primary', b.dataset.key === k);
-  };
-  role.onchange = () => {
-    for (const b of buttons.children)
-      b.disabled = role.value === 'process' && !['A', 'B'].includes(b.dataset.key);
-    show(['A', 'B'].includes(panel.dataset.active) ? panel.dataset.active : 'A');
-  };
-  for (const [k, v] of Object.entries(names)) {
-    const b = h('button', { 'data-key': k }, k + ' · ' + v);
-    b.onclick = () => show(k);
-    buttons.append(b);
-  }
-  document.querySelectorAll('.loop .lp-box:not(circle)').forEach((node, i) => {
-    const key = ['D', 'A', 'A', 'C', 'E', 'B'][i];
-    if (!key) return;
-    node.style.cursor = 'pointer';
-    node.onclick = () => show(key);
-  });
-  panel.refresh = () => show(panel.dataset.active || 'A');
-  show('A');
-}
-
 function routeView() {
-  const id = location.hash.slice(1) || 'map';
-  const main = ['map', 'experiment', 'compare'].includes(id) ? id : 'verdict';
+  const [id, target, key] = (location.hash.slice(1) || 'map').split('/');
+  const modelTab = ['calculations', 'belief', 'policy', 'forecast'].includes(id);
+  const main = modelTab ? 'calculations' : ['map', 'experiment', 'compare'].includes(id) ? id : 'verdict';
   stop();
   document.querySelectorAll('.masthead nav a').forEach((a) => {
     if (a.hash === '#' + main) a.setAttribute('aria-current', 'page');
@@ -464,11 +395,16 @@ function routeView() {
   });
   for (const section of document.querySelectorAll('main section.card'))
     section.hidden = section.id === 'map' ? main !== 'map' : main !== 'verdict';
+  $('model-pane').hidden = !modelTab;
   for (const tab of ['compare', 'experiment', 'evidence-nav'])
     $(tab).hidden = (tab === 'evidence-nav' ? 'verdict' : tab) !== main;
-  $('experiment-select').hidden = !D.experiments || !['map', 'verdict'].includes(main);
+  $('experiment-select').hidden = !D.experiments || !['map', 'calculations', 'verdict'].includes(main);
   const copy = {
     map: ['How does a salmon find home?', 'Follow a simulated salmon from the Pacific to Rowdy Creek.'],
+    calculations: [
+      'Inside the model',
+      'Follow one decision through the active inference model, step by step.',
+    ],
     compare: ['Compare journeys', 'Scrub through two trajectories at the same elapsed time.'],
     experiment: ['Design an experiment', 'Change one assumption and see how the journey unfolds.'],
     verdict: ['Evidence', 'Inspect the simulation, the decisions and the checks behind this run.'],
@@ -478,6 +414,12 @@ function routeView() {
   if (main === 'verdict') {
     drawCharts();
     drawJourneyBar();
+  }
+  if (modelTab) {
+    modelState.view = id;
+    if (key && /^[ABCDE]$/.test(key)) selectMatrix(key);
+    if (/^\d+$/.test(target) && Number(target) < N) setStep(Number(target));
+    else renderModelStep();
   }
   if (main === 'map') updateMap();
   if (main === 'compare') refreshPair();

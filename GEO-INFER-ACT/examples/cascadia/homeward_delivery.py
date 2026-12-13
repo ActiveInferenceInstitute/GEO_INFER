@@ -144,3 +144,57 @@ def verify(root: Path):
         hashes[ARCHIVE] = checksum
         hashes[CHECKSUM] = digest(root / CHECKSUM)
     return hashes
+
+
+def rebuild(source: Path, output: Path) -> dict:
+    """Render a verified delivery into a new folder without changing its science."""
+    from shutil import copyfile
+    from homeward_experiment import check_experiment
+    from homeward_results import build_results
+    from homeward_study import MANIFEST, check_study, finish
+
+    if source.is_symlink() or output.is_symlink() or output.exists():
+        raise ValueError("require a regular source and a new output directory")
+    source, output = source.resolve(strict=True), output.resolve()
+    if output.is_relative_to(source):
+        raise ValueError("choose an output outside the original delivery")
+    original = verify(source)
+    study = (source / MANIFEST).is_file()
+    check = check_study if study else check_experiment
+    record = check(source)
+    # Copy only the declared scientific inputs. The source viewer is never executed.
+    presentation = {"dashboard.html", "analysis.json", "outcomes.csv", MANIFEST}
+    names = expected(source) - presentation
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent, prefix=".homeward-rebuild-") as tmp:
+        stage = Path(tmp) / "delivery"
+        for name in sorted(names):
+            path = stage / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            copyfile(source / name, path)
+            if digest(path) != original[name]:
+                raise ValueError(f"input changed while copying {name}")
+        if study:
+            finish(stage)
+        else:
+            build_results(stage)
+        seal(stage)
+        checked = check(stage)
+        fresh = verify(stage)
+        if any(fresh[name] != original[name] for name in names):
+            raise ValueError("rebuilding changed a scientific file")
+        if checked["run_count"] != record["run_count"] or verify(source) != original:
+            raise ValueError("delivery changed during rebuild")
+        if output.exists() or output.is_symlink():
+            raise FileExistsError(output)
+        stage.rename(output)
+    return {
+        "dashboard": str(output / "dashboard.html"),
+        "bundle": str(output / ARCHIVE),
+        "source_delivery_sha256": original[INVENTORY],
+        "delivery_sha256": fresh[INVENTORY],
+        "scientific_files_preserved": len(names),
+        "run_count": record["run_count"],
+        "delivery_verified": True,
+        "replayed": False,
+    }

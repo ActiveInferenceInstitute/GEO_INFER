@@ -247,7 +247,13 @@ def test_step_slider_has_an_accessible_name_and_play_state_is_one_signal(
     assert slider is not None
     assert 'aria-label="Step"' in slider.group(0)
     assert "aria-valuetext" in page
-    assert "aria-pressed" not in page
+    play = re.search(r'<button [^>]*id="play"[^>]*>', page)
+    assert play and 'data-playing="false"' in play.group(0)
+    assert "aria-pressed" not in play.group(0)
+    assert 'aria-label="Model step"' in page
+    assert 'id="matrix-inspector"' in page
+    assert 'href="#calculations"' in page
+    assert "__homeward_" not in page
 
 
 def test_page_explains_its_terms_without_any_network_location(page: str) -> None:

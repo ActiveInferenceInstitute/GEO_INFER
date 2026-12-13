@@ -1,0 +1,755 @@
+/* Shared replay clock, interactive tensors and the worked one-step update. */
+.work-link {
+  display: inline-block;
+  font: 600 16px var(--book);
+  margin-top: 9px;
+  color: var(--good);
+}
+#model-pane {
+  --active: #005b45;
+  --mark: #cc4c20;
+  --low: #ebf6f3;
+  --high: #005a57;
+  --mid: #63bfaf;
+  font-variant-numeric: tabular-nums;
+}
+#model-pane h2 {
+  font: bold clamp(23px, 2vw, 31px)/1.15 var(--book);
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+#model-pane h3 {
+  font: bold 21px/1.2 var(--book);
+  margin: 0;
+}
+#model-pane
+  :is(
+    .model-bottom,
+    .matrix-menu,
+    .working-title,
+    #matrix-keys,
+    .model-clock,
+    .matrix-export,
+    #matrix-layer,
+    .model-scale,
+    .matrix-value
+  ) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.model-clock,
+.model-paper {
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.model-clock {
+  padding: 9px 15px;
+  font-size: 16px;
+}
+.model-clock button {
+  font: 27px/1 var(--font);
+  padding: 0 9px;
+  min-height: 38px;
+  min-width: 38px;
+  background: var(--surface);
+}
+#calc-step {
+  flex: 1;
+  min-width: 70px;
+  margin-inline: 4px;
+}
+#calc-index,
+#calc-hours {
+  white-space: nowrap;
+}
+#calc-cue,
+#calc-action {
+  padding-inline: 18px 5px;
+  border-left: 1px solid var(--line-strong);
+}
+#calc-cue strong,
+#calc-action strong {
+  margin-right: 6px;
+}
+.model-tabs {
+  gap: clamp(10px, 2vw, 34px);
+  margin-block: 14px;
+}
+.model-tabs a {
+  font: clamp(17px, 1.45vw, 22px) var(--book);
+  color: var(--ink);
+  padding: 8px 10px;
+  border-bottom-width: 3px;
+}
+.model-tabs a[aria-current] {
+  font-weight: bold;
+}
+.model-paper {
+  padding: clamp(14px, 1.55vw, 24px);
+  min-width: 0;
+}
+.matrix-menu {
+  justify-content: space-between;
+  padding-bottom: 17px;
+  border-bottom: 1px solid var(--line);
+}
+#matrix-keys button {
+  background: var(--surface);
+  font: bold clamp(16px, 1.3vw, 20px)/1.1 var(--book);
+  border-radius: 7px;
+  padding: 8px clamp(12px, 1.9vw, 30px);
+}
+#matrix-keys button[aria-pressed='true'] {
+  background: var(--active);
+  color: white;
+  border-color: var(--active);
+}
+#matrix-keys button:hover:not(:disabled) {
+  box-shadow: 0 0 0 1px var(--good);
+}
+.matrix-body {
+  display: grid;
+  grid-template-columns: minmax(0, 2.5fr) minmax(265px, 1fr);
+  gap: 22px;
+  padding: 20px 0;
+}
+.matrix-chart,
+.matrix-info {
+  min-width: 0;
+}
+.matrix-info {
+  border-left: 1px solid var(--line);
+  padding-inline: 22px 3px;
+  overflow-wrap: anywhere;
+}
+.matrix-symbol {
+  font: 18px var(--mono);
+  margin-top: 14px;
+}
+#model-pane .matrix-value {
+  font: bold clamp(30px, 3.1vw, 50px)/1.2 var(--book);
+  margin: 8px 0;
+  gap: 9px;
+  color: var(--ink);
+}
+.matrix-value span {
+  font: normal 0.65em var(--book);
+  color: var(--ink-2);
+}
+.matrix-reading {
+  font: 19px/1.4 var(--book);
+  margin: 12px 0;
+}
+#matrix-detail .hint,
+#matrix-raw p {
+  font-size: 15px;
+  color: var(--ink-2);
+  margin: 10px 0;
+}
+#matrix-pickers {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+#matrix-pickers select {
+  width: 100%;
+  min-width: 0;
+}
+#matrix-pickers a,
+#workings > a {
+  color: var(--good);
+  font: 600 18px var(--book);
+  display: inline-block;
+  padding-block: 6px;
+}
+#matrix-layer {
+  padding: 0 0 14px;
+}
+.matrix-scroll,
+.working-scroll {
+  max-height: 490px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) var(--surface-2);
+}
+.matrix-scroll {
+  scroll-padding-left: 138px;
+  scroll-padding-top: 42px;
+}
+#model-pane table {
+  width: 100%;
+  font-size: 14px;
+  color: var(--ink);
+}
+#model-pane table th {
+  font-weight: 550;
+  background: var(--surface);
+  white-space: nowrap;
+}
+#model-pane table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+#model-pane table tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+}
+#model-pane table thead th:first-child {
+  left: 0;
+  z-index: 3;
+  text-align: left;
+}
+.heat-grid {
+  border-spacing: 3px;
+  min-width: 794px;
+}
+.heat-grid th {
+  font-size: 13px;
+  padding: 0 0 3px;
+}
+.heat-grid th:first-child {
+  width: 122px;
+}
+.heat-grid td {
+  padding: 0;
+}
+.heat-grid button,
+.model-scale i {
+  display: block;
+  background-color: color-mix(in srgb, var(--low), var(--high) var(--heat));
+  background-color: color-mix(
+    in srgb,
+    var(--from, var(--low)),
+    var(--to, var(--mid)) var(--pct, calc(var(--heat) * 2))
+  );
+}
+.heat-grid button {
+  width: 100%;
+  min-width: 23px;
+  height: clamp(24px, 1.9vw, 31px);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+}
+.heat-grid button[data-value='0'] {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.heat-grid button[aria-pressed='true'],
+.vector-grid button[aria-pressed='true'] {
+  outline: 3px solid var(--mark);
+  outline-offset: -2px;
+}
+.heat-grid button:hover,
+.heat-grid button:focus-visible,
+.vector-grid button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+#model-pane .heat-grid th.active-col,
+#model-pane .heat-grid .active-row th {
+  color: var(--natal);
+  font-weight: bold;
+  background: var(--surface-2);
+}
+#matrix-inspector[data-active='A'] .heat-grid tr:nth-child(3n + 4) > * {
+  border-top: 1px solid var(--line-strong);
+  padding-top: 4px;
+}
+#model-pane .model-scale {
+  font-size: 13px;
+  justify-content: space-between;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding: 12px 3px 0;
+  margin-top: 10px;
+}
+.model-scale span {
+  flex: 1;
+  text-align: center;
+}
+.model-scale i {
+  height: 15px;
+  margin-bottom: 3px;
+}
+.model-scale b {
+  font-size: 14px;
+  padding-right: 8px;
+}
+.vector-grid td:last-child,
+.vector-grid th:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.vector-grid button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  min-height: 33px;
+}
+.vector-grid button:hover {
+  background: var(--surface-2);
+}
+.model-bar,
+.mass span {
+  position: relative;
+  display: block;
+  flex: 1;
+  background: var(--surface-2);
+  min-width: 64px;
+  height: 12px;
+  border-radius: 2px;
+}
+.model-bar i,
+.mass i {
+  display: block;
+  position: absolute;
+  top: 0;
+  background: var(--main);
+  height: 100%;
+  border-radius: 2px;
+}
+.model-bar.signed:after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  height: 18px;
+  width: 1px;
+  background: var(--ink);
+}
+.matrix-export {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.matrix-export button,
+.model-bottom button {
+  background: var(--surface);
+  font-weight: 600;
+  color: var(--good);
+}
+.matrix-export details {
+  margin: 0;
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+  min-width: 0;
+  flex: 1;
+}
+.matrix-export pre {
+  max-height: 280px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.model-bottom {
+  padding: 16px 0;
+  font-size: 15px;
+}
+#step-link {
+  margin-left: auto;
+}
+#model-caption {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+#model-error {
+  border-left: 4px solid var(--bad);
+  padding: 12px;
+  color: var(--bad);
+  margin: 12px 0;
+}
+.working-title {
+  justify-content: space-between;
+  align-items: baseline;
+}
+.working-title label {
+  font-size: 15px;
+  max-width: 100%;
+}
+.working-lead {
+  font: 20px/1.4 var(--book);
+  margin: 16px 0 22px;
+  max-width: 88ch;
+}
+.worked {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 16px 0 0;
+  padding: 0;
+  border-block: 1px solid var(--line);
+  counter-reset: calculation;
+}
+.worked li {
+  padding: 20px;
+  counter-increment: calculation;
+  min-width: 0;
+}
+.worked li:first-child {
+  padding-left: 0;
+}
+.worked li + li {
+  border-left: 1px solid var(--line);
+}
+.worked li:last-child {
+  padding-right: 0;
+}
+.worked h3:before {
+  content: counter(calculation) '. ';
+  color: var(--good);
+}
+#workings p:not(.working-lead) {
+  color: var(--ink-2);
+  font-size: 15px;
+  max-width: 85ch;
+  margin-block: 10px;
+}
+.equation,
+.substitute {
+  overflow-wrap: anywhere;
+}
+.equation {
+  font: 20px/1.35 var(--book);
+  margin: 13px 0;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.substitute {
+  font: 15px/1.55 var(--mono);
+  color: var(--good);
+  padding: 10px;
+  background: var(--surface-2);
+  border-radius: 5px;
+}
+.working-line {
+  margin: 20px 0;
+}
+.working-scroll {
+  margin: 18px 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.working-table {
+  border-spacing: 0;
+}
+.working-table td,
+.working-table th {
+  text-align: right;
+  white-space: nowrap;
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--line);
+}
+.working-table td {
+  font-variant-numeric: tabular-nums;
+}
+#model-pane .working-table tr.picked > * {
+  background: var(--surface-2);
+  font-weight: bold;
+}
+.working-table .picked th {
+  box-shadow: inset 4px 0 var(--good);
+}
+.working-table caption {
+  font: 600 16px var(--book);
+  padding: 11px 14px;
+  text-align: left;
+  background: var(--surface-2);
+}
+.mass {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+}
+.mass span {
+  max-width: 125px;
+  height: 9px;
+  background: var(--line);
+}
+.law-pair {
+  background: var(--surface-2);
+  padding: 12px;
+  max-width: 540px;
+  font-size: 15px;
+}
+.law-pair > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+#workings details {
+  border-top: 1px solid var(--line);
+  margin: 14px 0;
+  padding-block: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  #model-pane {
+    --low: #172b2b;
+    --mid: #289c95;
+    --high: #a1fff1;
+    --mark: #ff8955;
+    --active: #086548;
+  }
+}
+@media (max-width: 1120px) {
+  .matrix-body {
+    grid-template-columns: minmax(0, 2fr) minmax(235px, 1fr);
+    gap: 12px;
+  }
+  .matrix-info {
+    padding-left: 14px;
+  }
+  .masthead nav a {
+    font-size: 17px;
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 920px) {
+  .matrix-body,
+  .worked {
+    grid-template-columns: 1fr;
+  }
+  .matrix-info {
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 16px 0 0;
+  }
+  .worked li,
+  .worked li:first-child {
+    padding: 16px 0;
+  }
+  .worked li + li {
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  #calc-cue,
+  #calc-action {
+    padding: 0 5px;
+    border: 0;
+  }
+  .masthead .wrap {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .masthead nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .masthead nav a {
+    padding: 10px 1px;
+    font-size: clamp(13px, 3.8vw, 17px);
+  }
+}
+@media (max-width: 760px) {
+  #model-pane .model-clock {
+    gap: 8px;
+    padding: 9px;
+    font-size: 14px;
+  }
+  #calc-cue,
+  #calc-action {
+    order: 2;
+    font-size: 13px;
+  }
+  #calc-cue {
+    flex: 1 0 54%;
+  }
+  #calc-step {
+    min-width: 30px;
+  }
+  .model-tabs {
+    margin: 8px 0;
+    gap: 15px;
+    flex-wrap: wrap;
+  }
+  .model-tabs a {
+    font-size: 16px;
+    padding: 6px 0;
+  }
+  #model-pane #matrix-keys {
+    gap: 6px;
+    width: 100%;
+  }
+  #matrix-keys button {
+    font-size: 15px;
+    flex: auto;
+    padding: 5px 10px;
+  }
+  #model-pane .matrix-body {
+    gap: 12px;
+    padding-block: 12px;
+  }
+  #matrix-inspector {
+    padding: 10px;
+  }
+  .matrix-scroll {
+    max-height: 350px;
+  }
+  .heat-grid {
+    min-width: 934px;
+  }
+  .heat-grid button {
+    height: 30px;
+  }
+  .heat-grid th:first-child {
+    width: 108px;
+  }
+  #model-pane .model-scale {
+    gap: 3px;
+    font-size: 12px;
+    flex-wrap: nowrap;
+  }
+  .model-scale b {
+    max-width: 92px;
+    font-size: 12px;
+  }
+  .model-scale span:nth-child(odd) {
+    display: none;
+  }
+  .matrix-info {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 14px;
+  }
+  .matrix-info h2 {
+    grid-column: 1/-1;
+  }
+  #matrix-pickers {
+    min-width: 0;
+    align-content: start;
+  }
+  #matrix-pickers select {
+    font-size: 14px;
+  }
+  #matrix-detail .matrix-symbol {
+    margin-top: 6px;
+  }
+  #model-pane .matrix-value {
+    font-size: 26px;
+    gap: 4px;
+  }
+  #model-caption,
+  .model-bottom,
+  .matrix-export {
+    font-size: 14px;
+  }
+  .working-table th,
+  .working-table td {
+    padding: 8px;
+    font-size: 13px;
+  }
+  .working-table tbody th {
+    white-space: normal !important;
+    max-width: 115px;
+    min-width: 88px;
+  }
+  .working-table caption {
+    max-width: 80vw;
+  }
+  .working-lead {
+    font-size: 18px;
+  }
+  #calc-action {
+    flex-grow: 1;
+  }
+  #step-link {
+    margin-left: 0;
+  }
+}
+@media (max-width: 510px) {
+  .model-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    row-gap: 0;
+  }
+  .model-tabs a {
+    justify-content: center;
+    font-size: 16px;
+  }
+  .matrix-info {
+    display: block;
+  }
+  #model-pane .model-bottom {
+    justify-content: space-between;
+  }
+  #matrix-detail .matrix-reading {
+    font-size: 17px;
+  }
+  .matrix-export details {
+    flex: 1 1 100%;
+    padding: 0;
+    border: none;
+  }
+  .matrix-chart:has(.vector-grid) {
+    max-width: 100%;
+  }
+  .vector-grid {
+    min-width: 430px;
+  }
+}
+@media (forced-colors: active) {
+  .heat-grid button {
+    border: 1px solid ButtonText;
+  }
+  .heat-grid button[aria-pressed='true'] {
+    outline: 3px solid Highlight;
+  }
+}
+
+#matrix-mobile {
+  display: none;
+}
+#matrix-info-owner,
+.model-h3 {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+#matrix-info-owner {
+  margin-top: 7px;
+}
+.heat-grid th:first-child {
+  box-shadow: 4px 0 var(--surface);
+}
+.working-table tbody th {
+  box-shadow: 2px 0 var(--surface);
+}
+@media (max-width: 920px) {
+  #matrix-mobile {
+    display: block;
+    font: 600 15px var(--mono);
+    padding: 10px 8px;
+    margin: 0 0 8px;
+    background: var(--surface-2);
+  }
+  #matrix-info-owner {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 360px) {
+  .masthead nav a {
+    font-size: 12.5px;
+  }
+  .masthead nav a[aria-current] {
+    font-size: 13px;
+  }
+  #calc-cue,
+  #calc-action {
+    font-size: 12px;
+    padding: 0;
+  }
+}
