@@ -4141,6 +4141,7 @@ dependencies = [
 [package.optional-dependencies]
 dev = [
     { name = "mypy" },
+    { name = "packaging" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
@@ -4176,6 +4177,7 @@ requires-dist = [
     { name = "matplotlib", marker = "extra == 'examples'", specifier = ">=3.5.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
     { name = "numpy", marker = "extra == 'examples'", specifier = ">=1.24" },
+    { name = "packaging", marker = "extra == 'dev'", specifier = ">=23.0" },
     { name = "pandas", marker = "extra == 'examples'", specifier = ">=1.4.0" },
     { name = "plotly", marker = "extra == 'examples'", specifier = ">=5.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
