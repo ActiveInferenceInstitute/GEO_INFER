@@ -18,6 +18,8 @@ import time
 from typing import Any
 
 import homeward_experiment as experiment
+import homeward_delivery as delivery
+from homeward_batches import validate_study
 import local_check
 
 JOB = r"[0-9]{19}-[0-9a-f]{16}"
@@ -51,15 +53,7 @@ def _asset(root: Path, name: str, inventory: dict[str, str]) -> bytes:
 
 def _result_inventory(folder: Path) -> dict[str, str]:
     """Expose exactly the worker's bound deliverables, excluding its logs and request."""
-    receipt = json.loads((folder / "experiment_manifest.json").read_bytes())
-    inventory = receipt["files"].copy()
-    meta = _asset(folder, "matrix/matrix_manifest.json", inventory)
-    inventory.update(
-        {f"matrix/{key}": value for key, value in json.loads(meta)["files"].items()}
-    )
-    for name in ("experiment_manifest.json", "experiment.zip", "dashboard.html"):
-        inventory[name] = _digest(folder / name)
-    return inventory
+    return delivery.verify(folder)
 
 
 class Jobs:
@@ -101,18 +95,27 @@ class Jobs:
                             <= inventory.keys()
                         ):
                             continue
+                        if (
+                            delivery.INVENTORY in inventory
+                            and inventory != _result_inventory(folder / "result")
+                        ):
+                            raise ValueError("delivery differs on restart")
                         self.inventories[folder.name] = inventory
                     self.records[folder.name] = self._view(
                         folder.name, state, data["message"]
                     )
             except (OSError, KeyError, TypeError, ValueError):
-                continue
+                self.records[folder.name] = self._view(
+                    folder.name, "failed", "Saved result could not be verified"
+                )
 
-    @staticmethod
-    def _view(uid: str, state: str, message: str) -> dict[str, Any]:
+    def _view(self, uid: str, state: str, message: str) -> dict[str, Any]:
         done = state == "completed"
         return {
             "id": uid,
+            "resumable": state in {"failed", "cancelled"}
+            and (self.root / uid / "result/study.json").is_file()
+            and not (self.root / uid / "result/study_manifest.json").exists(),
             "status": state,
             "message": message,
             "url": f"/runs/{uid}/dashboard.html" if done else None,
@@ -131,8 +134,28 @@ class Jobs:
         with self.lock:
             return [self.records[uid] for uid in sorted(self.records, reverse=True)]
 
-    def submit(self, raw: bytes) -> str:
-        design = experiment.validate_design(raw)
+    def submit(self, raw: bytes, resume_id: str | None = None) -> str:
+        if resume_id is not None:
+            if not re.fullmatch(JOB, resume_id) or not self.records.get(
+                resume_id, {}
+            ).get("resumable"):
+                raise ValueError("No interrupted study with this identifier")
+            request = self.root / resume_id / "request.json"
+            if request.is_symlink() or request.parent.is_symlink():
+                raise ValueError("Invalid request path")
+            with request.open("rb") as stream:
+                raw = stream.read(MAX_BODY + 1)
+        try:
+            data = json.loads(raw)
+        except RecursionError as exc:
+            raise ValueError("design nesting exceeds the limit") from exc
+        study = (
+            isinstance(data, dict)
+            and data.get("schema_version") == "geo-infer-act/homeward-study/1"
+        )
+        if resume_id is not None and not study:
+            raise ValueError("Only interrupted studies can resume")
+        design = validate_study(raw) if study else experiment.validate_design(raw)
         if any(
             model.preset == "custom" for model in design.models
         ) and not experiment.gnn_ready(self.tools):
@@ -140,13 +163,14 @@ class Jobs:
         with self.lock:
             if self.stopped or self.current is not None:
                 raise Busy("A run is already active. Wait or cancel it first.")
-            uid = f"{time.time_ns():019d}-{secrets.token_hex(8)}"
+            uid = resume_id or f"{time.time_ns():019d}-{secrets.token_hex(8)}"
             folder = self.root / uid
-            folder.mkdir(mode=0o700)
             request = folder / "request.json"
-            request.write_text(
-                design.model_dump_json(exclude_none=True), encoding="utf-8"
-            )
+            if resume_id is None:
+                folder.mkdir(mode=0o700)
+                request.write_text(
+                    design.model_dump_json(exclude_none=True), encoding="utf-8"
+                )
             self._save(uid, "queued", "Waiting for the local runner")
             try:
                 self.worker = subprocess.Popen(
@@ -154,7 +178,8 @@ class Jobs:
                         sys.executable,
                         "-u",
                         str(Path(__file__).with_name("homeward.py")),
-                        "run",
+                        "study" if study else "run",
+                        *(["--resume"] if resume_id else []),
                         "--design",
                         str(request),
                         "--output",
@@ -362,7 +387,8 @@ class AppHandler(BaseHTTPRequestHandler):
             else:
                 self._reply(409, {"error": "This run is no longer active"})
             return
-        if self.path != "/runs":
+        resume = re.fullmatch(f"/runs/({JOB})/resume", self.path)
+        if self.path != "/runs" and not resume:
             self._reply(404, {"error": "Unknown route"})
             return
         if self.headers.get_content_type() != "application/json":
@@ -380,7 +406,9 @@ class AppHandler(BaseHTTPRequestHandler):
             )
             return
         try:
-            uid = self.server.jobs.submit(self.rfile.read(int(lengths[0])))
+            uid = self.server.jobs.submit(
+                self.rfile.read(int(lengths[0])), resume.group(1) if resume else None
+            )
         except ValueError as error:
             self._reply(400, {"error": str(error)[:500]})
         except Busy as error:
