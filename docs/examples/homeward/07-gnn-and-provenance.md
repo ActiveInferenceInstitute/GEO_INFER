@@ -13,6 +13,24 @@ None of this verifies the biology. The habitat and odor tables inside the specif
 - [`.github/gnn-pair.json`](../../../.github/gnn-pair.json): the pinned GNN revision. [`.github/GNN.md`](../../../.github/GNN.md) describes the CI conformance job.
 - Reference: [`GEO-INFER-ACT/docs/gnn_interchange.md`](../../../GEO-INFER-ACT/docs/gnn_interchange.md), [`GEO-INFER-ACT/docs/cascadia_river_homing.md`](../../../GEO-INFER-ACT/docs/cascadia_river_homing.md) and [`GEO-INFER-ACT/docs/fep_lean_notation_bridge.md`](../../../GEO-INFER-ACT/docs/fep_lean_notation_bridge.md).
 
+## Preparing custom exports
+
+The reference check reads the committed model and export record. The three
+preset models are available without an exporter checkout. For custom
+parameters, run this explicit setup once from the repository root.
+
+```bash
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/homeward.py prepare-gnn
+```
+
+The installer prepares a checkout at the release named by `.github/gnn-pair.json`
+and a separate locked environment under `outputs/homeward-gnn`. It checks
+the full revision and a clean working tree. To reuse a compatible checkout,
+pass `--gnn-repo` and optionally `--gnn-python` as described in the
+[experiment guide](11-extending-and-experiments.md). Keep the tools outside
+served output. The browser never installs the exporter. Preserve the source,
+domain sidecar and resulting artifact with each experiment.
+
 ## Why GNN sits in the loop
 
 The same model could be built directly as NumPy arrays. Homeward goes through GNN for three reasons that the code enforces:

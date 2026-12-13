@@ -218,6 +218,14 @@ steps on average. The reference run made its 14 moves in 26 steps, 12 of them
 without a move. This is arithmetic from B, not a measured result; the study in
 [10](10-seed-study.md) records the arrivals of eight seeds.
 
+### Reading a short trajectory
+
+A run with N observations has indices 0 through N−1. The selected action
+describes a choice at the current observation. Look at the next true state
+to see its realized effect. There is no later observation for the last choice.
+When a run ends before home is observed, record arrival as censored at the
+last observed time. Do not substitute the horizon for the arrival time.
+
 ## Inspect a run
 
 ```bash

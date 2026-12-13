@@ -15,6 +15,23 @@ The study is a descriptive comparison on a declared finite model and a fixed see
 - [`GEO-INFER-ACT/docs/cascadia_seed_study_20261012.md`](../../../GEO-INFER-ACT/docs/cascadia_seed_study_20261012.md): the retained edition's own page, with custody details.
 - [`GEO-INFER-ACT/docs/cascadia_river_homing.md`](../../../GEO-INFER-ACT/docs/cascadia_river_homing.md): the experiment contract, under "Seed and assumption sensitivity".
 
+## Explore the archive
+
+In Compare choose two conditions with process seed 7. Scrub the same six-hour
+clock on both maps. Then repeat with seed 0. A shared seed controls the
+random stream. Changes in observation and transition rules can still produce
+different histories. Report the fraction of simulated fish that reach home
+alongside any average arrival time. A trajectory that ends before home is
+observed contributes to the denominator.
+
+The October 12 study has 24 trajectories. The October 14 matrix adds eight
+trajectories across two matched cases and both directions of a mismatch.
+The map joins each matrix model to a study domain by its artifact digest.
+The archived inputs and software versions stay attached to those results.
+A current run with the same settings is a separate experiment. Strict
+computational replay can reject changed implementation fingerprints even
+when every file in the old archive still passes integrity checks.
+
 ## What the study asks
 
 Two questions about the reference model, answered by changing one assumption at a time:

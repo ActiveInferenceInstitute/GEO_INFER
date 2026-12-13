@@ -172,8 +172,8 @@ checkout and no Lean toolchain, and takes about a minute. With `--serve` it ends
 at a results dashboard served on this machine:
 
 ```bash
-uv sync --package geo-infer-act --extra examples --extra gnn
-uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve
+uv sync --locked --package geo-infer-act --extra examples --extra gnn
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve --port 0
 ```
 
 The stages run in this order. Each prints one `PASS` or `FAIL` line and any
@@ -181,29 +181,28 @@ problems:
 
 | Stage | Passes when |
 | --- | --- |
-| `preflight` | Python is 3.11 or newer, every third-party package imports, `inferactively-pymdp` is exactly 1.0.5, the retained archive is readable and the output directory is writable. A failure names the install command. |
+| `preflight` | Python is 3.11 or newer, the required third-party packages are discoverable, `inferactively-pymdp` is exactly 1.0.5, the retained archive is readable and the output directory is writable. A failure names the install command. |
 | `homing` | `cascadia_homing.run` completes from the committed fixtures with process seed 7 |
 | `reference_events` | The fish enters Rowdy Creek at step 23 and reaches home at step 26, the proven lower bound is 13 steps, the prior light cone has no violation, the pymdp identity gap is below 1e-5 and the fixtures are fresh |
 | `gnn_provenance` | The committed export record names the revision in `.github/gnn-pair.json` and came from a clean GNN checkout (`gnn_pin.matches`) |
-| `figures` | The context map, typed network, belief snapshots, free-energy trace, EFE decomposition, light cone and belief GIF exist and are non-empty. The MP4 needs `ffmpeg` and is optional. Skipped with `--no-figures`. |
-| `retained_study` | `validate_study` re-hashes the retained 2026-10-12 archive and rechecks its ordered grid and summaries (custody and summary consistency, not a fresh replay or a native proof) |
-| `dashboard` | `homeward_dashboard.build_dashboard` writes `OUTPUT/dashboard.html` from `OUTPUT/homing` and the stage records so far |
+| `figures` | The context map, typed network, belief snapshots, free-energy trace, EFE decomposition, light cone and belief GIF exist and are non-empty. The MP4 is optional and uses H.264 encoding in `ffmpeg`. Skipped with `--no-figures`. |
+| `retained_study` | `validate_study` verifies the manifest hashes of files extracted from the retained 2026-10-12 archive and rechecks the ordered grid and summaries |
+| `dashboard` | The builder writes `OUTPUT/dashboard.html` from `OUTPUT/homing` and the completed stage records, and all applicable run checks pass |
 
-If `preflight` fails, nothing else runs. Otherwise a failed stage does not stop
-`retained_study` or `dashboard`: the dashboard of a failing run shows the
-failure. `reference_events`, `gnn_provenance` and `figures` are skipped, and only
-when `homing` itself failed, because they read its output. The `homing` stage
-first deletes `OUTPUT/dashboard.html` and `OUTPUT/homing/run_manifest.json`, so
-a failed rerun cannot leave an earlier run that looks current. The `gnn` extra
-provides `geo_infer_time`, which `run_gnn_inference` imports. Without `ffmpeg`
-only the optional MP4 is skipped.
+After `preflight` passes, the check attempts `retained_study` and `dashboard`
+even if `homing` fails. The latter also needs usable run files. A homing failure
+skips `reference_events`, `gnn_provenance` and `figures` because they depend on
+its output. A retry requires a fresh or empty directory. The `gnn` extra
+provides `geo_infer_time`, which `run_gnn_inference` imports. If `ffmpeg` is
+missing or cannot encode H.264, the GIF and remaining figures are still
+produced.
 
 | Option | Effect |
 | --- | --- |
-| `--output DIR` | Directory for every output. The default is `cascadia_local_check` under the system temporary directory. A rerun into the same directory is safe. |
+| `--output DIR` | Directory for every output. A new run without `--output` gets a fresh system temporary directory. Occupied directories stay untouched. Choose a new path on every retry. |
 | `--no-figures` | Skip figure generation and its check |
 | `--serve` | After the stages, serve `OUTPUT` over HTTP on 127.0.0.1 until Ctrl-C or SIGTERM. It prints `dashboard URL: http://127.0.0.1:PORT/dashboard.html`, then a `READY` line with the process id, which it also writes to `OUTPUT/server.pid`; on stop it prints `STOPPED` and removes the file. |
-| `--serve-only` | Serve the `OUTPUT/dashboard.html` of an earlier run and run no stage. Exit status 2 when there is no dashboard. Excludes `--serve`. |
+| `--serve-only` | Serve the `OUTPUT/dashboard.html` of an earlier run. Requires an explicit `--output DIR` and an existing page. Excludes `--serve`. |
 | `--port N` | Server port. The default is 8765 and 0 lets the system pick a free one. A busy port is reported before any stage runs. Needs `--serve`, `--serve-only` or `--open`. |
 | `--open` | Also ask the default browser to open the URL. Implies `--serve` unless `--serve-only` is given. A machine without a browser is not an error. |
 | `--json` | Print one JSON object as the last line of standard output (with a server, after the `READY` line) |
@@ -215,51 +214,53 @@ only regular files that resolve inside `OUTPUT` (a symlink to somewhere else, a
 directory listing and a path with a NUL byte are refused with 404 or 400), only
 to a `Host` header naming `127.0.0.1` or `localhost` on its own port (421
 otherwise, against DNS rebinding), and answers `/` with a redirect to the
-dashboard. Every run first removes the previous `dashboard.html`, run manifest
-and `homing/figures/`, so a rerun without figures never shows an older run's
-pictures, and `OUTPUT/retained/` is replaced only when this check made it.
+dashboard. The CLI serves only the bound page, report, run and retained
+files. It rechecks file bytes on delivery. A legacy page with missing or
+unbound evidence is served alone with an `UNVERIFIED` warning and exits 1 on
+shutdown. The server never overwrites an existing PID file.
+
+A directory lock prevents simultaneous writers and competing servers for
+the same output. Each attempt stages beside its destination, then publishes
+in one rename. If publication fails, use stdout for the diagnostic path.
+Keep all four items together when moving a verified result — `dashboard.html`,
+`local_check.json`, `homing/` and `retained/`.
 
 | Exit status | Meaning |
 | --- | --- |
 | 0 | Every stage passed (with a server, after it was stopped) |
-| 1 | A stage failed. `OUTPUT/local_check.json` is written and, when the run files exist, so is `OUTPUT/dashboard.html`. |
-| 2 | The environment is not ready (`preflight` failed and nothing else ran, including an unwritable output directory) or the arguments are unusable: an unknown option, a busy or out-of-range port, `--port` without a serve option, or `--serve-only` with no dashboard |
+| 1 | A stage failed, the report could not be saved, or the served page was unverified. Read stdout before opening this attempt's report. If the dashboard was built, including when its own run checks failed, the report gives the page path. |
+| 2 | The environment is not ready (`preflight` failed and nothing else ran, including an unwritable output directory) or the arguments are unusable: an unknown option, a busy or out-of-range port, `--port` without a serve option, or `--serve-only` without an output directory containing a dashboard |
 
 `OUTPUT/local_check.json` holds `schema_version`
 (`geo-infer-act/cascadia-local-check/1`), `passed`, `exit_code`, `output`,
 `dashboard` (path or `null`),
 `optional_files_present`, `optional_files_missing` (the MP4 when `ffmpeg` is
-absent; the text report prints a note for it), `stages` (each with `stage`,
+unavailable or encoding fails), `stages` (each with `stage`,
 `passed`, `problems` and `seconds`) and `next_steps`, sentences with exact
-commands and paths. The `--json` line carries the same keys except
-`optional_files_present` and `optional_files_missing`, plus
-`dashboard_url` (`null` unless serving) and `server` (`host`, `port`, `url`,
-`pid`, `pid_file`, or `null`).
+commands and paths. The report also stores the full `artifacts` digest
+inventory and a `report_sha256` checksum. `--json` substitutes
+`artifact_count` and `dashboard_sha256` for that inventory. It includes
+`report_written`, `report_error` and `verification`. A binding establishes
+file consistency even if the scientific result failed. For serving, use
+`dashboard_url` and `server` with host, port, URL, launch ID, PID and PID
+path. Both delivery fields are `null` without a server.
 
-A server can run in the background. Build the run, serve it, then stop it by the
-process id the server wrote:
+The run manifest's `reproduction` receipt records source fingerprints,
+revision when available, environment, lockfile and effective simulation
+settings. Preserve local changes separately when reproducing a dirty checkout.
+
+To reopen a completed run, replace `cascadia_outputs` below with the
+actual output path printed by the previous command. Open the URL the
+new server prints after binding to a free loopback port.
 
 ```bash
 uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py \
-  --output cascadia_outputs --json
-nohup uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py \
-  --output cascadia_outputs --serve-only --port 8765 \
-  < /dev/null > cascadia_outputs/server.log 2>&1 &
-for i in 1 2 3 4 5 6 7 8 9 10; do
-  grep -q -e '^READY' -e '^error' cascadia_outputs/server.log && break; sleep 1
-done
-cat cascadia_outputs/server.log
-curl -s -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:8765/dashboard.html
-kill $(cat cascadia_outputs/server.pid)
+  --output cascadia_outputs --serve-only --port 0
 ```
 
-Read the URL from the log: it shows the port when `--port 0` was used. After
-`kill`, the log ends with a `STOPPED` line. Use the
-`server.pid` file rather than the shell's `$!`, because `uv run` does not
-replace itself with Python, so `$!` is the id of `uv`. The dashboard itself is
-described in [Cascadia dashboard](cascadia_dashboard.md). To hand the whole
-setup to a coding agent, paste the prompt in
-[`examples/cascadia/AGENT_PROMPT.md`](../examples/cascadia/AGENT_PROMPT.md).
+Press Ctrl-C in that terminal to stop the server. See [Cascadia dashboard](cascadia_dashboard.md)
+for the page and [the agent prompt](../examples/cascadia/AGENT_PROMPT.md) for
+managed serving and HTTP verification.
 
 The example alone, from the repository root:
 
@@ -353,10 +354,19 @@ The verification receipt also compiles four mutated instances that must fail:
 transposed B axes, one H3 adjacency edge removed, an arrival bound one step
 too strong, and a wrong posterior. Each is rejected by Lean.
 
+## Fresh experiments
+
+Start from [the experiment guide](../../docs/examples/homeward/11-extending-and-experiments.md).
+`homeward.py` provides `run`, `check` and `app`. Each uses the same model
+matrix contracts. `check --replay` requires compatible implementation
+fingerprints. Custom parameters require a prior `prepare-gnn` step. The
+reference checker and preset runs use existing exported artifacts. New
+experiments leave the reference fixtures and the archived study untouched.
+
 ## Checks
 
 ```bash
-uv sync --package geo-infer-act --extra examples --extra gnn --extra dev --extra integrations
+uv sync --locked --package geo-infer-act --extra examples --extra gnn --extra dev --extra integrations
 uv run --no-sync python -m pytest GEO-INFER-ACT/tests/unit/test_h3_flow_network.py \
   GEO-INFER-ACT/tests/unit/test_gnn_spec.py \
   GEO-INFER-ACT/tests/unit/test_efe_decomposition.py \
@@ -364,7 +374,8 @@ uv run --no-sync python -m pytest GEO-INFER-ACT/tests/unit/test_h3_flow_network.
   GEO-INFER-ACT/tests/integration/test_cascadia_gnn_pin.py \
   GEO-INFER-ACT/tests/integration/test_cascadia_dashboard.py \
   GEO-INFER-ACT/tests/integration/test_cascadia_local_check.py \
-  GEO-INFER-ACT/tests/integration/test_cascadia_clean_start.py -q
+  GEO-INFER-ACT/tests/integration/test_cascadia_clean_start.py \
+  GEO-INFER-ACT/tests/integration/test_homeward*.py -q
 ```
 
 `test_cascadia_gnn_pin.py` covers the pin reader, the manifest's `gnn_pin`

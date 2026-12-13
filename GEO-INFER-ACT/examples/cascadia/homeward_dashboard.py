@@ -13,9 +13,8 @@ as JSON. It needs no network, no script or style from elsewhere, and works from
 ``file://``.
 
 The functions below are pure projections of the run files into JSON-safe
-dictionaries. Every number the page shows comes from those files; the only
-constant is :data:`REFERENCE_RUN`, the documented reference run, which the page
-labels as an expected value. Non-finite numbers become ``null``. Two builds
+dictionaries. Historical comparisons use digest-bound archives. The page
+labels :data:`REFERENCE_RUN` values as reference expectations. Non-finite numbers become ``null``. Two builds
 from the same run directory are byte-identical: the page carries no clock,
 and the dashboard file is left out of its own file listing.
 
@@ -31,6 +30,7 @@ import base64
 import contextlib
 from fractions import Fraction
 import hashlib
+import importlib.util
 import json
 import logging
 import math
@@ -45,6 +45,21 @@ from urllib.parse import quote
 
 import h3
 
+
+def _adjacent(name: str) -> Any:
+    """Load packaged siblings even under python -I or spec_from_file_location."""
+    spec = importlib.util.spec_from_file_location(
+        name, Path(__file__).with_name(name + ".py")
+    )
+    if spec is None or spec.loader is None:
+        raise ImportError(name)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+evidence = _adjacent("homeward_evidence")
+homeward_views = _adjacent("homeward_views")
 LOGGER = logging.getLogger(__name__)
 
 SCHEMA = "geo-infer-act/homeward-dashboard/1"
@@ -74,6 +89,12 @@ MANIFEST_NAME = "run_manifest.json"
 REFERENCE_RUN: dict[str, Any] = {
     "process_seed": 7,
     "agent_seed": 0,
+    "steps": 48,
+    "step_seconds": 21600,
+    "start": "2026-10-01T00:00:00+00:00",
+    "state": "88281c3663fffff",
+    "config_sha256": "fb812f509d86b0b3c8c7d7da981a2f1e2166255be142f31466a1f0c7bcc38c60",
+    "artifact_canonical_sha256": "50810e9083d63492e51f923f7c36f2622160033e9d2d8dfafb08bee523fa870c",
     "events": {
         "entered_natal_step": 23,
         "reached_home_step": 26,
@@ -233,8 +254,10 @@ def read_json_file(path: Path, *, kind: type) -> Any:
     if not path.is_file():
         raise MissingRunFileError(f"Cascadia run file is missing: {path.name} ({path})")
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        data = json.loads(
+            path.read_text(encoding="utf-8"), object_pairs_hook=evidence.unique_object
+        )
+    except (OSError, ValueError) as error:
         raise DashboardError(f"{path.name} is not readable JSON: {error}") from error
     if not isinstance(data, kind):
         raise DashboardError(
@@ -255,6 +278,9 @@ def load_run(run_dir: Path) -> RunData:
     run_dir = Path(run_dir)
     if not run_dir.is_dir():
         raise MissingRunFileError(f"Cascadia run directory does not exist: {run_dir}")
+    for name in RUN_FILES:
+        if (run_dir / name).is_symlink():
+            raise DashboardError(f"Run input is a symbolic link: {name}")
     closed_loop = read_json_file(run_dir / "closed_loop.json", kind=dict)
     diagnostics = read_json_file(run_dir / "diagnostics.json", kind=list)
     summary = read_json_file(run_dir / "summary.json", kind=dict)
@@ -471,8 +497,14 @@ def project_steps(run: RunData, network: Mapping[str, Any]) -> dict[str, Any]:
     roles = [cell["role"] for cell in network["cells"]]
     natal = [index for index, role in enumerate(roles) if role == "natal"]
     home = run.domain["landmarks"]["home"]["index"]
+    if any(type(i) is not int or not 0 <= i < len(cell_ids) for i in true_states):
+        raise DashboardError("closed_loop.json true state out of range")
     posterior = [[float(value) for value in step["posterior"]] for step in trace_steps]
     prior = [[float(value) for value in step["prior"]] for step in trace_steps]
+    if any(len(row) != len(cell_ids) for row in prior + posterior):
+        raise DashboardError(
+            "closed_loop.json distribution length differs from the state carrier"
+        )
     policies: list[list[dict[str, Any]]] = []
     for record in diagnostics:
         by_action = {term["action"]: term for term in record["policies"]}
@@ -484,6 +516,8 @@ def project_steps(run: RunData, network: Mapping[str, Any]) -> dict[str, Any]:
                     "ambiguity": by_action[action]["ambiguity"],
                     "efe": by_action[action]["expected_free_energy"],
                     "probability": probabilities[action],
+                    "pragmatic_cost": by_action[action]["pragmatic_cost"],
+                    "epistemic_value": by_action[action]["epistemic_value"],
                 }
                 for action in sorted(by_action)
             ]
@@ -502,6 +536,19 @@ def project_steps(run: RunData, network: Mapping[str, Any]) -> dict[str, Any]:
         "map_state": [record["map_state"] for record in diagnostics],
         "posterior": posterior,
         "prior": prior,
+        "prior_map_state": [row.index(max(row)) for row in prior],
+        "prior_mass_home": [row[home] for row in prior],
+        "prior_mass_natal": [sum(row[index] for index in natal) for row in prior],
+        "prior_mass_true": [row[s] for row, s in zip(prior, true_states)],
+        "prior_entropy": [record["prior_entropy"] for record in diagnostics],
+        "surprisal": [
+            -math.log(row[s]) if row[s] > 0 else None
+            for row, s in zip(posterior, true_states)
+        ],
+        "brier": [
+            math.fsum((p - int(i == s)) ** 2 for i, p in enumerate(row))
+            for row, s in zip(posterior, true_states)
+        ],
         "mass_home": [row[home] for row in posterior],
         "mass_natal": [sum(row[index] for index in natal) for row in posterior],
         "mass_true": [record["posterior_true_state"] for record in diagnostics],
@@ -552,8 +599,22 @@ def gnn_identity(manifest: Mapping[str, Any]) -> dict[str, Any]:
     tag = export.get("gnn_tag") or (verdict or {}).get("export_tag")
     if verdict is None or not isinstance(verdict.get("matches"), bool):
         state = "unknown"
+    elif (
+        verdict["matches"]
+        and not verdict.get("problems")
+        and export.get("gnn_dirty") is False
+        and isinstance(revision, str)
+        and re.fullmatch("[a-f0-9]{40}", revision)
+        and export.get("gnn_revision")
+        == verdict.get("export_revision")
+        == verdict.get("revision")
+        and export.get("source_sha256") == manifest.get("gnn_source_sha256")
+        and export.get("artifact_canonical_sha256")
+        == manifest.get("artifact_canonical_sha256")
+    ):
+        state = "match"
     else:
-        state = "match" if verdict["matches"] else "differs"
+        state = "differs"
     pin = None
     if verdict is not None and verdict.get("revision"):
         pin = {
@@ -652,6 +713,7 @@ def project_provenance(manifest: Mapping[str, Any]) -> dict[str, Any]:
         )
     return {
         "chips": chips,
+        "reproduction": manifest.get("reproduction"),
         "gnn": gnn,
         "versions": versions,
         "digests": [{"label": label, "sha256": digest} for label, digest in digests],
@@ -751,13 +813,18 @@ def project_model(run: RunData, network: Mapping[str, Any]) -> dict[str, Any]:
         for name in expected
         if counts[name] != expected[name]
     ]
-    if source_seconds is not None and source_seconds != domain.get("step_seconds"):
+    if source_seconds is None or source_seconds != domain.get("step_seconds"):
         problems.append(
             f"step seconds: source {source_seconds}, run {domain.get('step_seconds')}"
         )
     for name in MATRIX_NAMES:
         if name not in declarations:
             problems.append(f"{name} is not declared in StateSpaceBlock")
+        elif (
+            shape_of(name) != evidence.SHAPES[name]
+            or declarations[name]["dtype"] != "float"
+        ):
+            problems.append(f"{name} must have float shape {evidence.SHAPES[name]}")
     header = next((line for line in run.gnn_source.splitlines() if line.strip()), "")
     version_flags = sections.get("GNNVersionAndFlags", [])
     exact = domain["exact"]
@@ -765,7 +832,8 @@ def project_model(run: RunData, network: Mapping[str, Any]) -> dict[str, Any]:
     action_labels = list(domain.get("action_labels", []))
     preferences = list(domain.get("C", []))
     habit = list(exact.get("E", []))
-    return {
+    result = {
+        "values": evidence.matrix_values(domain),
         "name": (sections.get("ModelName") or [None])[0],
         "format": version_flags[0] if version_flags else None,
         "header": header.lstrip("# ").strip(),
@@ -794,9 +862,11 @@ def project_model(run: RunData, network: Mapping[str, Any]) -> dict[str, Any]:
         ],
         "observation_labels": observation_labels,
         "action_labels": action_labels,
-        "consistent": not problems,
         "problems": problems,
     }
+    problems.extend(evidence.model_problems(run, result))
+    result["consistent"] = not problems
+    return result
 
 
 # --------------------------------------------------------------------------- #
@@ -824,16 +894,38 @@ def project_study(
     if not all(isinstance(row, dict) for row in rows):
         raise DashboardError(f"{summary_path.name} must list one object per condition")
     manifest_path = summary_path.with_name(
-        summary_path.name.replace("_summary.json", "_manifest.json")
+        "study_manifest.json"
+        if summary_path.name == "summary.json"
+        else summary_path.name.replace("_summary.json", "_manifest.json")
     )
     manifest: Mapping[str, Any] = {}
     if manifest_path != summary_path and manifest_path.is_file():
         manifest = read_json_file(manifest_path, kind=dict)
+    bound = False
+    if summary_path == DEFAULT_STUDY_SUMMARY:
+        # No loose sidecar can override the archived evidence used for comparison.
+        archive = homeward_views._edition("cascadia_seed_study_20261012")
+        if (
+            archive["summary.json"] != summary_path.read_bytes()
+            or not manifest
+            or archive["study_manifest.json"] != manifest_path.read_bytes()
+        ):
+            raise DashboardError(
+                "Retained summary or manifest differs from the checked archive"
+            )
+        bound = True
+    if manifest and (manifest.get("files") or {}).get("summary.json") != sha256_file(
+        summary_path
+    ):
+        raise DashboardError("Study summary differs from the study manifest")
     design = manifest.get("design") or {}
     versions = manifest.get("versions") or {}
     custody = manifest.get("source_custody") or {}
     return {
-        "edition": summary_path.name.replace("_summary.json", ""),
+        "archive_verified": bound,
+        "edition": summary_path.parent.name
+        if summary_path.name == "summary.json"
+        else summary_path.name.replace("_summary.json", ""),
         "summary_file": summary_path.name,
         "manifest_file": manifest_path.name if manifest else None,
         "rows": rows,
@@ -870,7 +962,9 @@ def project_files(
     run_dir: Path, manifest: Mapping[str, Any], exclude: Path | None
 ) -> list[dict[str, Any]]:
     """Every file under the run directory with size, SHA-256 and manifest status."""
-    listed = dict(manifest.get("files") or {})
+    listed = manifest.get("files") or {}
+    if not isinstance(listed, dict):
+        raise DashboardError("run_manifest.json files must be an object")
     skip = exclude.resolve() if exclude is not None else None
     records: list[dict[str, Any]] = []
     for path in sorted(run_dir.rglob("*")):
@@ -896,9 +990,7 @@ def project_files(
                 "status": status,
             }
         )
-        if len(records) >= FILE_LIMIT:
-            LOGGER.warning("File listing truncated at %d files", FILE_LIMIT)
-            break
+
     return records
 
 
@@ -922,6 +1014,8 @@ def project_figures(files: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
         suffix = Path(base).suffix.lower()
         if suffix not in {".png", ".gif", ".mp4"}:
             continue
+        if suffix == ".mp4" and record["status"] == "unlisted":
+            continue  # An optional encode may have left a prior run's MP4 on disk.
         figures.append(
             {
                 "name": name,
@@ -981,6 +1075,14 @@ def project_events(
     comparable = (
         run.closed_loop.get("process_seed") == REFERENCE_RUN["process_seed"]
         and run.closed_loop.get("agent_seed") == REFERENCE_RUN["agent_seed"]
+        and steps["count"] == REFERENCE_RUN["steps"]
+        and run.domain.get("step_seconds") == REFERENCE_RUN["step_seconds"]
+        and steps["timestamps"][0] == REFERENCE_RUN["start"]
+        and network["cells"][steps["true_state"][0]]["cell"] == REFERENCE_RUN["state"]
+        and all(
+            run.manifest.get(key) == REFERENCE_RUN[key]
+            for key in ("config_sha256", "artifact_canonical_sha256")
+        )
     )
     matches = {key: observed[key] == REFERENCE_RUN["events"][key] for key in keys}
     home = summary.get("reached_home_step")
@@ -1014,6 +1116,11 @@ def project_events(
             "matches": matches,
         },
         "home_depth": network["home_depth"],
+        "start_to_home": cone_depths(
+            run.domain["network"]["cells"], [steps["true_state"][0]]
+        )[run.domain["landmarks"]["home"]["index"]],
+        "last_observation": steps["count"] - 1,
+        "home_censored": home is None,
     }
 
 
@@ -1073,11 +1180,28 @@ def build_checks(
         (value for value in steps["identity_gap"] if number(value) is not None),
         default=None,
     )
+    gap_ok = (
+        gap_ok
+        and recomputed_gap == gap
+        and all(
+            number(value) is not None and 0 <= value < IDENTITY_GAP_LIMIT
+            for value in steps["identity_gap"]
+        )
+    )
+    trace_errors = evidence.trace_problems(run, model)
+    summary_errors = evidence.summary_problems(run, steps, network)
+    summary_errors.extend(evidence.provenance_problems(run))
     fixtures = manifest.get("fixtures_fresh")
     mismatched = [item["name"] for item in files if item["status"] == "mismatch"]
     listed = set(manifest.get("files") or {})
     present = {item["name"] for item in files}
     absent = sorted(listed - present)
+    required_files = set(RUN_FILES) - {MANIFEST_NAME}
+    receipt = manifest.get("reproduction") or {}
+    if receipt.get("arguments", {}).get("figures") is True:
+        required_files.update(f"figures/{name}" for name in FIGURE_CAPTIONS)
+        required_files.add("figures/belief_animation.gif")
+    unbound = sorted(required_files - listed)
     verified = sum(item["status"] == "verified" for item in files)
     source_digest = sha256_text(run.gnn_source)
     digest_values = {
@@ -1085,15 +1209,17 @@ def build_checks(
         "domain.json": run.domain.get("gnn_source_sha256"),
     }
     digest_bad = [
-        name
-        for name, value in digest_values.items()
-        if value is not None and value != source_digest
+        name for name, value in digest_values.items() if value != source_digest
     ]
     trace = run.closed_loop["trace"]
     artifact_ok = trace.get("artifact_sha256") == manifest.get(
         "artifact_canonical_sha256"
     )
-    network_ok = run.domain.get("network_sha256") == manifest.get("network_sha256")
+    network_ok = run.domain.get("network_sha256") == manifest.get(
+        "network_sha256"
+    ) == evidence.digest(run.domain["network"]) and run.domain.get(
+        "flowlines"
+    ) == manifest.get("flowlines")
     bound = summary.get("home_lower_bound_steps")
     bound_ok = network["home_depth"] == bound
     reference = events["reference"]
@@ -1102,14 +1228,15 @@ def build_checks(
         reference_observed = ", ".join(
             f"{key.replace('_', ' ')} {events[key]}" for key in REFERENCE_RUN["events"]
         )
-        reference_detail = "Process and agent seeds equal the reference run's."
+        reference_detail = "The model, configuration, clock, horizon, start state and seeds match the reference."
     else:
         reference_ok = None
         reference_observed = (
             f"seeds {events['process_seed']} and {events['agent_seed']}"
         )
         reference_detail = (
-            "Not compared: the reference run uses process seed "
+            "The reference requires the original model, configuration, clock, start state, "
+            "48 observations, process seed "
             f"{reference['process_seed']} and agent seed {reference['agent_seed']}."
         )
     gnn = gnn_identity(manifest)
@@ -1186,10 +1313,11 @@ def build_checks(
         check_record(
             "file_digests",
             "Run files match their manifest digests",
-            not mismatched and not absent,
+            not mismatched and not absent and not unbound,
             f"{verified} of {len(listed)} verified"
             + (f"; changed: {', '.join(mismatched)}" if mismatched else "")
-            + (f"; missing: {', '.join(absent)}" if absent else ""),
+            + (f"; missing: {', '.join(absent)}" if absent else "")
+            + (f"; unbound: {', '.join(unbound)}" if unbound else ""),
             "all equal",
             "run_manifest.json",
             group="files",
@@ -1226,6 +1354,22 @@ def build_checks(
             group="files",
         ),
         check_record(
+            "trace_consistency",
+            "Trace, observations and decisions agree",
+            not trace_errors,
+            ", ".join(trace_errors) or "all frames agree",
+            "normalized to 1e-8, backend within 1e-5",
+            "closed_loop.json, diagnostics.json, domain.json",
+        ),
+        check_record(
+            "summary_consistency",
+            "Outcomes and provenance agree with the trace",
+            not summary_errors,
+            ", ".join(summary_errors) or "all outcomes agree",
+            "agree with the trace and manifest",
+            "summary.json, run_manifest.json, closed_loop.json",
+        ),
+        check_record(
             "model_shapes",
             "GNN source shapes agree with the run",
             bool(model["consistent"]),
@@ -1247,13 +1391,23 @@ def normalize_local_checks(
     for position, item in enumerate(checks):
         if not isinstance(item, Mapping) or not isinstance(item.get("stage"), str):
             raise DashboardError(f"checks[{position}] needs a string 'stage'")
-        problems = item.get("problems") or []
+        if type(item.get("passed")) is not bool or not item["stage"].strip():
+            raise DashboardError(
+                f"checks[{position}] needs a named stage and Boolean passed"
+            )
+        if any(prior["stage"] == item["stage"] for prior in stages):
+            raise DashboardError(f"checks[{position}] duplicates {item['stage']}")
+        problems = item.get("problems", [])
         if not isinstance(problems, (list, tuple)):
             raise DashboardError(f"checks[{position}].problems must be a list")
+        if problems and item["passed"]:
+            raise DashboardError(
+                f"checks[{position}] reports problems on a passing stage"
+            )
         stages.append(
             {
                 "stage": item["stage"],
-                "passed": bool(item.get("passed")),
+                "passed": item["passed"],
                 "problems": [str(problem) for problem in problems],
                 "seconds": number(item.get("seconds")),
             }
@@ -1272,9 +1426,15 @@ def project_verdict(
     failed += [
         f"local_check stage {item['stage']}" for item in stages if not item["passed"]
     ]
+    unavailable = [
+        item["label"]
+        for item in checks
+        if item["passed"] is None and item["id"] != "reference_events"
+    ]
     total = len(applicable) + len(stages)
     return {
-        "status": "fail" if failed else "pass",
+        "unavailable": unavailable,
+        "status": "fail" if failed else ("unverified" if unavailable else "pass"),
         "passed": total - len(failed),
         "total": total,
         "failed": failed,
@@ -1307,6 +1467,11 @@ def project_run(
     study = project_study(
         study_summary if explicit else DEFAULT_STUDY_SUMMARY, required=explicit
     )
+    if len(files) > FILE_LIMIT:
+        LOGGER.warning(
+            "Displaying first %d files after verifying all %d", FILE_LIMIT, len(files)
+        )
+        files = files[:FILE_LIMIT]
     base = run.directory
     for record in files:
         record["href"] = relative_link(output, base / record["name"])
@@ -1358,6 +1523,7 @@ def embed_json(payload: Mapping[str, Any]) -> str:
 def render_html(payload: Mapping[str, Any], template: str | None = None) -> str:
     """Return the template with the payload embedded in place of its placeholder."""
     text = TEMPLATE_PATH.read_text(encoding="utf-8") if template is None else template
+    text = homeward_views.assemble(text)
     if text.count(PLACEHOLDER) != 1:
         raise DashboardError(
             f"{TEMPLATE_PATH.name} must contain {PLACEHOLDER} exactly once"
@@ -1399,13 +1565,47 @@ def build_dashboard(
     committed 2026-10-12 edition. The run's PNG figures are embedded while the
     finished page stays under :data:`EMBED_BUDGET_BYTES`, else linked.
     """
+    page, _ = build_dashboard_with_checks(
+        run_dir, output, checks=checks, study_summary=study_summary
+    )
+    return page
+
+
+def build_dashboard_with_checks(
+    run_dir: Path,
+    output: Path,
+    *,
+    checks: Sequence[Mapping[str, Any]] | None = None,
+    study_summary: Path | None = None,
+) -> tuple[Path, list[str]]:
+    """Write the page and return its path and labels of failed run checks."""
     run_dir = Path(run_dir)
     output = Path(output)
     run = load_run(run_dir)
     run_inputs = {(run_dir / name).resolve() for name in RUN_FILES}
-    if output.resolve() in run_inputs:
+    run_inputs.update(
+        (run_dir / name).resolve() for name in (run.manifest.get("files") or {})
+    )
+    summary_path = Path(study_summary or DEFAULT_STUDY_SUMMARY)
+    run_inputs.update(
+        [
+            summary_path.resolve(),
+            summary_path.with_name(
+                "study_manifest.json"
+                if summary_path.name == "summary.json"
+                else summary_path.name.replace("_summary.json", "_manifest.json")
+            ).resolve(),
+            TEMPLATE_PATH.resolve(),
+        ]
+    )
+    if (
+        output.resolve() in run_inputs
+        or output.is_symlink()
+        or (output.exists() and output.suffix.lower() not in {".htm", ".html"})
+    ):
         raise DashboardError(f"Refusing to overwrite the run file {output.name}")
     payload = project_run(run, output, checks=checks, study_summary=study_summary)
+    homeward_views.enrich(payload, run_dir)
     template = TEMPLATE_PATH.read_text(encoding="utf-8")
     figures = embed_figures(run_dir, payload["figures"])
     page = None
@@ -1418,15 +1618,26 @@ def build_dashboard(
         )
         page = render_html(payload, template)
     write_atomic(output, page)
-    return output
+    failures = [item["label"] for item in payload["checks"] if item["passed"] is False]
+    failures.extend(payload["verdict"]["unavailable"])
+    return output, failures
 
 
 def load_checks_file(path: Path) -> list[dict[str, Any]]:
     """Read ``local_check.json`` (its report object or a bare list of stages)."""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    data = json.loads(
+        Path(path).read_text(encoding="utf-8"), object_pairs_hook=evidence.unique_object
+    )
     stages = data.get("stages") if isinstance(data, dict) else data
-    if not isinstance(stages, list):
+    if not isinstance(stages, list) or not stages:
         raise DashboardError(f"{Path(path).name} holds no list of stages")
+    if isinstance(data, dict) and "passed" in data:
+        if data["passed"] is not all(
+            isinstance(x, dict) and x.get("passed") is True for x in stages
+        ):
+            raise DashboardError(
+                f"{Path(path).name} overall verdict contradicts stages"
+            )
     return stages
 
 
@@ -1462,13 +1673,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     output = args.output or args.run_dir / "dashboard.html"
     try:
         checks = load_checks_file(args.checks) if args.checks else None
-        path = build_dashboard(
+        if args.checks and output.resolve() == args.checks.resolve():
+            raise DashboardError("Refusing to overwrite the checks report")
+        path, failures = build_dashboard_with_checks(
             args.run_dir, output, checks=checks, study_summary=args.study_summary
         )
     except (DashboardError, OSError, json.JSONDecodeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    except (ValueError, KeyError, TypeError, ArithmeticError) as error:
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        ArithmeticError,
+        IndexError,
+        AttributeError,
+    ) as error:
         # A run file of the wrong shape is unusable input, not a crash.
         print(
             f"error: a run file has an unexpected shape ({type(error).__name__}: {error})",
@@ -1476,6 +1696,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 2
     print(path)
+    if failures or any(stage["passed"] is False for stage in (checks or [])):
+        print("Verification failed or unavailable", file=sys.stderr)
+        return 1
     return 0
 
 

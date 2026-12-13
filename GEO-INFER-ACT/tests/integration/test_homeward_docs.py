@@ -14,6 +14,7 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import shlex
 import subprocess
 from typing import Any
 
@@ -23,7 +24,11 @@ REPO = Path(__file__).resolve().parents[3]
 EXAMPLE = REPO / "GEO-INFER-ACT/examples/cascadia"
 DOCS = REPO / "docs/examples/homeward"
 MANIFEST = REPO / "GEO-INFER-TEST/doc_examples.json"
-RUNNABLE = {"04-generative-model.md", "06-active-inference-in-homeward.md"}
+RUNNABLE = {
+    "04-generative-model.md",
+    "06-active-inference-in-homeward.md",
+    "11-extending-and-experiments.md",
+}
 BANNED_WORDS = (
     "advanced",
     "sophisticated",
@@ -254,3 +259,26 @@ def test_the_prompt_and_the_hub_name_each_other() -> None:
     assert "docs/examples/homeward/README.md" in prompt
     assert "AGENT_PROMPT.md" in text("13-agent-runbook.md")
     assert "AGENT_PROMPT.md" in text("02-quickstart.md")
+
+
+def test_documented_experiment_designs_and_cli_arguments() -> None:
+    """Run both recipes through the same bounds as a CLI or browser request."""
+    from geo_infer_act.runners.homeward_design import validate_design
+
+    guide = text("11-extending-and-experiments.md")
+    recipe, second_model = [
+        json.loads(raw)
+        for raw in re.findall(r"^```json\n(.*?)^```", guide, re.S | re.M)
+    ]
+    assert len(validate_design(recipe).cases) == 2
+    recipe["models"][1] = second_model
+    assert validate_design(recipe).models[1].preset == "custom"
+    parser = example_module("homeward", "homeward_docs_cli")._parser()
+    commands = set()
+    for block in re.findall(r"^```bash\n(.*?)^```", guide, re.S | re.M):
+        for line in block.replace("\\\n", " ").splitlines():
+            if "homeward.py" in line:
+                args = shlex.split(line)
+                assert args[:4] == ["uv", "run", "--no-sync", "python"]
+                commands.add(parser.parse_args(args[5:]).command)
+    assert commands == {"app", "prepare-gnn", "run", "check"}

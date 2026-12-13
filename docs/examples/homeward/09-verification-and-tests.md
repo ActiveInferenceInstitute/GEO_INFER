@@ -47,7 +47,7 @@ These run in `run_gnn_inference` and `run_closed_loop` and raise instead of reco
 - **Identity gap.** The largest difference between pymdp's float32 `neg_efe` and the float64 recomputation must stay below 1e-5. The reference run's maximum is 5.6e-7.
 - **Digest and pin checks.** The manifest's file digests, the source and artifact digests and the pin verdict, as listed in [Output files and the results dashboard](08-outputs-and-dashboard.md).
 
-Together these are the dashboard's eleven checks. They are consistency checks of a saved run against itself and the documented reference. They do not rerun the model.
+Use the check names and applicability in the generated page. They are consistency checks of a saved run against itself and the documented reference. They do not rerun the model.
 
 ## The stages of `local_check.py`
 
@@ -55,24 +55,44 @@ The one-command check runs seven stages. Each prints one `PASS` or `FAIL` line.
 
 | stage | passes when |
 | --- | --- |
-| `preflight` | Python is 3.11 or newer, every third-party package imports, `inferactively-pymdp` is exactly 1.0.5, the retained archive is readable and the output directory is writable; a failure names the install command |
+| `preflight` | Python is 3.11 or newer, the required third-party packages are discoverable, `inferactively-pymdp` is exactly 1.0.5, the retained archive is readable and the output directory is writable; a failure names the install command |
 | `homing` | the example completes from the committed fixtures with process seed 7 |
 | `reference_events` | the fish enters Rowdy Creek at step 23 and reaches home at step 26, the lower bound is 13, the light cone has no violation, the identity gap is below 1e-5 and the fixtures are fresh |
 | `gnn_provenance` | the committed export record names the pinned revision and came from a clean GNN checkout |
-| `figures` | the six PNGs and the GIF exist and are non-empty; the MP4 is optional and needs `ffmpeg` |
-| `retained_study` | `validate_study` re-hashes the retained 2026-10-12 archive and rechecks its grid and summaries |
-| `dashboard` | the dashboard is written from the run directory and the stage records so far |
+| `figures` | the six PNGs and the GIF exist and are non-empty; the optional MP4 needs working H.264 encoding in `ffmpeg` |
+| `retained_study` | `validate_study` verifies manifest hashes of the extracted files for the retained 2026-10-12 edition and rechecks the grid and summaries |
+| `dashboard` | the dashboard is written from the run directory and completed stage records, and all applicable run checks pass |
 
-If `preflight` fails, nothing else runs. A failed stage does not stop `retained_study` or `dashboard`, so the dashboard of a failing run shows the failure. The `homing` stage first deletes the previous `dashboard.html` and `run_manifest.json`, so a failed rerun cannot leave an earlier run that looks current. Exit status is 0 when all stages pass, 1 when a stage fails and 2 when the machine is not ready or the arguments are unusable. A reference run took about 34 seconds, of which `homing` was about 31.
+If `preflight` passes, `retained_study` and `dashboard` are attempted even when
+an earlier stage fails. Use the page path from `local_check.json` if the builder
+produced one. A failed dashboard run check is a stage failure and remains visible
+on the page. The initial dashboard verdict counts applicable checks plus the six
+stages completed before the page was built. The CLI report records all seven
+stages.
 
-The stage `retained_study` is custody and summary consistency. It is not a fresh replay and not a native proof; see [The retained seed study](10-seed-study.md).
+Exit status 0 means every stage passed. A stage failure, publication error or unverified page gives 1. Status 2 means an
+environment or argument error. The retained study stage verifies custody and
+summary consistency. See [The retained seed study](10-seed-study.md).
+
+### Publication and replay
+
+Use an empty or new destination. A lease on the directory protects a run
+against a second writer. Staging occurs beside the destination, then one rename
+publishes the attempt. On interruption or failure to publish, use the recovery
+path in stdout. Never borrow another run's summary.
+
+`--serve-only` compares the saved report, dashboard and evidence before
+serving. A missing or invalid binding gives `UNVERIFIED` and exit 1 on stop.
+The CLI refuses to deliver a bound file whose bytes change during serving.
+For [experiments](11-extending-and-experiments.md), `check` validates the saved
+edition. Add `--replay` to execute the recorded pairs with compatible code.
 
 ## The tests
 
 Install the test extras, then run the Cascadia set (the commands are those in the reference page):
 
 ```bash
-uv sync --package geo-infer-act --extra examples --extra gnn --extra dev --extra integrations
+uv sync --locked --package geo-infer-act --extra examples --extra gnn --extra dev --extra integrations
 uv run --no-sync python -m pytest GEO-INFER-ACT/tests/unit/test_h3_flow_network.py \
   GEO-INFER-ACT/tests/unit/test_gnn_spec.py \
   GEO-INFER-ACT/tests/unit/test_efe_decomposition.py \
@@ -112,7 +132,7 @@ A check that has never been seen to fail proves little. Several tests corrupt a 
 ## Documentation gates
 
 - **Runnable examples.** The pages that carry a Python example are listed in `GEO-INFER-TEST/doc_examples.json` and executed by `GEO-INFER-TEST/validate_doc_examples.py`. Each runs in a fresh temporary directory with `python -I`, needs at least one `assert`, and fails the gate if it breaks. The fenced Python blocks of a page are joined in order into one program.
-- **Docs tests.** `test_homeward_docs.py` reads the pages and the example's own constants. It fails if the set is not the thirteen numbered pages plus indexes, if an index misses a page, if a relative link or anchor does not resolve, if a page lacks "Where this lives" or "Related", if a path listed under "Where this lives" does not exist, if a banned marketing word appears, if a page other than the two registered ones carries a Python fence, if the overview's reference events differ from `EXPECTED_EVENTS`, if the model page's sizes differ from the fixtures, if a `local_check.py` flag in the quickstart does not exist in the parser, and if the install command differs from the one the example prints. It does not judge prose.
+- **Docs tests.** `test_homeward_docs.py` reads the pages and the example's own constants. It fails if the set is not the thirteen numbered pages plus indexes, if an index misses a page, if a relative link or anchor does not resolve, if a page lacks "Where this lives" or "Related", if a path listed under "Where this lives" does not exist, if a banned marketing word appears, if a page other than the three registered ones carries a Python fence, if the overview's reference events differ from `EXPECTED_EVENTS`, if the model page's sizes differ from the fixtures, if a `local_check.py` flag in the quickstart does not exist in the parser, and if the install command differs from the one the example prints. It does not judge prose.
 - **Repository validators.** The repository's own commands, listed in its `CLAUDE.md`, include `GEO-INFER-TEST/validate_documentation.py --strict`, `validate_repo_contracts.py` and a README signpost check (`rewrite_readme_agents.py --check`).
 
 ## Reference constants and where to change them
@@ -136,7 +156,7 @@ The order for a model change is: change the model and its tests, refresh the fix
 - It does not show float32 behavior beyond the identity gap and the cross-check on each step. The Lean slice makes no claim about pymdp's float32 arithmetic.
 - It does not authenticate the GNN source or exporter; the pin compares a revision and a clean flag.
 - Digest checks show that files are unchanged since the manifest was written, not that the manifest is right.
-- The softmax step of the policy posterior is not recomputed across a run by any check; the runnable example on [How active inference is used](06-active-inference-in-homeward.md) checks it for one step.
+- The numerical policy check uses a tolerance for the recorded backend. The worked example on [How active inference is used](06-active-inference-in-homeward.md) checks it for one step.
 - `validate_study` is read-only and does not replay. It gives custody and summary consistency, and no native claim.
 
 ## Adding a check

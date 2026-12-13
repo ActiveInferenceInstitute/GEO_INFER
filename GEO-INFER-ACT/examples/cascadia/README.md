@@ -7,7 +7,14 @@ Cascadia workspace within `GEO-INFER-ACT`.
 - `data/`
 - `cascadia_homing.py`
 - `cascadia_study.py`
+- `check_homeward_browser.py`
+- `homeward.py`
+- `homeward_app.py`
 - `homeward_dashboard.py`
+- `homeward_evidence.py`
+- `homeward_experiment.py`
+- `homeward_results.py`
+- `homeward_views.py`
 - `local_check.py`
 - `plot_model_pairs.py`
 - `run_model_matrix.py`
@@ -20,7 +27,11 @@ Cascadia workspace within `GEO-INFER-ACT`.
 - `validate_study.py`
 - `AGENT_PROMPT.md`
 - `cascadia_homing.yaml`
+- `homeward.css`
 - `homeward_dashboard.html`
+- `homeward_evidence.js`
+- `homeward_lab.js`
+- `homeward_replay.js`
 - `model_matrix_design.json`
 - `study_design.json`
 - `study_explorer.html`
@@ -86,30 +97,44 @@ specification, and a pymdp 1.0.5 closed loop. Habitat and odor rules are
 declared assumptions, not parameters fitted to fish telemetry.
 
 ```bash
-uv sync --package geo-infer-act --extra examples --extra gnn
-uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve
+uv sync --locked --package geo-infer-act --extra examples --extra gnn
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve --port 0
 ```
 
 - `local_check.py` runs the example from its committed fixtures and prints one
   `PASS` or `FAIL` line per stage: `preflight`, `homing`, `reference_events`
-  (entry at step 23, home at step 26, proven lower bound 13), `gnn_provenance`,
+  (entry at step 23, home at step 26, network lower bound 13), `gnn_provenance`,
   `figures`, `retained_study` (re-validates the 2026-10-12 seed study) and
   `dashboard`. It needs no GNN checkout or Lean toolchain. `preflight` turns a
   missing package, wrong pymdp version or damaged checkout into the install
   command instead of a traceback. Exit status 0 means every stage passed, 1 a
-  stage failed (the dashboard still shows it) and 2 that the machine is not
-  ready or the arguments are unusable.
+  stage, report or evidence binding failed, and 2 that the machine is not ready or the arguments are
+  unusable. If a dashboard was built, it remains available even when its run
+  checks fail. The optional MP4 requires working H.264 encoding in `ffmpeg`.
 - `--serve` then serves `OUTPUT/dashboard.html` on 127.0.0.1 (port 8765, or
   `--port N`; `--port 0` picks a free one) until Ctrl-C or SIGTERM and writes
-  `OUTPUT/server.pid`. `--serve-only` serves an earlier run without running a
-  stage, `--open` also asks a browser to open the URL and `--json` prints one
-  JSON object as the last line. There is no option for another host.
+  `OUTPUT/server.pid`. Use `--output DIR` with `--serve-only` to serve an earlier
+  run. Always choose a fresh or empty directory for a new run. Preserve
+  `local_check.json`, `dashboard.html`, `homing/` and `retained/` for verified
+  serving. A missing or invalid binding gives `UNVERIFIED` and exit 1 on stop.
+  Without `--output`, each run gets a fresh temporary directory. `--open`
+  also asks a browser to open the URL and `--json` prints a JSON status record.
 - `homeward_dashboard.py RUN_DIR --output FILE [--checks local_check.json]`
   builds the same page for any run directory. The page is one offline,
   deterministic HTML file: verdict, a typed H3 map with a step slider, belief
   and free-energy series, the run's checks recomputed from its files, the GNN
   model, the retained seed study and the file digests. Its only third-party
   import is `h3`.
+- Begin in Journey. Compare two recorded paths at the same seed. Use
+  Experiment to export a portable design and Evidence to inspect the model.
+- `homeward.py app --output outputs/homeward-experiments --port 0` starts the
+  optional local application. It can run designs from the browser.
+  `homeward.py run --design experiment.json --output outputs/homeward-pairs`
+  executes a design from the shell. Use `homeward.py check --output outputs/homeward-pairs`
+  for integrity and add `--replay` for computational replay. The three preset
+  models work without an exporter checkout. Custom parameters require the
+  explicit `homeward.py prepare-gnn` setup. See the
+  [experiment guide](../../../docs/examples/homeward/11-extending-and-experiments.md).
 - The committed fixtures were exported by GNN v6.0.0, the revision pinned in
   `.github/gnn-pair.json`. Each run records the comparison as `gnn_pin` in
   `run_manifest.json`, and `--refresh-fixtures` is refused unless `--gnn-repo`

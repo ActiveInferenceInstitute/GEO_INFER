@@ -193,6 +193,9 @@ See [GNN interchange](docs/gnn_interchange.md) for released producer commands.
   `examples/cascadia/AGENT_PROMPT.md`.
 - `geo_infer_act.core.efe_decomposition` evaluates risk and ambiguity and the
   exact relation to pymdp 1.0.5's score; see `docs/cascadia_river_homing.md`.
+- `examples/cascadia/homeward.py` runs and verifies portable designs. Its
+  optional `app` command accepts bounded local jobs. `prepare-gnn` sets up
+  a pinned exporter for custom cue, movement, habit and preference parameters.
 - `examples/cascadia/cascadia_study.py` compares declared seed grids under
   reference, uniform-habit and uninformative-odor assumptions. It retains
   source custody, every trajectory and censored arrivals; `validate_study.py`

@@ -16,7 +16,14 @@ qualification, and display projection. Begin with
 | `runners/study_visualization.py` | Typed finite display projection |
 | `runners/study_diagnostics.py` | Recorded posterior scores and uncertainty |
 | `examples/cascadia/local_check.py` | One-command acceptance check of the reference run, with an optional loopback server |
-| `examples/cascadia/homeward_dashboard.py` | Offline results page for one reference run directory |
+| `examples/cascadia/homeward_dashboard.py` | Offline reference dashboard with guided replay and archived comparison |
+| `runners/homeward_design.py` | Portable experiment designs and model bounds |
+| `examples/cascadia/homeward.py` | Explicit exporter preparation, execution, check and app commands |
+| `examples/cascadia/homeward_experiment.py` | Validated model preparation, closed experiment matrix and receipt |
+| `examples/cascadia/homeward_app.py` | Loopback session, bounded worker, cancellation and result reopening |
+| `examples/cascadia/homeward_results.py` | Offline comparison for completed experiments |
+| `examples/cascadia/homeward_views.py` | Digest-matched archive projections and local template assembly |
+| `examples/cascadia/homeward_evidence.py` | Independent trace and policy checks |
 | `examples/cascadia/cascadia_study.py` | Thin seed-grid orchestration |
 | `examples/cascadia/validate_study.py` | Read-only manifest/grid/summary entry point |
 | `examples/cascadia/study_explorer.py` | Qualified offline HTML entry point |
@@ -35,6 +42,19 @@ scope, read [recorded-run diagnostics](cascadia_diagnostics.md).
 For distinct agent and process artifacts, fresh paired execution and replay,
 read [model mismatch](cascadia_model_mismatch.md). A matched seed study changes
 both process and agent together; it does not establish robustness to mismatch.
+
+## Choose the workflow
+
+For teaching and small model variations, begin with the
+[portable experiment guide](../../docs/examples/homeward/11-extending-and-experiments.md).
+It uses `homeward.py` for preset and custom runs in a new directory. The
+app accepts one bounded job at a time and requires a loopback session token
+for submission and cancellation. Only the explicit CLI setup installs an
+exporter. A separate process runs the same CLI path as a shell invocation.
+
+For retained-study reproduction, use the original seed-study contract below.
+Historical presentation, static qualification and computational replay have
+different requirements. Keep every sealed edition unchanged.
 
 ## Declare and execute a design
 

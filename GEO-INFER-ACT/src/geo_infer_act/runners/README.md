@@ -10,6 +10,7 @@ Runners workspace within `GEO-INFER-ACT`.
 - `contracts.py`
 - `gallery.py`
 - `h3.py`
+- `homeward_design.py`
 - `io.py`
 - `model_matrix.py`
 - `model_matrix_design.py`

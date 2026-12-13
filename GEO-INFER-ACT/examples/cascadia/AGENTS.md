@@ -24,7 +24,14 @@
 - `data/`
 - `cascadia_homing.py`
 - `cascadia_study.py`
+- `check_homeward_browser.py`
+- `homeward.py`
+- `homeward_app.py`
 - `homeward_dashboard.py`
+- `homeward_evidence.py`
+- `homeward_experiment.py`
+- `homeward_results.py`
+- `homeward_views.py`
 - `local_check.py`
 - `plot_model_pairs.py`
 - `run_model_matrix.py`
@@ -37,7 +44,11 @@
 - `validate_study.py`
 - `AGENT_PROMPT.md`
 - `cascadia_homing.yaml`
+- `homeward.css`
 - `homeward_dashboard.html`
+- `homeward_evidence.js`
+- `homeward_lab.js`
+- `homeward_replay.js`
 - `model_matrix_design.json`
 - `study_design.json`
 - `study_explorer.html`
@@ -74,13 +85,22 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
 - `local_check.py` imports the example only after `preflight` passes; add any
   new third-party import to `REQUIRED_IMPORTS`. Exit statuses are 0 (all stages
   passed), 1 (a stage failed) and 2 (not ready, or unusable arguments). The
-  server binds 127.0.0.1 only and has no host option. `export_with_gnn` probes
+  server binds 127.0.0.1 only. Implicit runs get a fresh temporary directory.
+  `--serve-only` takes an explicit `--output`. Stop only the server from the
+  current launch. `export_with_gnn` probes
   the GNN interpreter first and raises a `RuntimeError` naming the fix.
+- Preserve prior runs. `local_check.py` publishes a fresh output in one rename
+  under a directory lock. Keep the report and bound files together. A legacy
+  or damaged binding is unverified. Never delete outputs to hide a failure.
+- Keep the read-only reference server separate from `homeward.py app`. The
+  browser and CLI share the same typed experiment design and matrix runner.
+  Prepare the GNN exporter only on explicit request, outside the served root.
+  Keep views and delivery files outside sealed pair and matrix directories.
 - `homeward_dashboard.py` stays offline and deterministic: no network request or
   external resource, no clock, no `innerHTML`, non-finite numbers as `null`,
-  an atomic write, and no overwrite of a run input. Every number on the page
-  comes from the run files except `REFERENCE_RUN`, which the page labels as an
-  expected value. Its only third-party import is `h3`.
+  an atomic write and no overwrite of a run input. Derive scientific values
+  from the run and identified archives. Label `REFERENCE_RUN` values as
+  expectations. The offline builder's only third-party import is `h3`.
 - Keep claims at the strength of a finite illustrative model: no ecological,
   float32 or Lean claim follows from a local run.
 

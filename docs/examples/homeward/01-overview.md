@@ -12,6 +12,18 @@ assumptions and which are simulated, what the reference run produced and what it
 does not show. Nothing in Homeward is fitted to fish telemetry. The habitat and
 odor rules, and every probability in the model, are declared assumptions.
 
+## Your first prediction
+
+Open [Journey](02-quickstart.md) and advance to step 26. Where is the salmon?
+Where does it think it is? Its true location is home, yet the model assigns
+only about 14.6% probability to that cell. Continue to step 47. Now the
+probability exceeds 99.99%. The distinction between a location and a belief
+about that location is the central question in this example.
+
+Try Compare with the same seed under two cue rules. In Evidence, look up the
+model assumptions and checks. [Experiment](11-extending-and-experiments.md)
+lets you design a fresh run without touching the reference data.
+
 ## The scenario
 
 The fish starts in the sea cell. It can move one H3 cell in each six-hour step,

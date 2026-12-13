@@ -255,11 +255,25 @@ def test_a_failed_preflight_never_serves_and_releases_the_port(
     assert not (output / "server.pid").exists()
 
 
-def test_missing_ffmpeg_skips_only_the_mp4(local_check, tmp_path, monkeypatch):
-    """Without ffmpeg on PATH the run still passes; the MP4 is simply absent."""
-    empty_path = tmp_path / "empty-path"
-    empty_path.mkdir()
-    monkeypatch.setenv("PATH", str(empty_path))
+@pytest.mark.parametrize("encoder_fails", [False, True], ids=["missing", "failed"])
+def test_unavailable_ffmpeg_skips_only_the_mp4(
+    local_check, tmp_path, monkeypatch, caplog, encoder_fails
+):
+    """A missing or broken encoder leaves the required outputs and a passing run."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    monkeypatch.setenv("PATH", str(bin_dir))
+    if encoder_fails:
+        encoder = bin_dir / "ffmpeg"
+        encoder.write_text(
+            "#!/bin/sh\n"
+            'for output in "$@"; do :; done\n'
+            'printf "partial MP4" > "$output"\n'
+            'printf "Unknown encoder libx264\\n" >&2\n'
+            "exit 1\n",
+            encoding="utf-8",
+        )
+        encoder.chmod(0o755)
     output = tmp_path / "check"
     assert local_check.main(["--output", str(output)]) == 0
     report = json.loads((output / "local_check.json").read_text("utf-8"))
@@ -279,21 +293,26 @@ def test_missing_ffmpeg_skips_only_the_mp4(local_check, tmp_path, monkeypatch):
     figures = output / "homing" / "figures"
     assert (figures / "belief_animation.gif").stat().st_size > 0
     assert not (figures / "belief_animation.mp4").exists()
+    assert not list(figures.glob(".belief-video-*"))
+    if encoder_fails:
+        assert "Unknown encoder libx264" in caplog.text
     page = (output / "dashboard.html").read_text("utf-8")
     assert local_check.DASHBOARD_MARKER in page
     assert "smith_river_network.png" in page and "belief_animation.mp4" not in page
 
 
-def test_rerun_into_the_same_output_passes_again(local_check, tmp_path):
+def test_rerun_requires_a_fresh_output_preserving_completed_evidence(
+    local_check, tmp_path
+):
     output = tmp_path / "check"
     arguments = ["--output", str(output), "--no-figures"]
     assert local_check.main(arguments) == 0
     first = json.loads((output / "homing/run_manifest.json").read_text("utf-8"))
     first_page = (output / "dashboard.html").stat().st_mtime_ns
-    assert local_check.main(arguments) == 0
+    assert local_check.main(arguments) == 2
     second = json.loads((output / "homing/run_manifest.json").read_text("utf-8"))
     assert first["summary"] == second["summary"]
-    assert (output / "dashboard.html").stat().st_mtime_ns > first_page
+    assert (output / "dashboard.html").stat().st_mtime_ns == first_page
     assert not list(output.glob(".dashboard.html.*"))
 
 

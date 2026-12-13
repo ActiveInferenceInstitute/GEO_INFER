@@ -1,6 +1,6 @@
 # Output files and the results dashboard
 
-A Homeward run writes a small set of JSON files, six figures and two animations, and a manifest of SHA-256 digests. The results dashboard turns those files into one offline HTML page that shows the run, recomputes what the files allow, and lists what passed. This page describes each output file and its fields, how to read the dashboard section by section, what its checks mean, and the rules that keep the page deterministic and offline.
+A Homeward run writes a small set of JSON files, six figures, a GIF and an optional MP4, and a manifest of SHA-256 digests. The results dashboard turns those files into one offline HTML page that shows the run, recomputes what the files allow, and lists what passed. This page describes each output file and its fields, how to read the dashboard section by section, what its checks mean, and the rules that keep the page deterministic and offline.
 
 Everything on the dashboard describes one simulated fish under declared assumptions. Nothing on it is tracked fish data.
 
@@ -85,6 +85,10 @@ The typed network and the model tables as fractions. Keys: `network` (the cells 
 
 Identity of the run: `schema_version` (`geo-infer-act/cascadia-homing-run/1`), `config` and `config_sha256`, `network_sha256`, `gnn_source_sha256`, `artifact_canonical_sha256`, `flowlines`, `gnn_export`, `gnn_pin`, `fixtures_fresh`, `versions` (Python, pymdp, jax, jaxlib, h3, numpy), `summary` and `files`. `files` maps each output file to its SHA-256 and does not list the manifest itself. The digests and the pin are explained in [GNN specification, export and provenance](07-gnn-and-provenance.md). The versions matter because pymdp scores policies in JAX float32, so the JAX build is part of a run's identity.
 
+The `reproduction` object captures source, configuration, clock, software and
+platform information. A local change to the working tree can matter even
+when the Git revision matches. Preserve that candidate with the receipt.
+
 ### Figures and animations
 
 | file | shows |
@@ -99,7 +103,14 @@ Identity of the run: `schema_version` (`geo-infer-act/cascadia-homing-run/1`), `
 
 ### `local_check.json`
 
-Written by `local_check.py`. Keys: `schema_version`, `passed`, `exit_code`, `output`, `stages` (each with `stage`, `passed`, `problems`, `seconds`), `dashboard`, `next_steps`, `optional_files_present` and `optional_files_missing`. The stages are `preflight`, `homing`, `reference_events`, `gnn_provenance`, `figures`, `retained_study` and `dashboard`. The exit code is 0 when all pass, 1 when a stage fails (the dashboard is still built), and 2 when the environment is not ready or the arguments are unusable.
+Written by `local_check.py`. The main fields are `schema_version`, `passed`, `exit_code`, `output`, `stages` (each with `stage`, `passed`, `problems`, `seconds`), `dashboard`, `next_steps`, `optional_files_present` and `optional_files_missing`. The stages are `preflight`, `homing`, `reference_events`, `gnn_provenance`, `figures`, `retained_study` and `dashboard`. The exit code is 0 when all pass, 1 when a stage fails (the report includes the dashboard path if the page was built), and 2 when the environment is not ready or the arguments are unusable.
+
+The report also contains `artifacts`, the SHA-256 inventory for the page,
+run and retained evidence, plus `report_sha256` to detect accidental edits
+to the report itself. The shorter `--json` result gives `artifact_count`,
+`dashboard_sha256`, optional files, `report_written`, `report_error` and
+`verification`. A bound report can describe a failing simulation. Check
+`passed` separately. An unverified page cannot establish a passing result.
 
 ## Reading the files from the shell
 
@@ -116,13 +127,16 @@ For the reference run the first command shows 23, 26, 13 and an identity gap nea
 
 ## The dashboard
 
-`homeward_dashboard.py` is a pure projection of the run files into JSON-safe dictionaries, embedded into a fixed HTML template. Every number on the page comes from those files. The one constant it adds is `REFERENCE_RUN` (process seed 7, agent seed 0, events 23, 26 and 13), which the page labels as an expected value and never as a result.
+`homeward_dashboard.py` prepares one offline page from the run and the
+identified historical archives. The Python builder inlines local HTML, CSS
+and JavaScript using `homeward_views.py`. Reference expectations are labeled
+separately from measured events.
 
-Build one from a finished run directory:
+Build a separate copy from a finished run directory. Keep the original page intact so its checksum stays valid.
 
 ```bash
-uv run python GEO-INFER-ACT/examples/cascadia/homeward_dashboard.py OUTPUT/homing \
-  --output OUTPUT/dashboard.html --checks OUTPUT/local_check.json
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/homeward_dashboard.py OUTPUT/homing \
+  --output OUTPUT/rebuilt.html --checks OUTPUT/local_check.json
 ```
 
 `--checks` is optional and shows the stages of `local_check.json` beside the run's own checks. `--study-summary` selects another retained-study summary; the default is the committed 2026-10-12 edition. Exit status is 2 for unusable input, including a run file with an unexpected shape. The build refuses to overwrite one of the run's own files.
@@ -130,7 +144,7 @@ uv run python GEO-INFER-ACT/examples/cascadia/homeward_dashboard.py OUTPUT/homin
 ### The determinism and offline contract
 
 - Two builds from the same run directory are byte-identical. The page carries no clock, the dashboard file is left out of its own file listing, and non-finite numbers become `null`. Building the same run directory twice in a check for this page gave identical bytes.
-- The page needs no network and works from `file://`. Its Content-Security-Policy is `default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`. The template contains no `innerHTML`, no `fetch` and no external URL.
+- The page needs no network and works from `file://`. Its Content-Security-Policy is `default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`. The offline build requires no external resource. Only the separately launched app can contact the local execution service.
 - The write is atomic, through a temporary file renamed into place.
 - Figures are embedded as data URIs while the finished page stays under `EMBED_BUDGET_BYTES` (6,000,000 bytes), otherwise they are listed as links. The file listing stops at `FILE_LIMIT` (500 files).
 - Its only third-party import is `h3`. The page re-derives what the saved files allow (the prior light cone, the home lower bound, file and source digests). It does not rerun the model and does not check the Lean proof.
@@ -139,29 +153,32 @@ For the reference run a freshly built page is about 1.4 MB with the figures embe
 
 ### Reading it, section by section
 
-The page has ten sections, in this order. The navigation bar links to each.
+**Journey** begins at the first observation. Step through the recorded path,
+toggle the prior and posterior, and read the cue and action explanation
+alongside the map. In the reference replay try steps 0, 8, 13, 23, 26 and 47.
+The most probable cell is computed separately for each distribution.
+The true position is available to the reader, never directly to the agent.
+Use the slider and keyboard controls for precise navigation.
 
-1. **Verdict.** A pass or fail badge, four tiles (entered the natal stream, reached home, proven lower bound, final belief on home), the first three with the documented reference value beside them, software versions and shortened digests. A page built by `local_check.py` counts 11 run checks and the 6 stages that finished before it, so it reads 17 of 17, and says that its own dashboard stage was not yet recorded. A page rebuilt later from the saved `local_check.json` also counts the dashboard stage and reads 18 of 18.
-2. **The journey.** Where the fish really was, step by step, grouped into legs by the role of the cell it occupied, with marks for the lower bound, the entry to the natal stream and arrival. Each leg lists its steps, the actions taken and the belief on the true cell at its last step. It shows what the simulation knows and the fish does not.
-3. **Typed H3 network map.** Every H3 cell, colored by role, with a mark whose size is the fish's belief and a ring on the true cell. Controls: play and pause, previous and next, a step slider, a posterior or prior belief toggle, and a prior light-cone toggle. A readout lists the four one-step policies at the chosen step with risk, ambiguity, expected free energy and policy probability. Under that table a sentence says whether the action taken has the lowest expected free energy at the displayed precision, ties it, or does not, and how often it does over the run (29 of 48 steps in the reference run); where it does not, the habit prior E explains the difference ([page 06](06-active-inference-in-homeward.md)). A table lists every cell with its belief and the step from which it is reachable.
-4. **How the fish decides, one step at a time.** Six boxes and a six-item list: where the fish is, what it senses, what it believes, how it scores actions, how it weighs them with the habit prior, and what it does. Dashed boxes belong to the simulated world and solid ones to the fish. The text is generated from the model tables, so the counts and habit fractions follow the run. [How active inference is used](06-active-inference-in-homeward.md) explains the same loop in full.
-5. **Belief, free energy and expected free energy over time.** Four panels: posterior mass on home, the natal stream and the true cell; free energy and belief entropy; risk and ambiguity of the chosen action; and the chosen action at each step. A table repeats the values.
-6. **Checks.** Run checks, file and digest checks and the local-check stages, in three tables (below).
-7. **The model: GNN v1 specification.** Counts, the matrices with their shapes, meanings and common denominators, and bar views of C and E. It is parsed from the run's GNN source.
-8. **The retained seed study.** The 2026-10-12 study summary with a "What each condition changes" block. See [The retained seed study](10-seed-study.md).
-9. **Files in the run directory.** Every file with size, SHA-256 and manifest status (`verified`, `mismatch`, `unlisted` or `manifest`), then the figures, embedded or linked.
-10. **What this does and does not establish.** Two lists. The first says what the run shows; the second says what it does not, including real fish, float32 behavior and the Lean proof. A collapsed "How to read the terms on this page" glossary follows (belief, cue, free energy, expected free energy, prior light cone, proven lower bound, H3 cell, GNN), and the section names `docs/examples/homeward/README.md` as the full walk-through; a test requires that file to exist.
+**Compare** synchronizes two recorded paths on a common clock. Choose
+corresponding seeds first, then change one case. Historical study and matrix
+data carry their original identities. A missing archive or incompatible map
+can make this view unavailable without changing the trajectory itself.
 
-### Interaction and accessibility
+**Experiment** prepares a portable design. Run it through the
+[CLI or optional app](11-extending-and-experiments.md). The offline page
+cannot start a process.
 
-- The time-series group is keyboard focusable. Left and Right arrows move one step, Home and End jump to the first and last step, and Page Down and Page Up move six steps backward and forward. Hovering or pressing on a chart also sets the step.
-- Play advances one step every 450 ms, or every 1500 ms when the system asks for reduced motion.
-- The step slider has an `aria-valuetext`, the charts carry `role="img"` labels, there is a table view of the series, and the cell table lists every cell with its belief so the map is not the only way to read it.
-- Status uses a label as well as a color, so a pass or fail is not conveyed by color alone.
+**Evidence** connects the verdict to its checks and stage records, the
+model's A–E arrays, the study, the numerical series, files and digests.
+The page built by the check can include only stages already completed.
+Read `local_check.json` for the dashboard stage itself and any delivery error.
+Compare scores before rounding. The most probable action can differ from
+the minimum expected free energy because the habit prior also contributes.
 
 ## The checks
 
-Eleven checks are computed from the run files, in two groups.
+The dashboard computes run and file checks. Key checks include the following.
 
 | group | id | passes when |
 | --- | --- | --- |
@@ -170,14 +187,16 @@ Eleven checks are computed from the run files, in two groups.
 | run | `identity_gap` | the largest pymdp identity gap is below `1e-5` |
 | run | `fixtures_fresh` | the manifest records fresh committed fixtures |
 | run | `lower_bound` | the home lower bound recomputed from the network equals `summary.json` |
-| run | `reference_events` | for a run with the reference seeds (process 7, agent 0), events equal the documented reference run (23, 26, 13); for other seeds the row reads "Not compared" |
-| files | `file_digests` | every listed file's SHA-256 equals its manifest entry (13 of 13 in the reference run) |
+| run | `reference_events` | the complete reference case reproduces creek entry 23, home 26 and bound 13 |
+| files | `file_digests` | the inventory is present, complete and consistent with the measured SHA-256 digests |
 | files | `source_digest` | the GNN source's digest equals the manifest and domain records |
 | files | `artifact_digest` | the trace's artifact digest and the network digest equal the manifest's |
 | files | `gnn_pin` | the export revision equals the pin and its checkout was clean |
+| run | `trace_consistency` | aligned observations, distributions and policy decisions agree with the recorded diagnostics |
+| run | `summary_consistency` | outcomes and maxima agree across the trace, summary and manifest |
 | files | `model_shapes` | the GNN source's shapes agree with the run |
 
-The verdict fails if any applicable check fails or any given stage failed. A row shown as "Not compared" does not count toward the total. The reference comparison is made only when the run's process and agent seeds equal the reference run's; a run with other seeds is expected to reach other events and is not marked as failing. [Verification](09-verification-and-tests.md) covers what these checks do and do not prove.
+The verdict fails if any applicable check fails or any given stage failed. A row shown as "Not compared" does not count toward the total. Reference comparison requires the reference configuration, model, start, clock, horizon and seeds. Other runs have their own outcomes. [Verification](09-verification-and-tests.md) covers what these checks do and do not prove.
 
 ## Serving the page
 

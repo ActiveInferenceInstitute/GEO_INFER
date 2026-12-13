@@ -164,7 +164,7 @@ H3 gives a hexagonal index with a defined neighbor relation. The model's states 
 
 ### Do I need a GNN checkout or Lean to run it?
 
-No. `local_check.py` runs from the committed fixtures and needs neither. A GNN checkout is needed to refresh fixtures or to run a new study, and the Lean slice is a separate repository that nothing here runs.
+No. `local_check.py` runs from the committed fixtures and needs neither. The experiment presets use existing artifacts. For custom parameters use [the isolated exporter](11-extending-and-experiments.md). Refreshing reference fixtures and building new seed-study editions also require GNN. Lean checks belong to a separate repository.
 
 ### How long does it take, and what does it write?
 
@@ -172,11 +172,15 @@ A full `local_check.py` run took about 34 seconds in the check behind these page
 
 ### My numbers differ from the pages. Why?
 
-Check, in order: the process seed (the reference events are those of seed 7, and the dashboard compares only that seed), the pymdp and JAX versions in `run_manifest.json` (the check requires pymdp 1.0.5), whether the committed fixtures are fresh, and the identity gap. Differences near 1e-7 in margins and gaps appeared between the retained archive and a live run; changed events would be a different matter. See [Verification](09-verification-and-tests.md).
+Check, in order: the complete reference design (model, clock, 48 observations, start and seeds 7 and 0), the pymdp and JAX versions in `run_manifest.json` (the check requires pymdp 1.0.5), whether the committed fixtures are fresh, and the identity gap. Differences near 1e-7 in margins and gaps appeared between the retained archive and a live run; changed events would be a different matter. See [Verification](09-verification-and-tests.md).
 
 ### Does the dashboard rerun the model?
 
-No. It reads the saved run files, recomputes the checks the files allow and embeds the result. It does not rerun the simulation or check the Lean proof.
+The offline page and read-only server replay saved data. A fresh run requires an explicit CLI invocation or submission to the opt-in [local app](11-extending-and-experiments.md). Neither option executes the Lean proof.
+
+### Why does serving say UNVERIFIED?
+
+The saved page may predate report binding, or a required file may be missing or changed. Preserve it for inspection. For verified serving copy the original report, dashboard, `homing/` and `retained/` intact, or use a fresh directory to reproduce the run.
 
 ### Can I use it for another species or river?
 
