@@ -178,6 +178,29 @@ Reading the table:
 
 The identity gap at this step (pymdp's float32 `neg_efe` against the float64 recomputation) is 1.345e-7.
 
+## Change only the first cue
+
+Imagine the fish sensed **estuary water with faint odor**. Keep the sea
+and outlet priors. On the reference open **Model → Try a cue** at step 0
+and select cue 4. The two contributions to the evidence are equal.
+
+| Cell | Prior | Likelihood A[4, cell] | Product | Posterior |
+| --- | ---: | ---: | ---: | ---: |
+| Sea (0) | 3/4 | 3/16 | 9/64 | 1/2 |
+| Outlet (1) | 1/4 | 9/16 | 9/64 | 1/2 |
+
+The evidence is `9/32`. The outlet was three times less probable initially
+and the cue is three times as likely there. They now tie. Entropy rises
+to `ln 2` and variational free energy is `−ln(9/32)`, about 1.2685 nats.
+That answers how surprising this observation was. Expected free energy
+scores *future* observations under each action. The habit weights E also
+affect which action leads. Upstream still leads here.
+
+Now try cue 9 at the same step. Every cell with positive prior gives that
+cue zero probability. There is no conditional belief to normalize.
+At step 26, cue 6 does have support. It changes the leading action from
+upstream to downstream. This calculation stops before any simulated move.
+
 ## Runnable example
 
 The two blocks below run in sequence. The first loads the committed GNN artifact and checks the belief update at step 0. The second recomputes expected free energy in float64, rebuilds the policy posterior from `softmax(gamma * neg_efe + ln E)`, and checks the action, the agent-seed invariance and the next prior. It reads committed data only, writes nothing, and runs in a few seconds.

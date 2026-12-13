@@ -139,6 +139,15 @@ Do not commit, push, open a pull request or publish the dashboards.
      energy in Policy scores with the chosen action. Check Next move against
      the following prior. If downloads work, save a matrix CSV and a
      calculation JSON under LAB. Verify the selected entries and step.
+   - In Model open Try a cue. On the reference check #whatif/0/4.
+     Expect evidence 28.125% and a tie between cells 0 and 1. Try cue 9.
+     Expect zero evidence and no posterior. At #whatif/26/6 the leading
+     action changes from upstream to downstream. Save preview JSON under
+     LAB if possible. Treat this as a hypothetical single update only.
+     If Node.js is available, also run this from the checkout root.
+     node "$C/check_homeward_math.cjs" --all-cues cascadia_outputs/dashboard.html
+     Require ok=true, 48 frames and 576 supported plus zero-evidence cues
+     in total. Report skipped checks and any disagreement.
    - Compare and Evidence. Check the available cases, seeds, verdict and
      file digests. In Experiment preview the 32-seed study (192 journeys,
      9,216 observations) and sensitivity study (40 journeys). Save a design

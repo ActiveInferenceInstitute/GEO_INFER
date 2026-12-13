@@ -322,6 +322,12 @@ single origin. Switch to E to compare the prior weights over actions with
 the calculated policy probabilities. The model uses column-stochastic A
 and B. Summing across a row generally gives no probability law.
 
+Select row 4 of A, then **Try cue 4**. At step 0 the two possible
+locations contribute equally, although their likelihoods differ. The
+[worked example](06-active-inference-in-homeward.md#change-only-the-first-cue)
+shows why. The preview always uses the agent's likelihoods. A separate
+environment model can generate cues the agent did not expect at that cell.
+
 ## Where this lives
 
 - `GEO-INFER-ACT/src/geo_infer_act/models/river_homing.py`: `RiverHomingParameters`

@@ -99,6 +99,15 @@ matrix view for inspection in a spreadsheet. **Download calculation JSON**
 saves a numerical record for the selected step. Keep that file with the
 original delivery so the input matrices and run identity stay available.
 
+### Verify a hypothetical observation
+
+In the reference use **Model → Try a cue**. The step 0
+[worked calculation](06-active-inference-in-homeward.md#change-only-the-first-cue)
+predicts a tie for cue 4 and no supported state for cue 9. Check these
+against the preview JSON. For the optional [all-cue check](09-verification-and-tests.md#check-every-alternative-cue),
+expect 576 cue evaluations across the 48 reference observations. These
+are calculations from the same run, not additional observations.
+
 ### Read the report
 
 The reference salmon enters Rowdy Creek at step 23, or 138 hours. At step

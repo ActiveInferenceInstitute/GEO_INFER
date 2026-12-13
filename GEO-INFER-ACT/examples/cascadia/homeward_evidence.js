@@ -335,7 +335,7 @@ function renderReadout() {
     S = D.steps;
   const mass = beliefAt(step);
   const trueIndex = S.true_state[step],
-    top = mass.indexOf(Math.max(...mass));
+    leaders = maxima(mass);
   $('ro-title').textContent = 'Step ' + step + ' of ' + (N - 1);
   $('ro-when').textContent =
     hrs(step) + ' after the start' + (S.timestamps[step] ? ' (' + stamp(S.timestamps[step]) + ')' : '');
@@ -346,7 +346,10 @@ function renderReadout() {
   row('Cue observed', obsLabels[S.observation[step]] + ' (habitat | odor)');
   if ($('truth').checked)
     row('True position', cellName(cells[trueIndex]) + ', ' + cells[trueIndex].hops + ' hops from the sea');
-  row('Most probable cell', cellName(cells[top]) + ' · cell ' + top + ', ' + nf(mass[top], 3));
+  row(
+    leaders.length > 1 ? 'Most probable cells · tied' : 'Most probable cell',
+    leaders.map((i) => cellName(cells[i]) + ' · cell ' + i + ', ' + nf(mass[i], 3)).join(' and '),
+  );
   row('Belief on home', nf(mass[home], 4));
   row(
     'Belief on ' + natalName,
@@ -358,6 +361,7 @@ function renderReadout() {
   if ($('truth').checked) {
     row('Belief on true cell', nf(mass[trueIndex], 4));
     row('Posterior Brier score', nf(S.brier?.[step], 5));
+    if (S.posterior[step][trueIndex] === 0) row('Why zero posterior?', exclusionReason(S, step, trueIndex));
     row(
       'True-state surprisal',
       S.surprisal?.[step] === null ? 'Infinite' : nf(S.surprisal?.[step], 4) + ' nats',
@@ -402,7 +406,7 @@ function renderReadout() {
           {},
           [
             $('truth').checked && c.index === trueIndex ? 'true position' : '',
-            c.index === top
+            leaders.includes(c.index)
               ? $('truth').checked && c.index === trueIndex
                 ? ', most probable'
                 : 'most probable'

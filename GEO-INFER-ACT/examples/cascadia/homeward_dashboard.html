@@ -10,6 +10,7 @@
 <style>
 __homeward.css__
 __homeward_model.css__
+__homeward_cues.css__
 </style>
 </head>
 <body>
@@ -39,7 +40,7 @@ __homeward_model.css__
  </div>
  <nav class="model-tabs" aria-label="Model views">
    <a href="#calculations">Matrices</a><a href="#belief">Belief update</a>
-   <a href="#policy">Policy scores</a><a href="#forecast">Next move</a>
+   <a href="#policy">Policy scores</a><a href="#forecast">Next move</a><a href="#whatif">Try a cue</a>
  </nav>
  <div id="model-error" role="alert" hidden></div>
  <div class="model-paper" id="matrix-inspector">
@@ -177,7 +178,7 @@ __homeward_model.css__
      <div class="stops"><button id="back-stop" aria-label="Previous stop"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5L4 12L11 19"/></svg></button><button class="primary" id="next-stop"><span>Next stop</span><svg viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12L13 19"/></svg></button></div>
      <details id="why"><summary>Why this action?</summary>
      <p id="ro-why"></p><p id="movement"></p></details>
-     <a class="work-link" href="#belief">See the calculation →</a><div id="role-law"></div>
+     <a class="work-link" href="#belief">See the calculation →</a> <a class="work-link" href="#whatif">Try a cue →</a><div id="role-law"></div>
      <p class="sr-only" id="ro-live" aria-live="polite"></p>
     </aside>
   </div>
@@ -350,6 +351,7 @@ __homeward_replay.js__
 __homeward_math.js__
 __homeward_model.js__
 __homeward_workings.js__
+__homeward_cues.js__
 __homeward_ensemble.js__
 __homeward_lab.js__
 init();

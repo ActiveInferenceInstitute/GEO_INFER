@@ -181,6 +181,20 @@ to carry its destination into Next move. The column remains the origin.
 [Matrix axes and exported fields](../../../GEO-INFER-ACT/docs/cascadia_dashboard.md#follow-one-calculation)
 describe the file formats and tolerances.
 
+**Try a cue** asks what a different observation would do to this one
+decision. The water and odor grid gives the probability of each cue **before**
+the fish senses it. The outlined cue was recorded. Pick another to see
+what changed in the location probabilities and action scores. Expand the
+tables for all 26 cells and all four actions. Use **Most likely alternative**
+to follow the strongest other cue when stepping through the journey.
+
+A step link such as `#whatif/26/6` pins cue 6. The preview JSON uses
+`homeward-cue-preview/1`. The `reconstructed` section checks the recorded
+observation. The separate `preview` section reports the selected cue,
+evidence and a one-step result, or `null` for zero evidence. No trajectory,
+seed or saved measurement changes. To see how a different model behaves
+over many observations, [run an experiment](11-extending-and-experiments.md).
+
 **Compare** synchronizes two recorded paths on a common clock. Choose
 corresponding seeds first, then change one case. Historical study and matrix
 data carry their original identities. A missing archive or incompatible map

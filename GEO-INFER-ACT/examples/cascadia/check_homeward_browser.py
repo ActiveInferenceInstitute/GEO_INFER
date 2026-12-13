@@ -23,6 +23,38 @@ def visit(page: Page, url: str) -> None:
     expect(page.locator("#quick-check")).to_have_text("Verified")
 
 
+def exercise_cue_preview(page: Page) -> None:
+    """Intervene on one cue, including a tie, impossible evidence, and an action change."""
+    page.locator(".model-tabs [href='#whatif']").click()
+    expect(page.locator('[id^="cue-option-"]')).to_have_count(12)
+    page.locator("#cue-option-4").click()
+    summary = page.locator("#cue-summary")
+    expect(summary).to_contain_text("28.125%")
+    expect(summary).to_contain_text("#0 & #1")
+    page.locator("#cue-option-9").click()
+    expect(summary).to_have_count(0)
+    expect(page.locator(".cue-result")).to_contain_text("zero evidence")
+    with page.expect_download() as file:
+        page.locator("#step-download").click()
+    packet = json.loads(file.value.path().read_text())
+    assert packet["schema"] == "homeward-cue-preview/1"
+    assert packet["reconstructed"]["agrees"]
+    assert packet["preview"]["status"] == "zero-evidence"
+    assert packet["preview"]["result"] is None
+    page.locator("#calc-step").fill("26")
+    page.locator("#cue-option-6").click()
+    action = summary.locator("tbody tr").last.locator("td")
+    expect(action).to_have_text(["upstream", "downstream"])
+    expect(page.locator("#step-link")).to_have_attribute("href", "#whatif/26/6")
+    page.locator("#step-link").click()
+    page.reload()
+    expect(page.locator("#cue-option-6")).to_have_attribute("aria-pressed", "true")
+    expect(action).to_have_text(["upstream", "downstream"])
+    page.locator("#calc-step").press("Home")
+    page.locator(".model-tabs [href='#calculations']").click()
+    expect(page.locator("#matrix-detail")).to_contain_text("A[1, 0]")
+
+
 def exercise_model(page: Page) -> None:
     """Read the actual weights, switch matrix slices, and audit exported calculations."""
     page.locator(".masthead a[href='#calculations']").click()
@@ -41,6 +73,7 @@ def exercise_model(page: Page) -> None:
         page.locator("#matrix-download").click()
     rows = list(csv.reader(csv_file.value.path().read_text().splitlines()))
     assert len(rows) == 13 and float(rows[2][1]) == 9 / 16
+    exercise_cue_preview(page)
     for key, count in (("B", 676), ("C", 12), ("D", 26), ("E", 4)):
         page.locator(f'#matrix-keys [data-key="{key}"]').click()
         expect(page.locator("#matrix-grid button")).to_have_count(count)
@@ -244,6 +277,20 @@ def exercise_pair(page: Page, path: Path) -> None:
     expect(tied).to_contain_text("tied")
     expect(tied).to_contain_text("#22")
     expect(tied).to_contain_text("#23")
+    page.goto(base + "?trace=0#map/26")
+    expect(page.locator("#cue")).to_contain_text("22")
+    expect(page.locator("#cue")).to_contain_text("23")
+    page.goto(base + "?trace=6#map/19")
+    expect(page.locator("#ro-kv")).to_contain_text("The environment can emit it")
+    page.locator("#truth").uncheck()
+    expect(page.locator("#ro-kv")).not_to_contain_text("Why zero posterior?")
+    page.locator(".masthead a[href='#calculations']").click()
+    page.locator(".model-tabs [href='#whatif']").click()
+    page.locator("#cue-option-6").click()
+    page.locator("#experiment-select select").select_option("1")
+    expect(page.locator("#experiment-select select")).to_have_value("1")
+    expect(page.locator("#calc-step")).to_have_value("19")
+    expect(page.locator("#cue-option-6")).to_have_attribute("aria-pressed", "true")
     visit(page, base + "?trace=11")
     expect(page.locator("#role-law")).to_contain_text("50.0% to stay")
     expect(page.locator("#role-law")).to_contain_text("100.000% to stay")

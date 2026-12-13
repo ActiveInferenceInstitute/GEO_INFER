@@ -14,6 +14,8 @@ in it. The exhaustive reference stays in
 - **Set up** with one [agent prompt](../../../GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md).
   It verifies a reference and a four-observation custom experiment and starts
   two local services. Ask for *reference only* to skip the experiment app.
+- **Try a different cue** in [the dashboard](08-outputs-and-dashboard.md).
+  At step 0 select estuary with faint odor. Why do two cells tie?
 - **Calculate** the first update in [Model](08-outputs-and-dashboard.md).
   Select A[1, 0], see the cue probability 9/16 and follow the belief to 18/19.
 - **Learn** by following the [guided replay](08-outputs-and-dashboard.md).

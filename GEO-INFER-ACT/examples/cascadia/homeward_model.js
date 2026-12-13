@@ -4,6 +4,8 @@ const modelState = {
   key: 'A',
   cell: null,
   destination: null,
+  alternative: null,
+  previewCue: null,
   row: null,
   action: null,
   frame: null,
@@ -153,7 +155,13 @@ function inspectMatrices() {
       reconstructed: f,
     };
     if (D.environment) packet.environmentMatrices = { A: D.environment.values.A, B: D.environment.values.B };
-    saveFile('homeward-step-' + t + '.json', JSON.stringify(packet, null, 2) + '\n', 'application/json');
+    const preview = modelState.view === 'whatif';
+    if (preview) {
+      packet.schema = 'homeward-cue-preview/1';
+      packet.preview = cuePreview(f, modelState.previewCue);
+    }
+    const filename = preview ? 'homeward-preview-' + t + '-' + modelState.previewCue : 'homeward-step-' + t;
+    saveFile(filename + '.json', JSON.stringify(packet, null, 2) + '\n', 'application/json');
   };
   $('calc-step').max = N - 1;
   $('calc-step').oninput = (e) => setStep(Number(e.target.value));
@@ -199,14 +207,23 @@ function renderModelStep() {
   $('calc-prev').disabled = t === 0;
   $('calc-next').disabled = t === N - 1;
   $('calc-hours').textContent = hrs(t);
-  $('calc-cue').replaceChildren(h('strong', {}, 'Cue '), cueReading(D.steps.observation[t]));
-  $('calc-action').replaceChildren(h('strong', {}, 'Action '), actions[D.steps.action[t]]);
+  const preview = view === 'whatif';
+  $('calc-cue').replaceChildren(
+    h('strong', {}, preview ? 'Recorded ' : 'Cue '),
+    cueReading(D.steps.observation[t]),
+  );
+  $('calc-action').replaceChildren(
+    h('strong', {}, preview ? 'Taken ' : 'Action '),
+    actions[D.steps.action[t]],
+  );
   for (const a of document.querySelectorAll('.model-tabs a')) {
     if (a.hash === '#' + view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
   const matrix = view === 'calculations';
-  $('step-link').href = '#' + view + '/' + t + (matrix ? '/' + k : '');
+
+  $('step-link').href = viewLink(view, t, matrix ? k : null);
+  $('step-download').textContent = preview ? 'Download preview JSON' : 'Download calculation JSON';
   $('model-error').hidden = true;
   $('matrix-inspector').hidden = !matrix;
   $('workings').hidden = matrix;
@@ -222,13 +239,16 @@ function renderModelStep() {
       renderMatrix(f);
     } else {
       for (const id of ['matrix-layer', 'matrix-pickers', 'matrix-grid']) $(id).replaceChildren();
-      renderWorkings(f, view);
+      if (preview) renderCueExperiment(f);
+      else renderWorkings(f, view);
     }
     $('model-caption').textContent =
       (f.agrees
         ? 'Reconstructed values agree with the recorded step.'
         : 'Check the discrepancies at this step.') +
-      ' Calculations use the agent’s model. Inspecting another cell or action leaves the recorded journey unchanged.';
+      (preview
+        ? ' Only the recorded cue is checked against the trace. The preview uses the same prior and agent model for one step.'
+        : ' Calculations use the agent’s model. Inspecting another cell or action leaves the recorded journey unchanged.');
     $('step-download').disabled = false;
     if (!f.agrees) {
       $('model-error').hidden = false;
@@ -399,6 +419,8 @@ function renderMatrix(f) {
       E: ['policy', 'Policy scores'],
     };
     pickers.append(h('a', { href: '#' + links[key][0] }, links[key][1] + ' →'));
+    if (key === 'A')
+      pickers.append(h('a', { href: viewLink('whatif', f.step, row) }, 'Try cue ' + row + ' →'));
   }
   const controls = [];
   function mark(i, j, focus) {
