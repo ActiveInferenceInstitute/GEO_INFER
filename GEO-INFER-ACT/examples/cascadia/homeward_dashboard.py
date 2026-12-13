@@ -1528,7 +1528,13 @@ def render_html(payload: Mapping[str, Any], template: str | None = None) -> str:
         raise DashboardError(
             f"{TEMPLATE_PATH.name} must contain {PLACEHOLDER} exactly once"
         )
-    return text.replace(PLACEHOLDER, embed_json(payload))
+    view = dict(payload)
+    view.setdefault("kind", "reference")
+    view["recipes"] = {
+        name: json.loads((EXAMPLE_DIR / f"homeward_{name}.json").read_bytes())
+        for name in ("study", "sensitivity")
+    }
+    return text.replace(PLACEHOLDER, embed_json(view))
 
 
 def write_atomic(output: Path, text: str) -> None:

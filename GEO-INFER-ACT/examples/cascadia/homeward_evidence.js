@@ -2,7 +2,11 @@ const D = JSON.parse(document.getElementById('homeward-data').textContent);
 const selection = Number(new URLSearchParams(location.search).get('trace') || 0);
 if (D.experiments) {
   const run = D.experiments[selection] || D.experiments[0];
-  Object.assign(D, run, { model: D.models[run.agent], model_name: run.name.replaceAll('_', ' ') });
+  Object.assign(D, run, {
+    model: D.models[run.agent],
+    environment: D.models[run.process],
+    model_name: run.name.replaceAll('_', ' '),
+  });
 }
 const $ = (id) => document.getElementById(id);
 const SVGNS = $('map-svg').namespaceURI;
@@ -185,10 +189,13 @@ function renderVerdict() {
       'reached_home_step',
     ),
     tile(
-      'Network lower bound',
+      D.experiments ? 'Agent lower bound' : 'Network lower bound',
       e.home_lower_bound_steps,
       'steps',
-      'From initial prior support. From the actual start · ' + e.start_to_home + ' hops',
+      'From initial prior support. ' +
+        (e.start_to_home == null
+          ? 'No path from the actual start.'
+          : 'From the actual start · ' + e.start_to_home + ' hops'),
       'home_lower_bound_steps',
       'recomputed from the network: ' +
         (D.network.home_depth === null ? 'unreachable' : D.network.home_depth),
@@ -1132,11 +1139,11 @@ function renderLoop() {
       'What it senses. ',
       'One of ' +
         num(c.observations, 'cues') +
-        ': a habitat reading and an odor reading, both noisy. The matrix A says how noisy.',
+        ': a habitat reading and an odor reading, both noisy. The environment draws cues from its A matrix. The agent interprets them using its own A.',
     ],
     [
       'What it believes. ',
-      'The prior is the last belief moved through the transition matrix B by the action taken (the first prior is D). The posterior reweighs the prior by how well each cell explains the cue. The free energy on the charts is how surprising the cue was.',
+      'The prior is the last belief moved through the agent’s movement matrix B by the action taken (the first prior is D). The posterior reweighs the prior by how well each cell explains the cue. The free energy on the charts is how surprising the cue was.',
     ],
     [
       'How it scores actions. ',
@@ -1152,7 +1159,7 @@ function renderLoop() {
     ],
     [
       'What it does. ',
-      'It takes the most probable action. B then moves the true fish, with chance set by the process seed, and the loop repeats for ' +
+      'It takes the most probable action. The environment uses its own B to move the true fish, with chance set by the process seed, and the loop repeats for ' +
         N +
         ' steps.',
     ],
@@ -1454,8 +1461,8 @@ function renderScope() {
       'li',
       {},
       'That the route was optimal or that the fish should have been faster. ' +
-        (D.events.ratio_to_bound === null
-          ? 'No comparison with the proven minimum is possible for this run.'
+        (D.experiments || D.events.ratio_to_bound === null
+          ? 'The reference proof does not establish optimal behavior for this run.'
           : 'It took ' +
             timesPhrase(D.events.ratio_to_bound) +
             ' the proven minimum, and this page does not apportion the extra steps among cue noise, the habit prior and the policy.'),

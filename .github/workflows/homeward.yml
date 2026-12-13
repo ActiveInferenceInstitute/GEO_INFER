@@ -19,7 +19,7 @@ permissions:
 jobs:
   qualify:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -39,6 +39,14 @@ jobs:
         run: |
           uv sync --locked --package geo-infer-act --extra examples --extra gnn
           uv run --no-project --with playwright==1.62.0 python -m playwright install --with-deps chromium firefox webkit
+      - name: Check paired studies, offline evidence and the pinned custom exporter
+        run: |
+          uv sync --locked --package geo-infer-act --extra examples --extra gnn --extra dev --extra integrations
+          .venv/bin/python -m pytest -q -o addopts= GEO-INFER-ACT/tests/integration/test_{cascadia,homeward}*.py
+          .venv/bin/python "$C/homeward.py" prepare-gnn
+          .venv/bin/python -c 'import json,os,pathlib; d=json.loads((pathlib.Path(os.environ["C"])/"homeward_study.json").read_bytes()); d["run"]["seeds"]=[0,7]; pathlib.Path("small-study.json").write_text(json.dumps(d))'
+          .venv/bin/python "$C/homeward.py" study --design small-study.json --output outputs/paired
+          .venv/bin/python "$C/homeward.py" check --output outputs/paired --delivery --replay
       - name: Reproduce and exercise both loopback services
         shell: bash
         run: |
@@ -63,6 +71,6 @@ jobs:
           curl -fsS --noproxy 127.0.0.1 "$url" | cmp - cascadia_outputs/dashboard.html
           for engine in chromium firefox webkit; do
             uv run --no-project "$C/check_homeward_browser.py" --browser "$engine" \
-              --file cascadia_outputs/dashboard.html --url "$url" --app "$app"
+              --file cascadia_outputs/dashboard.html --url "$url" --app "$app" --custom --pairs outputs/paired/dashboard.html
           done
           git diff --exit-code

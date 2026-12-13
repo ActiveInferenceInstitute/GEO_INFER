@@ -311,6 +311,24 @@ function teach() {
         (S.true_state[t] === S.true_state[t + 1]
           ? 'kept the salmon in the same cell.'
           : 'moved it from cell ' + S.true_state[t] + ' to cell ' + S.true_state[t + 1] + '.');
+  const law = $('role-law');
+  law.replaceChildren();
+  if (D.experiments && D.agent !== D.process && reveal) {
+    const cell = S.true_state[t],
+      act = S.action[t],
+      obs = S.observation[t];
+    const describe = (m) => pct(m.A[obs][cell]) + ' for this cue · ' + pct(m.B[cell][cell][act]) + ' to stay';
+    law.append(
+      h('strong', {}, 'At cell ' + cell + ' · ' + actions[act]),
+      h('div', {}, 'Agent expects ' + describe(D.model.values)),
+      h('div', {}, 'Environment gives ' + describe(D.environment.values)),
+    );
+  }
+  if (reveal && E.process_to_home === null) {
+    $('stop-title').textContent = 'A blocked route';
+    $('stop-body').textContent =
+      'No sequence of moves in this environment reaches home from the starting cell. The salmon can still assign probability to being upstream.';
+  }
   $('back-stop').disabled = t === 0;
   $('next-stop').querySelector('span').textContent = t === N - 1 ? 'Compare runs' : 'Next stop';
   $('jump').value = lesson[stopIndex];
@@ -373,14 +391,31 @@ function inspectMatrices() {
   const buttons = h('div', { class: 'toolbar' }),
     detail = h('pre', { tabindex: 0 });
   const explain = h('p');
+  const role = h(
+    'select',
+    { 'aria-label': 'Matrix owner' },
+    h('option', { value: 'agent' }, 'Agent · A–E'),
+    h('option', { value: 'process' }, 'Environment · A and B'),
+  );
+  if (D.environment) panel.append(role);
   panel.append(buttons, explain, detail);
   const names = { A: 'Sense cues', B: 'Move', C: 'Prefer outcomes', D: 'Start', E: 'Weigh habits' };
   const show = (k) => {
-    explain.textContent = D.model.matrices.find((m) => m.name === k).meaning + ' · ' + k;
+    const process = role.value === 'process' && ['A', 'B'].includes(k);
+    if (!process && role.value === 'process') {
+      role.value = 'agent';
+      for (const b of buttons.children) b.disabled = false;
+    }
+    const values = process ? D.environment.values : D.model.values;
+    explain.textContent =
+      (process ? 'Environment · ' : 'Agent · ') +
+      D.model.matrices.find((m) => m.name === k).meaning +
+      ' · ' +
+      k;
     const t = state.step,
       cue = D.steps.observation[t],
       action = D.steps.action[t],
-      top = peak(D.steps.posterior[t]);
+      top = process ? D.steps.true_state[t] : peak(D.steps.posterior[t]);
     const row = {
       A: 'Likelihood of the observed cue in cell ' + top + ' · ' + nf(values.A[cue][top], 5),
       B:
@@ -398,6 +433,11 @@ function inspectMatrices() {
     panel.dataset.active = k;
     detail.textContent = values[k].map((r, i) => i + '   ' + JSON.stringify(r)).join('\n');
     for (const b of buttons.children) b.classList.toggle('primary', b.dataset.key === k);
+  };
+  role.onchange = () => {
+    for (const b of buttons.children)
+      b.disabled = role.value === 'process' && !['A', 'B'].includes(b.dataset.key);
+    show(['A', 'B'].includes(panel.dataset.active) ? panel.dataset.active : 'A');
   };
   for (const [k, v] of Object.entries(names)) {
     const b = h('button', { 'data-key': k }, k + ' · ' + v);
