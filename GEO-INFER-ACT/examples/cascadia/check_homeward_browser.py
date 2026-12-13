@@ -232,8 +232,11 @@ def exercise_pair(page: Page, path: Path) -> None:
     base = path.resolve().as_uri()
     visit(page, base + "?trace=4")
     for node, value, owner in [(1, "56.25%", "process"), (2, "18.75%", "agent")]:
-        page.locator(".masthead a[href='#verdict']").click()
-        page.locator(".loop rect.lp-box").nth(node).press("Enter")
+        page.locator(".masthead nav a[href='#verdict']").click()
+        target = page.locator(".loop rect.lp-box").nth(node)
+        expect(target).to_be_visible()
+        target.press("Enter")
+        expect(page.locator("#matrix-inspector")).to_be_visible()
         expect(page.locator("#matrix-owner")).to_have_value(owner)
         expect(page.locator("#matrix-detail .matrix-value")).to_contain_text(value)
     page.goto(base + "?trace=0#forecast/25")
