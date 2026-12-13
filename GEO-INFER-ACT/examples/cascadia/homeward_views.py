@@ -22,6 +22,7 @@ def assemble(template: str) -> str:
         "homeward.css",
         "homeward_replay.js",
         "homeward_lab.js",
+        "homeward_ensemble.js",
         "homeward_evidence.js",
     ):
         marker = f"__{asset}__"

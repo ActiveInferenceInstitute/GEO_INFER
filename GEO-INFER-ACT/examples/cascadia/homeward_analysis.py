@@ -125,7 +125,9 @@ def analyze(runs, design):
                 seeds=n,
                 arrivals=hits,
                 rate=hits / n,
-                interval=interval(hits, n),
+                interval=[0.0, 0.0]
+                if all(r["status"] == "unreachable" for r in sample)
+                else interval(hits, n),
                 cumulative=cumulative,
                 mean_hours_among_arrivals=fmean(arrivals) if arrivals else None,
                 unreachable=sum(r["status"] == "unreachable" for r in sample),

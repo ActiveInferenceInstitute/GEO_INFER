@@ -2163,3 +2163,89 @@ textarea {
     grid-template-columns: 86px 1fr 40px;
   }
 }
+
+/* Each small multiple uses a fixed 0–100% scale. */
+#ensemble {
+  margin: 1.4rem 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+#ensemble h3 {
+  font-size: clamp(20px, 2.2vw, 28px);
+  margin: 0;
+}
+.curves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(295px, 30%)), 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+.curve {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.curve h4 {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+  text-transform: capitalize;
+}
+.curve svg {
+  width: 100%;
+  color: var(--focus);
+}
+.curve-count {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.curve-axis {
+  display: flex;
+  justify-content: space-between;
+}
+.curve-axis,
+.curve p {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.curve button {
+  margin-top: auto;
+  align-self: flex-start;
+  min-height: 40px;
+}
+#followup {
+  flex: 1 1 180px;
+  max-width: 680px;
+}
+#role-law {
+  padding: 10px 12px;
+  border-left: 3px solid var(--focus);
+  background: var(--surface-2);
+  font-size: 14px;
+}
+#role-law:empty {
+  display: none;
+}
+#role-law strong {
+  display: block;
+}
+#guided-questions {
+  margin: 1rem 0;
+}
+#guided-questions li {
+  margin-bottom: 0.7rem;
+}
+#experiment-select select,
+.sides select {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+#jobs p,
+#experiment-select p,
+#ensemble th {
+  overflow-wrap: anywhere;
+}

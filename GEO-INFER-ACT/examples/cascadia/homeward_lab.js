@@ -18,6 +18,10 @@ const runs = (
     group: D.experiments ? 'Experiment' : 'Current',
     name: r.name,
     seed: r.seed,
+    distance: r.events.process_to_home ?? (r.events.process_to_home === null ? null : r.events.start_to_home),
+    agent: r.agent,
+    process: r.process,
+    observation: r.steps.observation,
     truth: r.steps.true_state,
     posterior: r.steps.posterior,
     action: r.steps.action,
@@ -39,6 +43,10 @@ function refreshPair() {
       v = run.truth[t];
     const entropy = -m.reduce((a, x) => a + (x > 0 ? x * Math.log(x) : 0), 0);
     atlas($(id + '-svg'), m, run.truth, t);
+    const law = run.process ? D.models[run.process].values : null;
+    const expectation = run.agent ? D.models[run.agent].values : null;
+    const odds = (mat) => pct(mat.B[v][v][run.action[t]]);
+    const cueChance = (mat) => pct(mat.A[run.observation[t]][v]);
     $(id + '-text').textContent =
       cells[v].label +
       ' #' +
@@ -50,9 +58,23 @@ function refreshPair() {
       ' · entropy ' +
       nf(entropy, 2) +
       ' nats. ' +
-      (rate(run) < 0
-        ? 'No arrival observed by step ' + (run.truth.length - 1) + '.'
-        : 'First arrival at step ' + rate(run) + '.');
+      (run.agent ? 'Agent ' + run.agent + ' · environment ' + run.process + '. ' : '') +
+      (law
+        ? 'At the true cell, cue chance ' +
+          cueChance(expectation) +
+          ' vs ' +
+          cueChance(law) +
+          ' and stay chance ' +
+          odds(expectation) +
+          ' vs ' +
+          odds(law) +
+          ' (agent vs environment). '
+        : '') +
+      (run.distance === null
+        ? 'Home is unreachable from the starting cell.'
+        : rate(run) < 0
+          ? 'No arrival observed by step ' + (run.truth.length - 1) + '.'
+          : 'First arrival at step ' + rate(run) + '.');
     return p;
   });
   const distance = a.truth.slice(0, t + 1).filter((x, i) => x !== b.truth[i]).length;
@@ -119,6 +141,8 @@ function compareSetup() {
       'case',
       'seed',
       'observations',
+      'status',
+      'horizon_hours',
       'arrival_step',
       'arrival_hours',
       'final_home_probability',
@@ -134,6 +158,8 @@ function compareSetup() {
       r.name,
       r.seed,
       r.truth.length,
+      r.distance === null ? 'unreachable' : rate(r) < 0 ? 'censored' : 'arrived',
+      (r.truth.length - 1) * hours,
       rate(r) < 0 ? '' : rate(r),
       rate(r) < 0 ? '' : rate(r) * hours,
       r.posterior.at(-1)[home],
@@ -149,9 +175,15 @@ function compareSetup() {
       h(
         'tr',
         {},
-        ['Condition', 'Arrived', 'Mean hours to arrival', 'Mean final home belief', ...actions].map((x) =>
-          h('th', { scope: 'col' }, x),
-        ),
+        [
+          'Condition',
+          'Arrived',
+          'Horizon (h)',
+          'Unreachable',
+          'Mean hours among arrivals',
+          'Mean final home belief',
+          ...actions,
+        ].map((x) => h('th', { scope: 'col' }, x)),
       ),
     ),
   );
@@ -167,6 +199,8 @@ function compareSetup() {
         [
           key,
           arrived.length + ' / ' + group.length,
+          (group[0].truth.length - 1) * hours,
+          group.filter((r) => r.distance === null).length,
           arrived.length ? nf((arrived.reduce((n, r) => n + rate(r), 0) * hours) / arrived.length, 1) : '—',
           pct(avg),
           ...actions.map((_, i) => pct(moves.filter((a) => a === i).length / moves.length)),
@@ -195,7 +229,7 @@ function compareSetup() {
     const item = D.experiments[Number(sel.value)];
     $('experiment-select').append(
       sel,
-      h('a', { href: 'experiment.json', download: 'experiment.json' }, 'Design JSON'),
+      h('a', { href: D.kind === 'study' ? 'study.json' : 'experiment.json', download: '' }, 'Design JSON'),
       location.protocol === 'file:'
         ? ''
         : h('a', { href: 'experiment.zip', download: 'experiment.zip' }, 'Full bundle'),
@@ -215,6 +249,7 @@ function compareSetup() {
   $('verdict').append(proof);
 }
 const schema = 'geo-infer-act/homeward-experiment/1';
+const studySchema = 'geo-infer-act/homeward-study/1';
 const presets = ['reference', 'uniform_habit', 'uninformative_odor'];
 const habitat = ['Marine', 'Estuary', 'River', 'Creek'],
   odor = ['None', 'Faint', 'Strong'];
@@ -365,8 +400,14 @@ function validate(d) {
   if ('run' in d && !d.run) reject('Invalid run settings.');
   const name = (x) => typeof x === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(x);
   if (
-    !keys(d, ['schema_version', 'models', 'cases', 'run']) ||
-    d.schema_version !== schema ||
+    !keys(d, [
+      'schema_version',
+      'models',
+      'cases',
+      'run',
+      ...(d.schema_version === studySchema ? ['batch_size'] : []),
+    ]) ||
+    ![schema, studySchema].includes(d.schema_version) ||
     !Array.isArray(d.models) ||
     !Array.isArray(d.cases) ||
     !integer(d.models.length, 1, 8) ||
@@ -460,7 +501,18 @@ function validate(d) {
   if (used.size !== ids.size) reject('Each model must be used.');
   const count = d.cases.length * seeds.length,
     total = count * run.steps;
-  if (total > 8192) reject('This design exceeds 8,192 observations. Reduce the horizon, seeds or cases.');
+  if (d.schema_version === studySchema) {
+    const batch = d.batch_size ?? 16;
+    if (
+      !d.run ||
+      !integer(batch, 1, 64) ||
+      ('batch_size' in d && d.batch_size === null) ||
+      total > 32768 ||
+      Math.min(batch, seeds.length) * d.cases.length * run.steps > 8192
+    )
+      reject('Use 1–64 seeds per batch, at most 8,192 observations per batch and 32,768 per study.');
+  } else if (total > 8192)
+    reject('This design exceeds 8,192 observations. Reduce the horizon, seeds or cases.');
   if (new Blob([JSON.stringify(d)]).size > 65536) reject('Reduce the design to 64 KiB.');
   return (
     count +
@@ -494,7 +546,8 @@ function preview() {
   $('command').textContent =
     (custom ? commandBase + ' prepare-gnn\n' : '') +
     commandBase +
-    ' run --design experiment.json --output results';
+    (design?.schema_version === studySchema ? ' study' : ' run') +
+    ' --design experiment.json --output results';
   $('run').disabled = !!busy || !design || (custom && !window.homeward?.gnn);
   $('copy').textContent = 'Copy command';
   if (window.homeward)
@@ -538,6 +591,21 @@ async function request(path, method = 'GET', body) {
   if (!response.ok) throw Error(data.error || 'Request failed');
   return data;
 }
+function resumeButton(id) {
+  const button = h('button', {}, 'Resume study');
+  button.disabled = !!busy;
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      await request('/runs/' + id + '/resume', 'POST', '{}');
+      await poll();
+    } catch (e) {
+      $('progress').textContent = e.message;
+      button.disabled = false;
+    }
+  };
+  return button;
+}
 async function poll() {
   try {
     const { runs: jobs } = await request('/runs');
@@ -558,6 +626,7 @@ async function poll() {
           j.url
             ? [h('a', { href: j.url }, 'Open journey'), h('a', { href: j.bundle }, 'Download bundle')]
             : j.message,
+          ...(j.resumable ? [resumeButton(j.id)] : []),
         ),
       ),
     );
@@ -571,6 +640,21 @@ async function poll() {
 }
 function setupLab() {
   compareSetup();
+  renderEnsemble();
+  for (const [id, key] of [
+    ['paired-design', 'study'],
+    ['sensitivity-design', 'sensitivity'],
+  ]) {
+    $(id).onclick = () => {
+      imported = D.recipes[key];
+      $('advanced').open = true;
+      preview();
+      $('changes').textContent =
+        key === 'study'
+          ? 'Six cases with the same 32 seeds in two blocks. Edit the JSON to vary them.'
+          : 'One change at a time to odor, movement, habit or preference. Eight seeds per case.';
+    };
+  }
   fieldGroups();
   document.querySelectorAll('.designer input:not([type=file]),.designer select').forEach(
     (node) =>

@@ -119,6 +119,25 @@ def exercise(page: Page) -> None:
     page.locator("#import").set_input_files(event.value.path())
     expect(page.locator("#changes")).to_contain_text("imported JSON")
     expect(page.locator("#save")).to_be_enabled()
+    for recipe, total in [("paired", 192), ("sensitivity", 40)]:
+        page.locator(f"#{recipe}-design").click()
+        expect(page.locator("#estimate")).to_contain_text(f"{total} trajectories")
+        expect(page.locator("#command")).to_contain_text("study --design")
+
+
+def exercise_pair(page: Page, path: Path) -> None:
+    """The two-seed, six-case release design has the blocked process at index 11."""
+    visit(page, path.resolve().as_uri() + "?trace=11")
+    expect(page.locator("#role-law")).to_contain_text("50.0% to stay")
+    expect(page.locator("#role-law")).to_contain_text("100.000% to stay")
+    page.locator(".masthead a[href='#compare']").click()
+    expect(page.locator(".curve")).to_have_count(6)
+    page.locator(".curve button").last.click()
+    expect(page.locator("#right-text")).to_contain_text("unreachable")
+    page.locator(".masthead a[href='#verdict']").click()
+    page.locator("#matrix-inspector select").select_option("process")
+    page.locator('#matrix-inspector button[data-key="B"]').click()
+    expect(page.locator("#matrix-inspector p")).to_contain_text("Environment")
 
 
 def execute(page: Page, custom: bool) -> None:
@@ -147,6 +166,9 @@ def execute(page: Page, custom: bool) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--file", type=Path, required=True)
+    parser.add_argument(
+        "--pairs", type=Path, help="Optional two-seed six-case results page"
+    )
     parser.add_argument(
         "--browser", choices=("chromium", "firefox", "webkit"), required=True
     )
@@ -181,6 +203,8 @@ def main() -> None:
         )
         visit(page, args.file.resolve().as_uri())
         exercise(page)
+        if args.pairs:
+            exercise_pair(page, args.pairs)
         if args.url:
             visit(page, args.url)
             exercise(page)

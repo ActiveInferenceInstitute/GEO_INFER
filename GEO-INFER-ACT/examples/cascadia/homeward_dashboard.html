@@ -32,11 +32,13 @@ __homeward.css__
  <div class="toolbar"><label for="compare-step">Step <output id="compare-out"></output></label>
  <input type="range" id="compare-step" min="0" value="0"><button id="swap">Swap sides</button></div>
  <p id="delta" role="status"></p>
+ <div id="ensemble" hidden></div>
  <details open><summary>Outcomes by condition</summary><div class="scroll" id="aggregate"></div></details>
  <p class="hint">Each arrival rate counts first visits by the last observation. A dash means arrival was not observed. Matching seeds align the random inputs, but different models can take different paths. Historical runs were recorded with earlier software. Their archive hashes are checked separately from current execution.</p>
  <button id="csv">Download comparison CSV</button>
 </div>
 <div id="experiment" hidden>
+ <div class="toolbar"><button id="paired-design">Load 32-seed study</button><button id="sensitivity-design">Load sensitivity study</button></div>
  <div class="designer">
  <div><h3>Run settings</h3><div class="fields">
  <label>Process seeds<input id="seeds" value="7" inputmode="text"></label>
@@ -124,7 +126,7 @@ __homeward.css__
      <div class="decisions"><strong>Which action is most likely?</strong><div id="probability"></div></div>
      <div class="stops"><button id="back-stop" aria-label="Previous stop"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5L4 12L11 19"/></svg></button><button class="primary" id="next-stop"><span>Next stop</span><svg viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12L13 19"/></svg></button></div>
      <details id="why"><summary>Why this action?</summary>
-     <p id="ro-why"></p><p id="movement"></p></details>
+     <p id="ro-why"></p><p id="movement"></p></details><div id="role-law"></div>
      <p class="sr-only" id="ro-live" aria-live="polite"></p>
     </aside>
   </div>
@@ -132,6 +134,10 @@ __homeward.css__
   <label><input type="checkbox" id="show-cues" checked> Cues</label><label>Jump to <select id="jump"></select></label></div>
   <label id="predict-label" hidden>Predict the cell <select id="predict"><option value="">Choose a cell</option></select></label>
   <p class="hint" id="cone-note" role="status"></p>
+  <details id="guided-questions"><summary>Try three investigations</summary>
+    <ol><li><strong>Find the hidden state.</strong> Hide the location. Pick a likely cell from the prior, then show the posterior. Which cue changed your guess? Reveal the location to check it.</li>
+    <li><strong>Separate preference from habit.</strong> Open the policy scores below. A lower expected free energy favors an action. The habit weights can change which action wins. Does the selected action always have the lowest score?</li>
+    <li><strong>Test a prediction.</strong> In Experiment, load the paired study. Compare the reference and blocked environment with the same seed. Can the fish expect progress even when the river prevents it?</li></ol></details>
   <details><summary>Inspect the belief update and policy scores</summary>
     <div class="readout"><h3 id="ro-title"></h3><p class="when" id="ro-when"></p><dl class="kv" id="ro-kv"></dl>
       <div class="act-table"><table class="tbl" id="ro-actions"><caption>One-step policies at this step</caption><thead><tr><th scope="col">Action</th><th scope="col" class="num">Risk</th><th scope="col" class="num"><span aria-hidden="true">Ambig.</span><span class="sr-only">Ambiguity</span></th><th scope="col" class="num">EFE</th><th scope="col" class="num"><span aria-hidden="true">Prob.</span><span class="sr-only">Policy probability</span></th></tr></thead><tbody></tbody></table></div>
@@ -289,6 +295,7 @@ __homeward.css__
 'use strict';
 __homeward_evidence.js__
 __homeward_replay.js__
+__homeward_ensemble.js__
 __homeward_lab.js__
 init();
 })();
