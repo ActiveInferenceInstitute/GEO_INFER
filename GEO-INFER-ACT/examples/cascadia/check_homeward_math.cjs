@@ -132,7 +132,8 @@ function checkAlternatives(stats, values, prior) {
     'weighted posteriors do not recover prior',
   );
 }
-function checkRun(stats, model, environment, steps, cells, label) {
+function checkRun(stats, model, environment, steps, network, startCell, label) {
+  const cells = network.length;
   const count = steps?.count;
   check(Number.isSafeInteger(count) && count > 0, 'no frames');
   const { A, C, D, E } = model.values;
@@ -167,6 +168,11 @@ function checkRun(stats, model, environment, steps, cells, label) {
     check(Number.isInteger(cue) && cue >= 0 && cue < cues, 'invalid cue');
     const current = steps.true_state[t];
     check(Number.isInteger(current) && current >= 0 && current < cells, 'invalid true state');
+    if (t === 0)
+      check(
+        typeof startCell === 'string' && network[current].cell === startCell,
+        'inconsistent starting cell',
+      );
     // The environment samples the cue and the realized transition. A mismatched
     // agent may assign zero likelihood at the true cell and still update elsewhere.
     check(world.A[cue][current] > 0, 'observation has zero support under environment A');
@@ -267,7 +273,8 @@ function inspect(path) {
       reference ? data.model : data.models[run.agent],
       reference ? data.model : data.models[run.process],
       run.steps,
-      data.network.cells.length,
+      data.network.cells,
+      run.events.start_cell,
       context,
     );
   }

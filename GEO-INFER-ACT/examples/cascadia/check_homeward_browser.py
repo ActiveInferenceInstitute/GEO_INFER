@@ -31,7 +31,12 @@ def exercise_cue_preview(page: Page) -> None:
     summary = page.locator("#cue-summary")
     expect(summary).to_contain_text("28.125%")
     expect(summary).to_contain_text("#0 & #1")
-    page.locator("#cue-option-9").click()
+    impossible = page.locator("#cue-option-9")
+    expect(impossible).to_contain_text("Cue 9")
+    expect(impossible).to_have_accessible_name(
+        "Cue 9, creek · no odor, 0%, impossible under this prior"
+    )
+    impossible.click()
     expect(summary).to_have_count(0)
     expect(page.locator(".cue-result")).to_contain_text("zero evidence")
     with page.expect_download() as file:
@@ -41,6 +46,13 @@ def exercise_cue_preview(page: Page) -> None:
     assert packet["reconstructed"]["agrees"]
     assert packet["preview"]["status"] == "zero-evidence"
     assert packet["preview"]["result"] is None
+    page.locator(".cue-result a").click()
+    expect(page.locator("#matrix-detail")).to_contain_text("A[9, 0]")
+    expect(page.locator("#matrix-owner")).to_have_value("agent")
+    page.reload()
+    expect(page.locator("#matrix-detail")).to_contain_text("A[9, 0]")
+    page.locator("#matrix-pickers a[href*='whatif']").click()
+    expect(page.locator("#cue-option-9")).to_have_attribute("aria-pressed", "true")
     page.locator("#calc-step").fill("26")
     page.locator("#cue-option-6").click()
     action = summary.locator("tbody tr").last.locator("td")
@@ -127,6 +139,7 @@ def exercise_model(page: Page) -> None:
     assert abs(frame["freeEnergy"] + math.log(57 / 128)) < 1e-12
     assert abs(sum(p["probability"] for p in frame["policies"]) - 1) < 1e-12
     page.locator(".model-tabs [href='#policy']").click()
+    expect(page.locator("#policy-rows")).to_be_attached()
     for step, low in ((26, "turn"), (32, "downstream")):
         page.locator("#calc-step").fill(str(step))
         expect(page.locator("#workings .working-lead strong")).to_have_text(low)
@@ -282,6 +295,7 @@ def exercise_pair(page: Page, path: Path) -> None:
     expect(page.locator("#cue")).to_contain_text("23")
     page.goto(base + "?trace=6#map/19")
     expect(page.locator("#ro-kv")).to_contain_text("The environment can emit it")
+    expect(page.locator("#role-law")).to_contain_text("The environment can emit it")
     page.locator("#truth").uncheck()
     expect(page.locator("#ro-kv")).not_to_contain_text("Why zero posterior?")
     page.locator(".masthead a[href='#calculations']").click()

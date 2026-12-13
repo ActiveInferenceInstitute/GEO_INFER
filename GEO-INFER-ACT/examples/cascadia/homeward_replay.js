@@ -334,6 +334,7 @@ function teach() {
       h('div', {}, 'Agent expects ' + describe(D.model.values)),
       h('div', {}, 'Environment gives ' + describe(D.environment.values)),
     );
+    if (S.posterior[t][cell] === 0) law.append(h('p', {}, exclusionReason(S, t, cell)));
   }
   if (reveal && E.process_to_home === null) {
     $('stop-title').textContent = 'A blocked route';
@@ -396,7 +397,7 @@ function play() {
 }
 
 function routeView() {
-  const [id, target, key] = (location.hash.slice(1) || 'map').split('/');
+  const [id, target, key, cueRow] = (location.hash.slice(1) || 'map').split('/');
   const modelTab = ['calculations', 'belief', 'policy', 'forecast', 'whatif'].includes(id);
   const main = modelTab ? 'calculations' : ['map', 'experiment', 'compare'].includes(id) ? id : 'verdict';
   stop();
@@ -428,7 +429,14 @@ function routeView() {
   }
   if (modelTab) {
     modelState.view = id;
-    if (id === 'calculations' && key && /^[ABCDE]$/.test(key)) selectMatrix(key);
+    if (id === 'calculations' && key && /^[ABCDE]$/.test(key)) {
+      selectMatrix(key);
+      if (key === 'A' && /^\d+$/.test(cueRow) && Number(cueRow) < obsLabels.length) {
+        $('matrix-owner').value = 'agent';
+        modelState.cell = null;
+        modelState.linkedCue = Number(cueRow);
+      }
+    }
     if (id === 'whatif' && key !== undefined)
       modelState.alternative = /^\d+$/.test(key) && Number(key) < obsLabels.length ? Number(key) : null;
   }

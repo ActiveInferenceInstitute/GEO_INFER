@@ -6,6 +6,7 @@ const modelState = {
   destination: null,
   alternative: null,
   previewCue: null,
+  linkedCue: null,
   row: null,
   action: null,
   frame: null,
@@ -236,6 +237,10 @@ function renderModelStep() {
     const f = modelState.frame;
     if (matrix) {
       $('workings').replaceChildren();
+      if (modelState.linkedCue !== null) {
+        modelState.row = modelState.linkedCue;
+        modelState.linkedCue = null;
+      }
       renderMatrix(f);
     } else {
       for (const id of ['matrix-layer', 'matrix-pickers', 'matrix-grid']) $(id).replaceChildren();
@@ -393,6 +398,8 @@ function renderMatrix(f) {
           : (scalar ? 'Vector' : 'Column ' + col) + ' sum = ' + numberText(total, 5),
       ),
     );
+    if (key === 'A' && !process && modelState.row !== null)
+      $('step-link').href = viewLink('calculations', f.step, 'A/' + row);
     pickers.replaceChildren();
     if (key === 'A' || key === 'B' || key === 'D') pickers.append(cellPicker());
     if (!scalar)
