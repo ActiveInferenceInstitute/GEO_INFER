@@ -132,7 +132,13 @@ def exercise_pair(page: Page, path: Path) -> None:
     expect(page.locator("#role-law")).to_contain_text("100.000% to stay")
     page.locator(".masthead a[href='#compare']").click()
     expect(page.locator(".curve")).to_have_count(6)
+    # Switch from a 48-frame archive to a potentially longer fresh run.
+    horizon = page.locator("#followup").get_attribute("max")
+    page.locator("#right").select_option(index=12)
+    expect(page.locator("#compare-step")).to_have_attribute("max", "47")
+    page.locator("#followup").press("End")
     page.locator(".curve button").last.click()
+    expect(page.locator("#compare-step")).to_have_value(horizon)
     expect(page.locator("#right-text")).to_contain_text("unreachable")
     page.locator(".masthead nav a[href='#verdict']").click()
     page.locator("#matrix-inspector select").select_option("process")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import json
 
 from homeward_batches import DESIGN, MANIFEST, blocks, check_block, validate_study
@@ -60,12 +61,29 @@ def presentation(output):
 def finish(output):
     from homeward_results import build_results
 
+    if (output / MANIFEST).is_symlink():
+        raise ValueError("linked study manifest")
     if (output / MANIFEST).exists():
         check_study(output)
         return
     record = study_record(output)
-    build_results(output, study=record)
-    _publish(output / MANIFEST, dict(record, presentation=presentation(output)))
+    # A stopped writer must never leave scratch files in the closed inventory.
+    # Publish whole files, with the manifest last as the completion marker.
+    with TemporaryDirectory(dir=output.parent, prefix=".homeward-results-") as folder:
+        stage = Path(folder)
+        build_results(output, study=record, destination=stage)
+        hashes = presentation(stage)
+        _publish(stage / MANIFEST, dict(record, presentation=hashes))
+        for name, digest in hashes.items():
+            path = output / name
+            if path.is_symlink() or (
+                path.exists()
+                and (not path.is_file() or homing.sha256_file(path) != digest)
+            ):
+                raise ValueError(f"partial study output differs: {name}")
+        for name in (*hashes, MANIFEST):
+            if not (output / name).exists():
+                (stage / name).replace(output / name)
 
 
 def check_study(output, *, replay=False):

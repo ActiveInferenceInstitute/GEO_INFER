@@ -129,7 +129,28 @@ def test_study_resume_and_sealed_delivery(tmp_path, lab):
         batches.run_blocks(other, root, None, print, resume=True)
     batches.run_blocks(design, root, None, print, resume=True)
     assert frozen.stat().st_mtime_ns == stamp
+    # Simulate interruption between individual output moves. A partial
+    # publication can be reused only when every published byte still matches.
+    import homeward_results
+
+    stage = tmp_path / ".homeward-results-stopped"
+    stage.mkdir()
+    homeward_results.build_results(
+        root, study=study.study_record(root), destination=stage
+    )
+    assert not (root / "dashboard.html").exists()
+    (stage / "unfinished").touch()
+    published = root / "dashboard.html"
+    (stage / "dashboard.html").replace(published)
+    saved = published.stat().st_mtime_ns
+    (root / "outcomes.csv").write_text("changed")
+    with pytest.raises(ValueError, match="partial study output differs"):
+        study.finish(root)
+    assert not (root / study.MANIFEST).exists()
+    assert not (root / "analysis.json").exists()
+    (root / "outcomes.csv").unlink()
     study.finish(root)
+    assert published.stat().st_mtime_ns == saved
     batches.run_blocks(design, root, None, print, resume=True)
     study.finish(root)
     archive = delivery.seal(root, resume=True)
