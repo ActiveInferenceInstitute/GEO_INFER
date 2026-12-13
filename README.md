@@ -304,3 +304,7 @@ Bioregion Boundary data by Aquila Flower (CC BY-NC-SA 4.0), and U.S. Geological
 Survey and U.S. Census Bureau data (U.S. Government works, public domain).
 [`NOTICE`](NOTICE) lists them and [`REUSE.toml`](REUSE.toml)
 records their exact paths.
+
+## Active Inference Skills
+
+See the [repository skill bundle](skills/README.md) for portable procedures, their source revisions, and installation instructions.
