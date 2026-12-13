@@ -58,7 +58,7 @@ with dynamic captions, and live under `../../output/figures/` in the authored
 manuscript source. They are referenced with labels such as:
 
 ```markdown
-![Generated caption text.](../output/figures/example.png){#fig:example width=80%}
+![Generated caption text.](../../output/figures/example.png){#fig:example width=80%}
 ```
 
 The generator rewrites the relative figure path for resolved copies under
