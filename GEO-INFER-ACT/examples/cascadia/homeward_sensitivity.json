@@ -1,0 +1,100 @@
+{
+  "schema_version": "geo-infer-act/homeward-study/1",
+  "models": [
+    {
+      "name": "reference",
+      "preset": "reference"
+    },
+    {
+      "name": "less_odor",
+      "preset": "custom",
+      "parameters": {
+        "odor_likelihood": [
+          [
+            "3/4",
+            "1/8",
+            "1/8"
+          ],
+          [
+            "1/8",
+            "3/4",
+            "1/8"
+          ],
+          [
+            "1/8",
+            "1/8",
+            "3/4"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "slower",
+      "preset": "custom",
+      "parameters": {
+        "upstream_move": "1/4"
+      }
+    },
+    {
+      "name": "less_habit",
+      "preset": "custom",
+      "parameters": {
+        "habit": [
+          "1/4",
+          "1/8",
+          "3/8",
+          "1/4"
+        ]
+      }
+    },
+    {
+      "name": "less_preference",
+      "preset": "custom",
+      "parameters": {
+        "home_preference": 2.0
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "matched_reference",
+      "agent": "reference",
+      "process": "reference"
+    },
+    {
+      "name": "less_odor",
+      "agent": "less_odor",
+      "process": "less_odor"
+    },
+    {
+      "name": "slower",
+      "agent": "slower",
+      "process": "slower"
+    },
+    {
+      "name": "less_habit",
+      "agent": "less_habit",
+      "process": "less_habit"
+    },
+    {
+      "name": "less_preference",
+      "agent": "less_preference",
+      "process": "less_preference"
+    }
+  ],
+  "run": {
+    "steps": 48,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "agent_seed": 0
+  },
+  "batch_size": 16
+}

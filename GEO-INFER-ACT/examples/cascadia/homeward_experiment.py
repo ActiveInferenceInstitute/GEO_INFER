@@ -278,17 +278,38 @@ def _write_model(item: ExperimentModel, folder: Path, tools: Path | None) -> Non
     homing.write_json(folder / FILES["export"], export)
 
 
-def _verify_model(item: ExperimentModel, folder: Path) -> dict[str, str]:
+LEGACY_EXPORTER = "574a43ed25670d52e1e6c0a8418ab25cb2f47041"
+LEGACY_REFERENCE_RECORD = (
+    "fbf319014e75eae040ddcc6e34cb6c60206ac3139fc22a84d78dea33d73c463d"
+)
+
+
+def _verify_model(
+    item: ExperimentModel, folder: Path, *, allow_archive: bool = False
+) -> dict[str, str]:
     model, sources = _model_sources(item)
     problems = homing.fixture_problems(model, sources, folder)
     if problems:
         raise ValueError("; ".join(problems))
+    export_path = folder / FILES["export"]
+    export = _json(export_path)
+    legacy = (
+        allow_archive
+        and export.get("gnn_revision") == LEGACY_EXPORTER
+        and export.get("gnn_tag") == "v6.0.0"
+    )
     if item.preset != "custom":
         for name, data in _retained(item.preset).items():
+            if (
+                item.preset == "reference"
+                and legacy
+                and name == FILES["export"]
+                and homing.sha256_file(export_path) == LEGACY_REFERENCE_RECORD
+            ):
+                continue
             if data != (folder / name).read_bytes():
                 raise ValueError(f"preset bytes differ: {item.name}/{name}")
     artifact = folder / FILES["artifact"]
-    export = _json(folder / FILES["export"])
     canonical = GNNArtifact.load(artifact).digest
     if (
         export["gnn_dirty"] is not False
@@ -296,7 +317,7 @@ def _verify_model(item: ExperimentModel, folder: Path) -> dict[str, str]:
         or export["artifact_canonical_sha256"] != canonical
     ):
         raise ValueError(f"export binding differs: {item.name}")
-    if item.preset in ("custom", "reference"):
+    if item.preset in ("custom", "reference") and not legacy:
         homing.require_pinned_export(export)
     return {
         "preset": item.preset,
@@ -377,13 +398,52 @@ def _environment() -> dict[str, Any]:
     }
 
 
+def _check_traces(output: Path, design: ExperimentDesign) -> None:
+    """Reconstruct the agent update independently and verify process support."""
+    from types import SimpleNamespace
+    from homeward_evidence import matrix_values, trace_problems
+
+    domains = {
+        m.name: _json(output / "models" / m.name / FILES["domain"])
+        for m in design.models
+    }
+    models = {
+        name: {"values": matrix_values(domain)} for name, domain in domains.items()
+    }
+    for case in design.cases:
+        for seed in design.run.seeds:
+            folder = output / "matrix" / "pairs" / case.name / f"seed_{seed}"
+            loop = _json(folder / "closed_loop.json")
+            if (
+                loop["process_seed"] != seed
+                or loop["agent_seed"] != design.run.agent_seed
+                or len(loop["true_states"]) != design.run.steps
+                or loop["true_states"][0] != 0
+            ):
+                raise ValueError("seed, starting cell or observation count differs")
+            run = SimpleNamespace(
+                closed_loop=loop,
+                domain=domains[case.agent],
+                diagnostics=json.loads(
+                    (folder / "policy_terms.json").read_bytes(),
+                    object_pairs_hook=_unique_object,
+                ),
+            )
+            problems = trace_problems(run, models[case.agent], models[case.process])
+            if problems:
+                raise ValueError(f"{case.name} seed {seed}: {problems[0]}")
+
+
 def _verify(output: Path, design: ExperimentDesign, *, replay: bool) -> dict[str, Any]:
     files = _inventory(output, design)
     models = {
-        item.name: _verify_model(item, output / "models" / item.name)
+        item.name: _verify_model(
+            item, output / "models" / item.name, allow_archive=True
+        )
         for item in design.models
     }
     matrix = check_model_matrix(output / "matrix", replay=replay)
+    _check_traces(output, design)
     if matrix.design != design.matrix():
         raise ValueError("model matrix design differs from experiment")
     for identity in matrix.models:
@@ -427,7 +487,18 @@ def check_experiment(output: Path, *, replay: bool = False) -> dict[str, Any]:
         dict(evidence, environment=environment), sort_keys=True, allow_nan=False
     ):
         raise ValueError("experiment manifest or model inventory differs")
-    return dict(record, replayed=replay, environment_matches=environment == current)
+    pin = homing.read_gnn_pin(PIN).revision
+    current_exporter = all(
+        m["gnn_revision"] == pin
+        for m in record["models"].values()
+        if m["preset"] in ("custom", "reference")
+    )
+    return dict(
+        record,
+        replayed=replay,
+        environment_matches=environment == current,
+        current_exporter=current_exporter,
+    )
 
 
 def run_experiment(

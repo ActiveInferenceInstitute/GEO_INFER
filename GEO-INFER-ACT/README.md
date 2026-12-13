@@ -182,7 +182,7 @@ See [GNN interchange](docs/gnn_interchange.md) for released producer commands.
 - `examples/cascadia/data/` holds the rendered GNN source, state IDs, typed
   network sidecar, the artifact exported by GNN's strict exporter, and its
   export provenance; runs without `--gnn-repo` refuse stale fixtures. The
-  export is from GNN v6.0.0, the revision pinned in `.github/gnn-pair.json`;
+  export is from GNN v2026.12.12, the revision pinned in `.github/gnn-pair.json`;
   each run records the comparison as `gnn_pin` in its manifest, and
   `--refresh-fixtures` is refused from any other revision or a dirty checkout.
 - `examples/cascadia/local_check.py` runs the example and its checks in one

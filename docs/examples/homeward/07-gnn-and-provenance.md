@@ -115,7 +115,7 @@ Loading an artifact does not import GEO-INFER-TIME. Running `run_gnn_inference` 
 | `source_sha256` | SHA-256 of the GNN source bytes |
 | `artifact_canonical_sha256` | SHA-256 of the artifact's canonical JSON |
 
-The record for the committed fixtures names revision `574a43ed25670d52e1e6c0a8418ab25cb2f47041`, tag `v6.0.0`, and `gnn_dirty` false. The exporter's environment (Python 3.14, its own H3) is deliberately separate from GEO-INFER's; the repository does not import GNN at runtime.
+The record for the committed fixtures names revision `2bb42d5b8acc5ccb20709aa83c9f7832933bbfd5`, tag `v2026.12.12`, and `gnn_dirty` false. The exporter's environment (Python 3.14, its own H3) is deliberately separate from GEO-INFER's; the repository does not import GNN at runtime.
 
 ## The pin and what `gnn_pin` compares
 
@@ -124,10 +124,10 @@ The record for the committed fixtures names revision `574a43ed25670d52e1e6c0a841
 ```json
 {
   "pin_file": ".github/gnn-pair.json",
-  "tag": "v6.0.0",
-  "revision": "574a43ed25670d52e1e6c0a8418ab25cb2f47041",
-  "export_revision": "574a43ed25670d52e1e6c0a8418ab25cb2f47041",
-  "export_tag": "v6.0.0",
+  "tag": "v2026.12.12",
+  "revision": "2bb42d5b8acc5ccb20709aa83c9f7832933bbfd5",
+  "export_revision": "2bb42d5b8acc5ccb20709aa83c9f7832933bbfd5",
+  "export_tag": "v2026.12.12",
   "matches": true,
   "problems": []
 }
@@ -178,7 +178,7 @@ Without `--gnn-repo`, any problem stops the run with `Stale Cascadia fixtures`. 
 Refresh only for a stated model change: a different network selection, a different habitat or odor rule, new probabilities. It is not part of running the example. The refresh needs a clean checkout of the pinned GNN revision and an environment that can run its exporter:
 
 ```bash
-git -C ../Generalized_Notation_Notation worktree add --detach ../gnn-pinned v6.0.0
+git -C ../Generalized_Notation_Notation worktree add --detach ../gnn-pinned v2026.12.12
 uv run --no-sync python GEO-INFER-ACT/examples/cascadia/cascadia_homing.py \
   --gnn-repo ../gnn-pinned \
   --gnn-python ../Generalized_Notation_Notation/.venv/bin/python \

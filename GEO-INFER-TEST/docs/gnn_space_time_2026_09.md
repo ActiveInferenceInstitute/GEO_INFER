@@ -83,7 +83,7 @@ The paired interchange pins the companion GNN revision in
 `.github/gnn-pair.json` (`revision`) and records the reviewed release label
 alongside it (`tag`). The file carries the canonical importer schema
 `gnn-importer-pin/v1` together with `repository` and `recorded` fields; the
-current pin is `v6.0.0` at `574a43ed25670d52e1e6c0a8418ab25cb2f47041`.
+current pin is `v2026.12.12` at `2bb42d5b8acc5ccb20709aa83c9f7832933bbfd5`.
 `.github/workflows/gnn-interchange.yml` checks out GEO at the PR candidate SHA
 and GNN at that pin. GEO runs on Python 3.11 and 3.12, with a separate locked
 GNN Python 3.12 environment in each leg. The job key is `interchange`. Its

@@ -199,12 +199,15 @@ def _policy_problem(
     return None
 
 
-def trace_problems(run: Any, model: dict[str, Any]) -> list[str]:
+def trace_problems(
+    run: Any, model: dict[str, Any], process: dict[str, Any] | None = None
+) -> list[str]:
     """Identify the first contradiction. Show broken records as failed evidence."""
     loop, domain = run.closed_loop, run.domain
     trace, truth = loop["trace"], loop["true_states"]
     frames = trace["steps"]
     values = model["values"]
+    environment = values if process is None else process["values"]
     if (
         trace["schema_version"] != "gnn-geo-infer/1"
         or len(loop["observations"]) != len(frames)
@@ -259,8 +262,11 @@ def trace_problems(run: Any, model: dict[str, Any]) -> list[str]:
         evidence = _dot(likelihood, prior)
         if (
             evidence <= 0
-            or likelihood[state] <= 0
-            or (t and values["B"][state][truth[t - 1]][frames[t - 1]["action"]] <= 0)
+            or environment["A"][cue][state] <= 0
+            or (
+                t
+                and environment["B"][state][truth[t - 1]][frames[t - 1]["action"]] <= 0
+            )
             or any(
                 not close(p * lik / evidence, q)
                 for p, lik, q in zip(prior, likelihood, posterior)
