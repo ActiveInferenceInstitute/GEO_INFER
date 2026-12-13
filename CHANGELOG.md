@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Homeward supports reproducible paired seed studies, a sensitivity design,
+  a guided replay of the agent and environment laws, cumulative arrival
+  curves and per-seed outcomes. The opt-in app resumes interrupted studies.
+  Delivery verification checks the viewer and exported data.
+- The operational GNN exporter now uses v2026.12.12. All four teaching
+  models match their earlier artifact bytes. The published companion release
+  identities and retained study editions are preserved.
+
 - `docs/examples/` holds one folder of short, numbered pages per runnable
   example. `docs/examples/homeward/` explains the Homeward simulation in thirteen
   pages: the scenario and its reference run, the river network and H3 cells, the

@@ -281,4 +281,4 @@ def test_documented_experiment_designs_and_cli_arguments() -> None:
                 args = shlex.split(line)
                 assert args[:4] == ["uv", "run", "--no-sync", "python"]
                 commands.add(parser.parse_args(args[5:]).command)
-    assert commands == {"app", "prepare-gnn", "run", "check"}
+    assert commands == {"app", "prepare-gnn", "run", "check", "study"}

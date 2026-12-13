@@ -46,7 +46,7 @@ def run_blocks(
     ):
         raise ValueError("linked study path")
     if output.exists():
-        if not resume or (output / MANIFEST).exists():
+        if not resume:
             raise ValueError("choose a new output or resume an unfinished study")
         if validate_study((output / DESIGN).read_bytes()) != design:
             raise ValueError("study design changed since interruption")
@@ -55,6 +55,15 @@ def run_blocks(
         experiment._publish(
             output / DESIGN, design.model_dump(mode="json", exclude_none=True)
         )
+    if (output / MANIFEST).exists():
+        # finish() verifies the entire published scientific inventory before
+        # delivery resumes. No missing input may be recreated in this state.
+        return
+    if any(
+        (output / n).exists()
+        for n in ("delivery.json", "experiment.zip", "experiment.zip.sha256")
+    ):
+        raise ValueError("delivery without study manifest")
     (output / "batches").mkdir(exist_ok=True)
     batches = list(blocks(output, design))
     for n, (path, batch) in enumerate(batches, 1):

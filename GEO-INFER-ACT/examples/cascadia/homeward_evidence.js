@@ -190,8 +190,8 @@ function renderVerdict() {
     ),
     tile(
       D.experiments ? 'Agent lower bound' : 'Network lower bound',
-      e.home_lower_bound_steps,
-      'steps',
+      e.home_lower_bound_steps ?? 'Unreachable',
+      e.home_lower_bound_steps === null ? '' : 'steps',
       'From initial prior support. ' +
         (e.start_to_home == null
           ? 'No path from the actual start.'
@@ -482,7 +482,7 @@ function drawCharts() {
   const events = [
     {
       step: D.events.home_lower_bound_steps,
-      label: 'bound ' + D.events.home_lower_bound_steps,
+      label: (D.experiments ? 'agent bound ' : 'bound ') + D.events.home_lower_bound_steps,
       anchor: 'end',
       dash: '2 3',
     },
@@ -1023,7 +1023,7 @@ function journeyLegs() {
 function journeyEvents() {
   const E = D.events;
   return [
-    { step: E.home_lower_bound_steps, text: 'network bound: ' },
+    { step: E.home_lower_bound_steps, text: D.experiments ? 'agent bound · ' : 'network bound: ' },
     { step: E.entered_natal_step, text: 'natal stream: ' },
     { step: E.reached_home_step, text: 'home: ' },
   ].filter((e) => e.step !== null && e.step !== undefined && e.step >= 0 && e.step < N);
@@ -1081,7 +1081,9 @@ function renderJourney() {
       E.home_lower_bound_steps <= leg.end
     )
       notes.push(
-        'Step ' + E.home_lower_bound_steps + ' is the geometric bound from the initial prior support.',
+        'Step ' +
+          E.home_lower_bound_steps +
+          ' is the earliest step allowed by the agent’s initial belief and movement model.',
       );
     if (leg.start > 0 && E.entered_natal_step === leg.start)
       notes.push('The fish enters the natal stream at step ' + leg.start + '.');

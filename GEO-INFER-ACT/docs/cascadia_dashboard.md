@@ -200,3 +200,21 @@ only after setting up GNN. Keep the app idle while running these checks.
 The Homeward workflow exercises the local file, read-only HTTP service and
 opt-in app on macOS and Linux. The tests check both belief distributions
 and the lowest expected free energy across every frame of the reference.
+
+## Research results and delivery
+
+The dashboard schema retains the reference format and adds a `kind` discriminator
+for reference, experiment and study views. The two multi-run views share
+one scientific projection. Evidence distinguishes the agent’s A–E matrices
+from the environment’s A and B. For the blocked process with seed 7, step 0,
+the agent assigns probability 0.5 to staying at sea under the upstream action.
+The environment keeps it there with probability 1. The two statements concern
+different movement laws.
+
+The [study guide](../../docs/examples/homeward/11-extending-and-experiments.md#paired-studies)
+covers the design schema, how to recover verified blocks and how to interpret
+the curves. The study manifest binds the design, ordered batch receipts and
+presentation hashes. The separate delivery inventory covers all nested
+scientific files and the page. Earlier editions remain inspectable with their
+original exporter metadata. A successful historical inspection gives no
+current-exporter or native-proof claim.

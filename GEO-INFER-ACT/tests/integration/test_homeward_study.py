@@ -130,7 +130,20 @@ def test_study_resume_and_sealed_delivery(tmp_path, lab):
     batches.run_blocks(design, root, None, print, resume=True)
     assert frozen.stat().st_mtime_ns == stamp
     study.finish(root)
-    archive = delivery.seal(root)
+    batches.run_blocks(design, root, None, print, resume=True)
+    study.finish(root)
+    archive = delivery.seal(root, resume=True)
+    checksum = root / delivery.CHECKSUM
+    checksum.unlink()
+    delivery.seal(root, resume=True)
+    assert checksum.is_file()
+    original = (root / "dashboard.html").read_bytes()
+    (root / "dashboard.html").write_text("tampered")
+    with pytest.raises(ValueError, match="manifest"):
+        study.finish(root)
+    with pytest.raises(ValueError, match="digest"):
+        delivery.seal(root, resume=True)
+    (root / "dashboard.html").write_bytes(original)
     assert study.check_study(root, replay=True)["run_count"] == 2
     extracted = tmp_path / "opened"
     with ZipFile(archive) as z:

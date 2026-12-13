@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
-from tempfile import NamedTemporaryFile
+from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo, BadZipFile
 import hashlib
 import os
@@ -64,27 +64,42 @@ def _hashes(files, names):
     return {n: digest(files[n]) for n in sorted(names)}
 
 
-def seal(root: Path):
+def seal(root: Path, *, resume: bool = False):
+    """Stage outside the result. Recovery never replaces a published byte."""
     files = members(root)
     names = expected(root)
-    if files.keys() != names or any(
-        "\\" in n or ".." in PurePosixPath(n).parts for n in names
+    allowed = {INVENTORY, ARCHIVE, CHECKSUM} if resume else set()
+    if (
+        not names <= files.keys()
+        or files.keys() - names - allowed
+        or any("\\" in n or ".." in PurePosixPath(n).parts for n in names)
     ):
         raise ValueError("unexpected or missing delivery member")
-    _publish(root / INVENTORY, dict(schema_version=SCHEMA, files=_hashes(files, names)))
     archive = root / ARCHIVE
-    with NamedTemporaryFile(dir=root, delete=False) as tmp:
-        scratch = Path(tmp.name)
-    try:
-        with ZipFile(scratch, "w") as bundle:
+    if CHECKSUM in files:
+        verify(root)
+        return archive
+    with TemporaryDirectory(dir=root.parent, prefix=".homeward-delivery-") as directory:
+        stage = Path(directory)
+        _publish(
+            stage / INVENTORY, dict(schema_version=SCHEMA, files=_hashes(files, names))
+        )
+        with ZipFile(stage / ARCHIVE, "w") as bundle:
             for name in sorted(names | {INVENTORY}):
                 info = ZipInfo(name)
                 info.compress_type = ZIP_DEFLATED
-                bundle.writestr(info, (root / name).read_bytes())
-        os.replace(scratch, archive)
-    finally:
-        scratch.unlink(missing_ok=True)
-    (root / CHECKSUM).write_text(f"{digest(archive)}  {ARCHIVE}\n", encoding="ascii")
+                bundle.writestr(
+                    info, ((stage if name == INVENTORY else root) / name).read_bytes()
+                )
+        (stage / CHECKSUM).write_text(
+            f"{digest(stage / ARCHIVE)}  {ARCHIVE}\n", encoding="ascii"
+        )
+        for name in (INVENTORY, ARCHIVE, CHECKSUM):
+            if name in files and digest(stage / name) != digest(files[name]):
+                raise ValueError(f"existing delivery member differs: {name}")
+        for name in (INVENTORY, ARCHIVE, CHECKSUM):
+            if name not in files:
+                os.replace(stage / name, root / name)
     verify(root)
     return archive
 
