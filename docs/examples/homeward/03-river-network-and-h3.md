@@ -195,6 +195,14 @@ a cell remove it. The reference page lists Lean theorems that prove the bound fo
 the exported tables; this page recomputes it from the network and does not check
 the proofs.
 
+### Two distances to home
+
+The initial distribution gives the outlet some probability. The shortest
+route from that distribution's support takes 13 moves. The simulated salmon
+starts one edge farther away at sea, so a route from its actual start takes
+at least 14 moves. Neither value predicts the arrival time. Changing movement
+probabilities can even remove a route while leaving the drawn graph intact.
+
 ## Limits of the geometry
 
 - The network is a tree with one path to each cell: no braids, side loops or

@@ -6,7 +6,7 @@ The report an agent writes describes a finite illustrative model run on declared
 
 ## Where this lives
 
-- [`GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md`](../../../GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md): the prompt, its rationale section and its failure table.
+- [`GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md`](../../../GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md): the prompt and its runbook notes.
 - [`GEO-INFER-ACT/examples/cascadia/local_check.py`](../../../GEO-INFER-ACT/examples/cascadia/local_check.py): the command the prompt runs, its options and exit codes.
 - [`GEO-INFER-ACT/examples/cascadia/homeward_dashboard.html`](../../../GEO-INFER-ACT/examples/cascadia/homeward_dashboard.html): the page whose headings the report follows.
 - [`GEO-INFER-ACT/tests/integration/test_cascadia_local_check.py`](../../../GEO-INFER-ACT/tests/integration/test_cascadia_local_check.py): the tests that tie the prompt to the repository.
@@ -29,25 +29,32 @@ The prompt file also carries a one-sentence form for agents that can fetch a URL
 
 ### 1. Prerequisites
 
-The agent needs `git`, `curl`, internet access to GitHub and PyPI, and macOS or Linux (Windows through WSL). uv provisions Python itself.
-
-The repository pins uv to exactly 0.13.7 in `uv.toml` (`required-version = "==0.13.7"`), and uv refuses any other version. So the prompt tells the agent to check `uv --version` first and, if uv is missing or another version, to install the pinned one from the versioned installer URL and put it first on `PATH`. That installs beside any other uv and removes nothing. Without this step the first `uv` command fails with a version message that a fresh agent may not recognize.
-
-The prompt also says what is optional and what is expensive. `ffmpeg` only adds an MP4. The first install downloads JAX and pymdp, so the prompt allows several minutes and about 3 GB of disk. It tells the agent that every uv command prints a harmless warning about `uv.toml` and `[tool.uv]` both setting `index` and `constraint-dependencies`, so the agent does not report it as a failure.
+The agent needs `git`, `curl`, internet access to GitHub and PyPI, and macOS
+or Linux (WSL on Windows). uv provisions Python. Allow about 3 GB of free space
+for the first install. The MP4 requires an available `ffmpeg` with working
+H.264 encoding.
 
 ### 2. Get the code
 
-A shallow clone (`git clone --depth 1`) of the repository. If a `geo_infer` directory already exists, the agent clones into a new name instead of reusing or deleting it, and treats that directory as the repository root for every later step. A shell that does not keep its working directory between commands must `cd` first each time. The prompt says so because agents often lose their working directory.
+Use a requested checkout without changing its branch or overwriting local
+work. Otherwise clone into a fresh directory. Record `git rev-parse HEAD` and
+`git status --short`. To reproduce a specified commit, fetch and detach at
+that revision only in the fresh clone. Use the same root for later commands.
 
 ### 3. Install only what this example needs
 
-One command, the same one `local_check.py` prints when its preflight fails:
+Check `uv --version` against `required-version` in `uv.toml`. If the installed
+version differs or is missing, the prompt downloads the versioned installer,
+installs under `outputs/homeward-uv` in the clone, and prepends that directory to
+the shell's `PATH`. Repeat the `PATH` change if the command runner starts a new
+shell. Install the example from the lockfile.
 
 ```bash
-uv sync --package geo-infer-act --extra examples --extra gnn
+uv sync --locked --package geo-infer-act --extra examples --extra gnn
 ```
 
-`--extra examples` adds Pydantic 2 for the study inputs. `--extra gnn` provides `geo_infer_time`, which `run_gnn_inference` imports; without it the run stops with `No module named 'geo_infer_time'`. The tests need more extras (`dev` and `integrations`), and those are deliberately not part of the prompt. The prompt installs this one package and two extras, not the whole workspace.
+The `examples` extra adds Pydantic 2 for study inputs, and `gnn` provides
+`geo_infer_time`. The tests also use the `dev` and `integrations` extras.
 
 ### 4. Run the check
 
@@ -55,54 +62,72 @@ uv sync --package geo-infer-act --extra examples --extra gnn
 uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --output cascadia_outputs --json
 ```
 
-`--no-sync` stops uv from changing the environment the previous step built. `--output` puts everything under `cascadia_outputs` inside the clone, and `--json` makes the last line of output one JSON object that the agent can parse. The prompt says the run takes one to two minutes (31 to 37 seconds on an idle machine and 72 seconds on a busy one in the checks behind these pages). It prints one `PASS` or `FAIL` line for each of the stages `preflight`, `homing`, `reference_events`, `gnn_provenance`, `figures`, `retained_study` and `dashboard`, then `PASSED` or `FAILED`.
+`--no-sync` uses the environment from the previous step. The run prints a line
+for each attempted stage and a final JSON object. Read the exit status and the
+report for the current attempt.
 
-The exit status carries meaning, and the prompt spells out what to do with each:
+| Status | What to do |
+| --- | --- |
+| 0 | Continue after all stages passed. |
+| 1 | Report the failed stages. Serve the page if the current report includes its path. |
+| 2 | Read the environment or argument error and fix it before retrying. Use the locked sync for missing dependencies or a pymdp version mismatch. |
 
-| status | meaning | what the agent does |
-| --- | --- | --- |
-| 0 | every stage passed | continue |
-| 1 | a stage failed; the dashboard is still built and shows the failure | continue to the serve step and report the failure |
-| 2 | preflight failed or an argument is unusable; nothing else ran | run the install command it prints, never `pip install` into system Python, and repeat |
+Every new attempt needs a fresh or empty output directory. If publication
+failed, use stdout, including the recovery instructions and `report_error`.
+A report at an occupied destination belongs to an earlier attempt.
 
-Repeating a run into the same directory is safe. If the `dashboard` stage failed there is no page, and the agent skips the serve, verify and screenshot steps.
-
-### 5. Serve the dashboard in the background
+### 5. Serve the dashboard in a managed terminal
 
 ```bash
-nohup uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py \
-  --output cascadia_outputs --serve-only --port 8765 < /dev/null \
-  > cascadia_outputs/server.log 2>&1 &
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py \
+  --output cascadia_outputs --serve-only --port 0 --json
 ```
 
-The server is the Python standard library, bound to 127.0.0.1 with no option for another address. `nohup` and the redirections keep it alive after the agent's command returns. The agent waits for a `READY` line (or an `error` line) in the log, up to ten seconds, and stops if neither appears. The log shows the dashboard URL and the server's PID, which is also written to `cascadia_outputs/server.pid`. If an earlier attempt left a server running, the agent stops it with `kill $(cat cascadia_outputs/server.pid)` first. If port 8765 is in use, the agent leaves the program that holds it alone and starts again with `--port 0`, which picks a free port.
+Read the URL, `READY` line, launch identifier and page digest from this
+serving session. Verify `verification` is `bound`. An `UNVERIFIED` warning
+means the report cannot substantiate a passing result. If the launch does
+not announce readiness within 30 seconds, inspect the session before retrying.
+Stop with Ctrl-C in the serving terminal. A stale PID file alone cannot
+identify a server after a crash or forced shutdown.
 
 ### 6. Verify it
 
-```bash
-curl -s -o cascadia_outputs/curl_check.html -w 'HTTP %{http_code}\n' URL
-grep -c homeward-dashboard-schema cascadia_outputs/curl_check.html
-```
+With `URL` set to the printed loopback dashboard URL, verify HTTP 200, one
+dashboard marker, and a byte-for-byte match to the local file.
 
-The agent expects `HTTP 200` and a count of 1. The marker `homeward-dashboard-schema` is in the page, so a count of 1 shows the server returned the dashboard and not an error page. In a check for this page, serving a finished run this way gave HTTP 200 and a count of 1, and `kill` on the recorded PID ended the server with a `STOPPED` line in its log. Anything else means the dashboard is not being served, and the agent shows both outputs and the log and stops.
+```bash
+curl --noproxy 127.0.0.1 --connect-timeout 5 --max-time 30 -sS \
+  --output cascadia_outputs/curl_check.html --write-out 'HTTP %{http_code}\n' "$URL"
+grep -c homeward-dashboard-schema cascadia_outputs/curl_check.html
+cmp cascadia_outputs/dashboard.html cascadia_outputs/curl_check.html
+```
 
 ### 7. Optional screenshot
 
-Only if the agent already has a browser tool or Playwright. The prompt says not to install one, and, if there is none, to report the step as not run and not to describe how the page looks. This keeps an agent from inventing a visual description of a page it never saw.
+If an available browser tool or Playwright can load the served page or the
+local file, compare the prior and posterior at step 8, then inspect the
+home probability on arrival and at the final step. Check action rankings at
+step 32. Visit Compare, Experiment and Evidence. Return to Journey at the home
+step to capture the screenshot. Report unavailable checks explicitly.
 
 ### 8. Report
 
-The agent reads `summary.json`, `diagnostics.json`, the `gnn_export` and `gnn_pin` keys of `run_manifest.json`, and `local_check.json`, and then writes the report described next.
+Read the CLI report, the successful homing attempt's simulation files and
+provenance, and the dashboard's embedded `homeward-data` JSON. Report any
+failed or skipped steps and the page path or verified URL when available.
 
 ## What a good report contains
 
-The report follows the dashboard's own headings, in order, with one or two plain sentences per section and only numbers read from the files:
+Begin with the difference between arriving and recognizing home. Explain
+the four views. Include the historical cases and seeds available in Compare,
+the offline design workflow and the opt-in local app. Report the following
+topics using only recorded values.
 
 | dashboard section | what the agent states |
 | --- | --- |
 | Verdict | how many checks passed; entry to Rowdy Creek (expected step 23, 138 hours); home (expected step 26); the proven lower bound (13); final posterior on home and the natal stream; the maximum identity gap (expected below 1e-5); the light-cone violation list (expected empty); the GNN tag and revision; whether `gnn_pin.matches` is true |
 | The journey | the kind of water the true fish was in, stage by stage, with the steps it left the sea, entered the natal stream and reached home |
-| Typed H3 network map | the cells coloured by role, and that the step slider moves the belief and true position |
+| Typed H3 network map | the cell roles and slider, and the expected-free-energy scores and habit prior at the home step |
 | How the fish decides, one step at a time | the six moves in the agent's own words |
 | Belief, free energy and expected free energy over time | how the posterior on home and the free energy move, and the action counts |
 | Checks | every run check and every stage, naming any that failed |
@@ -111,21 +136,22 @@ The report follows the dashboard's own headings, in order, with one or two plain
 | Files in the run directory | that they carry SHA-256 digests and whether any digest mismatched |
 | What this does and does not establish | restated in the agent's own words |
 
-It also gives the URL, the absolute path of `dashboard.html` (which opens from disk without the server), the PASS and FAIL table, where to read more (`docs/examples/homeward/README.md` in the clone), how to stop the server, and three lists: what ran and passed, what failed or was skipped, and what the run does not establish.
+The report also gives the checkout SHA, CLI stage table, absolute output paths, verified URL and screenshot if available, and the stop method. The page opens from disk. For the walkthrough, see [Homeward](README.md).
 
 For the reference run the values the agent should find are these. They come from the run files and the manifest, so an agent can check each one:
 
 ```text
 entered the natal creek   step 23  (138 hours at six hours per step)
 reached home             step 26
-proven lower bound       13 steps
+network lower bound      13 steps from prior support, 14 from the sea
 identity gap             5.6e-7, below the 1e-5 limit
 light-cone violations    none
 gnn_pin.matches          true, tag v6.0.0
-checks on the Verdict    17 of 17: 11 run checks and the 6 stages that finished before the dashboard
+CLI stage report         7 of 7 stages
+dashboard verdict        applicable checks and 6 stages before construction
 ```
 
-A different JAX build can move float diagnostics by about 1e-7. The exact first update, the discrete trajectory and the homing events do not change.
+A different JAX build can change floating-point diagnostics. Verify the events and trajectory for the version you ran.
 
 ## Guardrails, and what they prevent
 
@@ -133,11 +159,11 @@ A different JAX build can move float diagnostics by about 1e-7. The exact first 
 | --- | --- |
 | do not modify tracked files, push or open pull requests | an agent "fixing" a failing check by editing fixtures, or publishing results |
 | show the command and relevant output for every step | a report that claims success without evidence |
-| if a step fails, stop, show the full error and diagnose from the reference page | an agent working around a failure and reporting a clean run |
-| leave a program that holds the port alone | killing someone else's process |
+| report the failed step and continue available verification | a clean report based on an incomplete run |
+| use a free loopback port and stop only the current launch | interference with another process |
 | clone into a new name when the directory exists | deleting a user's checkout |
 | never `pip install` into system Python | a broken environment that preflight then cannot diagnose |
-| do not describe the page if no screenshot was taken | invented visual claims |
+| report the screenshot as skipped when no existing browser can open the page | invented visual claims |
 
 ## How the prompt stays true
 
@@ -157,13 +183,13 @@ So adding a dashboard section means adding its first words to the prompt's walk-
 
 ## What the prompt does not do
 
-- It does not run the example's tests, the GNN re-export or the Lean checks. The prompt's own rationale says those are separate, optional workflows.
+- It does not run the example's tests, the GNN re-export or the Lean checks. The runbook notes link to those separate workflows.
 - It does not guarantee a screenshot. The step is conditional on a tool the agent already has.
 - It is not an authentication of the run. A passing report shows the example computed what it was specified to compute, with the identities that the checks cover.
 
 ## Adapting the pattern to another example
 
-A one-prompt runbook for a new example needs the same parts: prerequisites with a pinned tool version, a clone, one install command that matches the example's check, the check with `--json`, a loopback server with a marker, a verification by `curl`, a conditional screenshot, a report that follows the results page's headings, guardrails, a failure table and a test that ties them to the code. [Extending Homeward and writing your own example](11-extending-and-experiments.md) gives the full pattern.
+A one-prompt runbook for a new example needs the same parts: prerequisites with a pinned tool version, a clone, one install command that matches the example's check, the check with `--json`, a loopback server with a marker, a verification by `curl`, a conditional screenshot, a report that follows the results page's headings, failure handling and a test that ties the workflow to the code. [Extending Homeward and writing your own example](11-extending-and-experiments.md) gives the full pattern.
 
 ## Related
 

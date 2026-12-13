@@ -1,11 +1,15 @@
 # Extending Homeward and writing your own example
 
-Some changes to Homeward are safe and leave every committed file alone: another process seed, a shorter run, a new study design. Others change the model, and those have to move the fixtures, the reference numbers, the prompt, the tests and the documentation together. This page separates the two, lists ideas that are not implemented, and gives the pattern this repository uses to document a new worked example.
-
-Every variation here runs the same declared model. Habitat and odor rules stay declared assumptions, and no change on this page fits them to fish telemetry.
+Use the Experiment view to design a new simulation on the Smith River.
+You can start from the reference model, change a cue or movement rule and
+compare the outcome at the same process seed. Each design gets a new
+directory. The committed fixtures and historical studies stay unchanged.
 
 ## Where this lives
 
+- [`GEO-INFER-ACT/examples/cascadia/homeward.py`](../../../GEO-INFER-ACT/examples/cascadia/homeward.py) provides the CLI and app launcher.
+- [`runners/homeward_design.py`](../../../GEO-INFER-ACT/src/geo_infer_act/runners/homeward_design.py) validates portable designs.
+- [`homeward_experiment.py`](../../../GEO-INFER-ACT/examples/cascadia/homeward_experiment.py) prepares the exporter and creates experiment editions.
 - [`GEO-INFER-ACT/examples/cascadia/cascadia_homing.yaml`](../../../GEO-INFER-ACT/examples/cascadia/cascadia_homing.yaml): the model and simulation configuration.
 - [`GEO-INFER-ACT/examples/cascadia/cascadia_homing.py`](../../../GEO-INFER-ACT/examples/cascadia/cascadia_homing.py) and [`GEO-INFER-ACT/examples/cascadia/cascadia_study.py`](../../../GEO-INFER-ACT/examples/cascadia/cascadia_study.py): the single run and the seed study.
 - [`GEO-INFER-ACT/examples/cascadia/AGENTS.md`](../../../GEO-INFER-ACT/examples/cascadia/AGENTS.md): the example's rules, including reference-run custody.
@@ -17,39 +21,140 @@ Every variation here runs the same declared model. Habitat and odor rules stay d
 
 ## Variations that change no committed file
 
-Run these into a new output directory. They write nothing to `data/`.
+Complete the [locked installation](02-quickstart.md) first. Run shell commands
+from the repository root. Use **Experiment** in the offline dashboard to save a
+design or use the example below. Reading, changing or exporting a design on
+the offline page starts no simulation.
 
-| change | how | what to expect |
-| --- | --- | --- |
-| a different process seed | copy the configuration and change `simulation.process_seed` (below) | a different cue and transition history; the events move |
-| a different agent seed | change `simulation.agent_seed` | no change in actions, because action selection is deterministic |
-| a shorter or longer run | `--steps N` on `cascadia_homing.py` | the same trajectory up to step N |
-| no figures | `--no-figures` | faster run, no figure or animation files |
-| a different study grid | a copy of `study_design.json` passed to `cascadia_study.py --design` | a new study edition (see [The retained seed study](10-seed-study.md)) |
-
-The configuration resolves its `data` paths against its own directory, so a copy elsewhere needs absolute paths. From the repository root, this makes a copy with process seed 3 outside the repository:
+### Run from the browser
 
 ```bash
-REPO=$(pwd)
-EX=$REPO/GEO-INFER-ACT/examples/cascadia
-sed -e "s#flowlines: \.\./\.\./\.\./#flowlines: $REPO/#" \
-    -e "s#manifest: \.\./\.\./\.\./#manifest: $REPO/#" \
-    -e "s#regional_layers: \.\./\.\./\.\./#regional_layers: $REPO/#" \
-    -e "s#fixtures: data#fixtures: $EX/data#" \
-    -e "s#process_seed: 7#process_seed: 3#" \
-    $EX/cascadia_homing.yaml > /tmp/homeward_seed3.yaml
-uv run python $EX/cascadia_homing.py --config /tmp/homeward_seed3.yaml \
-  --output /tmp/homeward_seed3 --no-figures
-jq '{entered_natal_step, reached_home_step, home_lower_bound_steps}' /tmp/homeward_seed3/summary.json
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/homeward.py app \
+  --output outputs/homeward-experiments --port 0 --reference cascadia_outputs
 ```
 
-In a check for this page, process seed 3 entered the natal creek at step 19 and reached home at step 23, with the lower bound still 13. Those are the retained reference-condition values for seed 3, so the single run and the retained study agree. The `--steps 30` run of the reference seed gave the same events as the full run, 23 and 26.
+Pass a verified `local_check.py` directory as `--reference`. Omit that option
+to generate one. Open the loopback URL the application prints. Submit a
+bounded design in Experiment, inspect progress, then open the completed
+comparison. To stop the service, use Ctrl-C in its terminal. Keep the service
+local. Only this separate app can launch a run from a browser.
 
-A run with another seed is not the reference run. `local_check.py` runs the committed configuration and compares the events with the reference, so a changed `simulation.process_seed` in the committed file would move the events and fail its `reference_events` stage. That is why the copy above leaves the committed file alone. The dashboard shows a changed-seed run as "Not compared" against the reference.
+### Run from a file
+
+Save the following as `experiment.json`. It changes the agent's ability to
+recognize odor, keeping the environment unchanged. The two cases use the
+same process seeds and observation horizon.
+
+```json
+{
+  "schema_version": "geo-infer-act/homeward-experiment/1",
+  "models": [
+    {"name": "baseline", "preset": "reference"},
+    {"name": "weak", "preset": "uninformative_odor"}
+  ],
+  "cases": [
+    {"name": "matched", "agent": "baseline", "process": "baseline"},
+    {"name": "mismatch", "agent": "weak", "process": "baseline"}
+  ],
+  "run": {"seeds": [0, 7], "steps": 48, "agent_seed": 0}
+}
+```
+
+```bash
+EX=GEO-INFER-ACT/examples/cascadia
+uv run --no-sync python "$EX/homeward.py" run --design experiment.json --output outputs/homeward-pairs
+uv run --no-sync python "$EX/homeward.py" check --output outputs/homeward-pairs
+uv run --no-sync python "$EX/homeward.py" check --output outputs/homeward-pairs --replay
+```
+
+`run` requires a new directory. The ordinary check reads recorded evidence.
+`--replay` additionally executes the frozen pairs and checks the results.
+Preserve `experiment.json`, `experiment_manifest.json`, `models/` and the
+complete `matrix/` together. `dashboard.html` and `experiment.zip` are
+delivery files beside the sealed matrix. Do not add files inside the matrix.
+On failure, inspect the terminal and any `failure.json`, then retry in a new
+directory. An incomplete attempt has no qualified experiment manifest.
+
+### Design limits and defaults
+
+The default is 48 observations, process seed 7 and agent seed 0. The fish
+starts at sea. Each interval lasts six hours. Use 1–512 observations, up to
+64 unique unsigned 32-bit process seeds and an agent seed from 0 to
+4,294,966,783. Select at most eight named models and 64 distinct agent/process
+pairs. Names start with a lowercase letter and contain lowercase letters,
+digits or underscores, up to 64 characters. Each model must be used. The
+design is UTF-8 JSON with unique keys and a 64 KiB limit. Multiply cases by
+seeds by observations for the total, at most 8,192.
+
+The presets are `reference`, `uniform_habit` and `uninformative_odor`.
+Each side can use a different preset. A shared seed can give different
+trajectories when probabilities change. Agent seed changes alone have no
+effect under deterministic action selection.
+
+### Custom models
+
+Prepare the exporter explicitly once. The command uses the pinned GNN
+revision and an isolated environment in `outputs/homeward-gnn`.
+
+```bash
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/homeward.py prepare-gnn
+```
+
+Alternatively set `GNN_REPO` to a clean checkout at the exact paired commit.
+Set `GNN_PYTHON` to its compatible interpreter, or omit `--gnn-python` to
+prepare a separate environment. To use a different tools directory, pass
+the same `--tools DIR` to `prepare-gnn`, `run` and `app`.
+
+```bash
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/homeward.py prepare-gnn \
+  --gnn-repo "$GNN_REPO" --gnn-python "$GNN_PYTHON"
+```
+
+To try an evenly weighted habit, replace the second model in the example
+design with the following object. Its name keeps the existing case references
+valid. Export with the same run command and a fresh output path.
+
+```json
+{"name":"weak","preset":"custom","parameters":{"habit":["1/4","1/4","1/4","1/4"]}}
+```
+
+Omitted values inherit the reference. Express probabilities as fraction
+strings on a 1/64 grid, including `"0"` and `"1"` at the endpoints. Use
+the label order in [the model](04-generative-model.md).
+
+| Field | Accepted values |
+| --- | --- |
+| `habitat_likelihood`, `odor_likelihood` | 4×4 and 3×3 tables. Each true-class row must sum to one. |
+| `hold_drift`, `downstream_move`, `upstream_move`, `turn_move` | Movement probabilities from zero to one. |
+| `habit` | Four strictly positive action probabilities summing to one. |
+| `odor_preference`, `home_preference` | Three odor preferences and a home override from −8 to +8 in steps of 0.25. |
+
+A cue given zero probability by the agent can make an observation impossible.
+If the process produces that cue and the predictive evidence is zero, the
+run cannot form a posterior. Keep the diagnostic and change the design.
+A finite trajectory that never reaches home is a valid censored observation.
+
+### Check a design without running inference
+
+This example uses the same parser as the CLI.
+
+```python
+from geo_infer_act.runners.homeward_design import validate_design
+
+design = validate_design({
+    "schema_version": "geo-infer-act/homeward-experiment/1",
+    "models": [{"name": "river", "preset": "reference"}],
+    "cases": [{"name": "matched", "agent": "river", "process": "river"}],
+    "run": {"seeds": [0, 7], "steps": 48},
+})
+matrix = design.matrix()
+assert matrix.run.initial_state == 0
+assert len(matrix.cases) * len(matrix.run.seeds) * matrix.run.steps == 96
+```
 
 ## Changes that need a fixture refresh
 
-Changing anything in `parameters` or `network` changes the compiled GNN source, domain sidecar or matrices. The run refuses to continue against the committed fixtures. For a changed `hold_drift` the error was:
+Changing the committed `parameters` or `network` in place changes the compiled GNN source, domain sidecar or matrices. The run refuses to continue against the committed fixtures. For a changed `hold_drift` the error was:
 
 ```text
 RuntimeError: Stale Cascadia fixtures: smith_river_homing.gnn.md differs from the compiled source; smith_river_homing.domain.json differs from the compiled source; artifact provenance does not match the GNN source digest; artifact matrices differ from the exact compiled matrices

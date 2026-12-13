@@ -3,7 +3,7 @@
 A module-scoped real ``cascadia_homing.run`` (48 steps, no figures) feeds every
 positive control. Negative controls edit copies of those run files in
 temporary directories. No test touches the network, a committed fixture, or a
-browser; the page's behavior in a browser is checked separately by hand.
+browser; the page's behavior in a browser is exercised by check_homeward_browser.py.
 """
 
 from __future__ import annotations
@@ -217,17 +217,17 @@ def test_page_names_no_network_location(page: str) -> None:
     assert {"link", "iframe", "object", "embed", "form"}.isdisjoint(parsed.tags)
 
 
-def test_page_is_dark_only_on_pure_black(page: str) -> None:
+def test_page_supports_light_and_pure_black(page: str) -> None:
     parsed = parse(page)
     assert any(
-        meta.get("name") == "color-scheme" and meta.get("content") == "dark"
+        meta.get("name") == "color-scheme" and meta.get("content") == "light dark"
         for meta in parsed.metas
     )
     css = "".join(parsed.styles)
     assert "--bg: #000000;" in css
     assert re.search(r"body\s*\{[^}]*background:\s*var\(--bg\)", css)
     assert "prefers-reduced-motion: reduce" in css
-    assert "prefers-color-scheme" not in css
+    assert "prefers-color-scheme: dark" in css
 
 
 def test_page_renders_dynamic_text_without_innerhtml(page: str) -> None:
@@ -469,7 +469,8 @@ def test_pin_verdict_follows_the_manifest_not_the_repository(
     assert data["provenance"]["gnn"]["state"] == "unknown"
     check = {item["id"]: item for item in data["checks"]}["gnn_pin"]
     assert check["passed"] is None
-    assert data["verdict"]["status"] == "pass"
+    assert data["verdict"]["status"] == "unverified"
+    assert check["label"] in data["verdict"]["unavailable"]
 
 
 def test_model_summary_reads_the_rendered_gnn_source(page: str) -> None:
@@ -829,10 +830,18 @@ def test_figures_are_embedded_under_the_budget_and_linked_over_it(
     (with_figures / "figures").mkdir()
     (with_figures / "figures" / "light_cone.png").write_bytes(tiny_png())
     (with_figures / "figures" / "belief_animation.gif").write_bytes(b"GIF89a")
+    # A reused directory can contain an MP4 from an earlier successful encode.
+    old_video = "figures/belief_animation.mp4"
+    (with_figures / old_video).write_bytes(b"old video")
 
     data = embedded(build(dashboard, with_figures, tmp_path / "out" / "e.html"))
     assert data["figures_mode"] == "embedded"
     by_name = {item["name"]: item for item in data["figures"]}
+    assert old_video not in by_name
+    assert any(
+        item["name"] == old_video and item["status"] == "unlisted"
+        for item in data["files"]
+    )
     assert by_name["figures/light_cone.png"]["data_uri"].startswith(
         "data:image/png;base64,"
     )
@@ -1078,16 +1087,135 @@ def test_readout_explains_when_the_habit_prior_overrides_the_lowest_efe(
 ) -> None:
     """The action taken is the most probable one; the page says so when it is not the EFE minimum."""
     assert 'id="ro-why"' in page and "function whyThisAction(step)" in page
-    assert "const EFE_TIE = 0.0005" in page
-    assert "the habit prior E decides" in page and "the habit prior E weights" in page
+    assert "EFE_TIE" not in page
+    assert "full precision before display rounding" in page
     data = embedded(page)["steps"]
     for step, policies in enumerate(data["policies"]):
         taken = data["action"][step]
         probabilities = [item["probability"] for item in policies]
         assert taken == probabilities.index(max(probabilities))
     lowest = [
-        policies[data["action"][step]]["efe"] - min(item["efe"] for item in policies)
-        < 0.0005
+        policies[data["action"][step]]["efe"] == min(item["efe"] for item in policies)
         for step, policies in enumerate(data["policies"])
     ]
-    assert 0 < sum(lowest) < len(lowest)
+    assert sum(lowest) == 13
+
+
+# Numeric checks work directly on the projection, independent of DOM structure.
+def test_homeward_evidence_distribution_and_scores(dashboard, run_dir, tmp_path):
+    from geo_infer_act.runners.study_diagnostics import diagnose_frame
+
+    page = dashboard.project_run(dashboard.load_run(run_dir), tmp_path / "page.html")
+    assert page["study"]["archive_verified"] is True
+    assert page["events"]["start_to_home"] == 14
+    assert page["events"]["home_depth"] == 13
+    assert page["events"]["home_censored"] is False
+    assert page["provenance"]["reproduction"]["arguments"]["steps"] == 48
+    steps = page["steps"]
+    for t, prior in enumerate(steps["prior"]):
+        assert steps["prior_map_state"][t] == prior.index(max(prior))
+        row = tuple(steps["posterior"][t])
+        ref = diagnose_frame(
+            row,
+            steps["true_state"][t],
+            tuple(policy["probability"] for policy in steps["policies"][t]),
+            elapsed_seconds=t * 21600,
+        )
+        assert steps["brier"][t] == ref.brier_score
+        assert steps["surprisal"][t] == ref.true_state_surprisal_nats
+    assert steps["prior_map_state"][8] == 3 != steps["map_state"][8]
+    assert steps["prior_map_state"][23] == 22
+    assert min(range(4), key=lambda i: steps["policies"][32][i]["efe"]) == 1
+
+
+@pytest.mark.parametrize(
+    "change,check",
+    [
+        (lambda run: run.manifest.pop("files"), "file_digests"),
+        (lambda run: run.manifest["files"].pop("domain.json"), "file_digests"),
+        (
+            lambda run: run.manifest["gnn_export"].update(gnn_revision="0" * 40),
+            "gnn_pin",
+        ),
+        (lambda run: run.manifest["gnn_export"].update(gnn_dirty="false"), "gnn_pin"),
+        (
+            lambda run: run.diagnostics[3].update(pymdp_identity_gap=1e-3),
+            "identity_gap",
+        ),
+        (
+            lambda run: run.diagnostics[2]["policies"][0].update(risk=9),
+            "trace_consistency",
+        ),
+        (
+            lambda run: run.closed_loop["trace"]["steps"][1]["prior"].__setitem__(
+                0, 1.0
+            ),
+            "trace_consistency",
+        ),
+        (
+            lambda run: run.manifest["summary"].update(reached_home_step=3),
+            "summary_consistency",
+        ),
+        (lambda run: run.domain["exact"]["E"].__setitem__(1, "1/2"), "model_shapes"),
+        (
+            lambda run: run.manifest["reproduction"]["arguments"].update(steps=4),
+            "summary_consistency",
+        ),
+    ],
+)
+def test_homeward_evidence_rejects_contradictions(
+    dashboard, run_dir, tmp_path, change, check
+):
+    # Change parsed values in memory, leaving every file digest intact.
+    run = dashboard.load_run(run_dir)
+    change(run)
+    page = dashboard.project_run(run, tmp_path / "page.html")
+    assert page["verdict"]["status"] == "fail"
+    assert {c["id"]: c["passed"] for c in page["checks"]}[check] is False
+
+
+def test_homeward_evidence_full_inventory_and_overwrite_guard(
+    dashboard, run_dir, tmp_path, monkeypatch
+):
+    run = copy_run(run_dir, tmp_path / "copied")
+    monkeypatch.setattr(dashboard, "FILE_LIMIT", 1)
+    page = dashboard.project_run(dashboard.load_run(run), tmp_path / "out.html")
+    assert len(page["files"]) == 1
+    assert page["verdict"]["status"] == "pass"
+    png = run / "figures" / "existing.png"
+    png.parent.mkdir()
+    png.write_bytes(tiny_png())
+    with pytest.raises(dashboard.DashboardError, match="overwrite"):
+        dashboard.build_dashboard(run, png)
+    assert png.read_bytes() == tiny_png()
+
+
+def test_homeward_evidence_rejects_ambiguous_checks(dashboard, tmp_path):
+    with pytest.raises(dashboard.DashboardError, match="Boolean"):
+        dashboard.normalize_local_checks([{"stage": "homing", "passed": "false"}])
+    duplicate = tmp_path / "ambiguous.json"
+    duplicate.write_text('{"passed":false,"passed":true}', encoding="utf-8")
+    with pytest.raises(dashboard.DashboardError, match="duplicate"):
+        dashboard.read_json_file(duplicate, kind=dict)
+
+
+def test_homeward_evidence_rejects_invalid_horizon_without_writes(tmp_path):
+    example = load_example("cascadia_homing", "cascadia_invalid_horizon")
+    output = tmp_path / "untouched"
+    for invalid in (0, -1, True):
+        with pytest.raises(ValueError, match="positive integer"):
+            example.run(output=output, steps=invalid)
+        assert not output.exists()
+
+
+@pytest.mark.parametrize("count", [1, 4, 24])
+def test_homeward_evidence_short_runs_are_censored(dashboard, tmp_path, count):
+    example = load_example("cascadia_homing", "cascadia_short_run")
+    output = tmp_path / "experiment"
+    example.run(output=output, steps=count, figures=False)
+    data = dashboard.project_run(dashboard.load_run(output), tmp_path / "out.html")
+    assert data["verdict"]["status"] == "pass"
+    assert data["events"]["home_censored"]
+    assert data["events"]["last_observation"] == count - 1
+    assert data["events"]["reference"]["comparable"] is False
+    assert data["events"]["reached_home_step"] is None

@@ -163,6 +163,15 @@ agent's prior belief. The simulated fish starts in the sea cell
 1/2, 1/4)`, biased toward upstream migration. How C and E enter the inference is
 in [06](06-active-inference-in-homeward.md).
 
+## Changing assumptions in Experiment
+
+[Experiment](11-extending-and-experiments.md) keeps this geometry and the
+initial state fixed. Habitat and odor likelihood rows affect A. The four
+movement probabilities affect B. Odor and home preferences affect C, and the
+four habit weights affect E. Keep the two model roles separate. The simulated
+world samples from its A and B, while the agent scores policies with its own
+arrays. Changing only the process's preferences cannot directly move the fish.
+
 ## Check it yourself
 
 The example runs in about a second from any directory, in the repository's

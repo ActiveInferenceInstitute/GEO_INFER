@@ -9,6 +9,15 @@ telemetry. These pages explain the simulation and how active inference is used
 in it. The exhaustive reference stays in
 [`GEO-INFER-ACT/docs`](../../../GEO-INFER-ACT/docs/cascadia_river_homing.md).
 
+## Start here
+
+- **Learn** by following the [guided replay](08-outputs-and-dashboard.md).
+  At step 26, compare the true location with the model's belief about home.
+- **Reproduce** the [reference run](02-quickstart.md), then inspect
+  [its evidence](09-verification-and-tests.md).
+- **Investigate** a [fresh experiment](11-extending-and-experiments.md)
+  from a design file or the optional local app.
+
 ## Pages
 
 1. [Homeward at a glance](01-overview.md): the scenario, what is real and what
@@ -33,7 +42,7 @@ in it. The exhaustive reference stays in
 10. [The retained seed study](10-seed-study.md): three conditions on eight
     seeds, as recorded.
 11. [Extending Homeward and writing your own example](11-extending-and-experiments.md):
-    safe variations and the pattern for a new example.
+    presets, custom exports, browser execution and a runnable design check.
 12. [Glossary, FAQ and references](12-glossary-faq-references.md)
 13. [The one-prompt agent runbook](13-agent-runbook.md): why each step of the
     agent prompt exists.
