@@ -24,3 +24,11 @@ From the repository root, run the canonical documentation gate.
 ```bash
 uv run --frozen python scripts/gate.py docs
 ```
+
+## Which spatial assumptions travel between modules?
+
+Choose an analysis in the [methods](manuscript/03_methods.md) and identify its
+producing and consuming modules in the
+[module catalogue](manuscript/S02_module_catalog.md). Check the coordinate reference
+system, spatial resolution and observation period at the handoff. Matching array shapes
+can conceal different geographical support.
