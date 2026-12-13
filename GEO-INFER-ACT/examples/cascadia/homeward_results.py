@@ -131,8 +131,9 @@ def projected_runs(output: Path, design: dict):
     return runs, models, network, domain, root
 
 
-def build_results(output: Path, study=None) -> Path:
+def build_results(output: Path, study=None, *, destination: Path | None = None) -> Path:
     """Render from one scientific projection; keep all sealed inputs immutable."""
+    destination = destination or output
     design_name = "study.json" if study else "experiment.json"
     if not study:
         check_experiment(output)
@@ -141,9 +142,10 @@ def build_results(output: Path, study=None) -> Path:
     record = _read(root / "experiment_manifest.json")
     analysis = analyze(runs, design)
     dashboard.write_atomic(
-        output / "analysis.json", json.dumps(analysis, allow_nan=False, indent=2) + "\n"
+        destination / "analysis.json",
+        json.dumps(analysis, allow_nan=False, indent=2) + "\n",
     )
-    dashboard.write_atomic(output / "outcomes.csv", csv_text(analysis))
+    dashboard.write_atomic(destination / "outcomes.csv", csv_text(analysis))
     gap = max(abs(value) for run in runs for value in run["steps"]["identity_gap"])
     if gap >= dashboard.IDENTITY_GAP_LIMIT:
         raise ValueError("Policy decomposition exceeds the numerical tolerance")
@@ -201,7 +203,9 @@ def build_results(output: Path, study=None) -> Path:
             ]
         )
     for name in dict.fromkeys(names):
-        path = output / name
+        path = (
+            destination if name in ("analysis.json", "outcomes.csv") else output
+        ) / name
         files.append(
             dict(
                 name=name,
@@ -249,6 +253,6 @@ def build_results(output: Path, study=None) -> Path:
         payload.update(comparisons=views.history(domain), archives=views.ARCHIVES)
     except (ValueError, OSError, KeyError) as exc:
         payload.update(comparisons=[], history_error=str(exc))
-    page = output / "dashboard.html"
+    page = destination / "dashboard.html"
     dashboard.write_atomic(page, dashboard.render_html(payload))
     return page

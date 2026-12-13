@@ -117,6 +117,14 @@ def test_custom_extremes_require_explicit_preparation(backend, tmp_path):
         backend.prepare_gnn(tmp_path, gnn_python=Path(sys.executable))
 
 
+def test_retained_only_experiment_has_no_active_exporter(backend, tmp_path):
+    edition = tmp_path / "historical"
+    backend.run_experiment(validate_design(recipe("uniform_habit")), edition)
+    record = backend.check_experiment(edition)
+    assert record["exporter_status"] == {"uniform_habit": "retained_archive"}
+    assert record["current_exporter"] is None
+
+
 def test_presets_matrix_replay_and_integrity(backend, tmp_path):
     request = recipe("reference", "uniform_habit", "uninformative_odor")
     design = validate_design(request)
