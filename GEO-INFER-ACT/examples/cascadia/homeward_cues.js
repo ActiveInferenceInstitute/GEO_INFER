@@ -53,10 +53,7 @@ function cuePicker(frame, selected, probabilities) {
       const value = probabilities[i],
         recorded = i === frame.cue;
       const button = modelButton(
-        [
-          h('strong', {}, percentText(value)),
-          h('span', {}, recorded ? 'Recorded' : value === 0 ? 'Impossible' : 'Cue ' + i),
-        ],
+        [h('strong', {}, percentText(value)), h('span', {}, 'Cue ' + i + (recorded ? ' · Seen' : ''))],
         () => {
           modelState.alternative = i;
           renderModelStep();
@@ -64,7 +61,14 @@ function cuePicker(frame, selected, probabilities) {
         },
         {
           id: 'cue-option-' + i,
-          'aria-label': cueReading(i) + ', ' + percentText(value) + (recorded ? ', recorded' : ''),
+          'aria-label':
+            'Cue ' +
+            i +
+            ', ' +
+            cueReading(i) +
+            ', ' +
+            percentText(value) +
+            (recorded ? ', recorded' : value === 0 ? ', impossible under this prior' : ''),
           'aria-pressed': String(i === selected),
           class: recorded ? 'observed' : value === 0 ? 'unsupported' : '',
         },
@@ -91,7 +95,11 @@ function cueResult(frame, preview) {
         {},
         'Every cell the agent considers possible gives this cue probability zero. The update would divide by zero. No posterior, action or next position can be calculated.',
       ),
-      h('a', { href: viewLink('calculations', frame.step, 'A') }, 'Inspect the cue likelihoods →'),
+      h(
+        'a',
+        { href: viewLink('calculations', frame.step, 'A/' + preview.cue) },
+        'Inspect the cue likelihoods →',
+      ),
     );
   const distance = frame.posterior.reduce((d, p, i) => d + Math.abs(p - candidate.posterior[i]) / 2, 0);
   const leader = (state) =>
@@ -278,7 +286,7 @@ function renderCueExperiment(frame) {
         h(
           'p',
           { class: 'hint' },
-          'The agent’s predictions before seeing this cue. All 12 probabilities add to 100% before rounding.',
+          'These predictions add to 100% before rounding. The outline marks the recorded cue. Dashed cells have zero probability under this prior.',
         ),
         cuePicker(frame, index, probabilities),
         h(

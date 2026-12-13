@@ -1286,6 +1286,11 @@ def test_model_audit_checks_all_steps_and_rejects_changed_evidence(
     assert "freeEnergy" in bad["error"]
 
     data = embedded(page)
+    # The first observation and move are possible from both cells.
+    # Only cell 0 agrees with the recorded H3 start.
+    data["steps"]["true_state"][0] = 1
+    bad = audit_page(dashboard.render_html(data), 1)
+    assert "inconsistent starting cell" in bad["error"]
     data["steps"]["true_state"][0] = -1
     bad = audit_page(dashboard.render_html(data), 1)
     assert "invalid true state" in bad["error"] and "step 0" in bad["context"]
