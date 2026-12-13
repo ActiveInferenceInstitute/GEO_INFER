@@ -142,3 +142,11 @@ def test_gate_skips_directories_ignored_by_git(tmp_path):
 def test_repository_coverage_is_current():
     rewriter = load_rewriter_module()
     assert rewriter.coverage_gaps(REPO_ROOT) == []
+
+
+def test_documentation_hub_preserves_spatial_assumptions_guide() -> None:
+    """A rebuild must retain both routes from the guide into the manuscript."""
+    module = load_rewriter_module()
+    text = module.render_readme(module.REPO_ROOT / "docs" / "README.md", None, {})
+    assert "[methods](manuscript/03_methods.md)" in text
+    assert "[module catalogue](manuscript/S02_module_catalog.md)" in text

@@ -17,14 +17,6 @@ contracts. Each module owns its own implementation and operational README.
 
 [Thematic index](index.md) · [Flat index](documentation-index.md)
 
-## Verify documentation changes
-
-From the repository root, run the canonical documentation gate.
-
-```bash
-uv run --frozen python scripts/gate.py docs
-```
-
 ## Which spatial assumptions travel between modules?
 
 Choose an analysis in the [methods](manuscript/03_methods.md) and identify its
@@ -32,3 +24,11 @@ producing and consuming modules in the
 [module catalogue](manuscript/S02_module_catalog.md). Check the coordinate reference
 system, spatial resolution and observation period at the handoff. Matching array shapes
 can conceal different geographical support.
+
+## Verify documentation changes
+
+From the repository root, run the canonical documentation gate.
+
+```bash
+uv run --frozen python scripts/gate.py docs
+```
