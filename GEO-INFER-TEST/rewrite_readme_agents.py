@@ -522,6 +522,20 @@ uv run --frozen python scripts/gate.py docs
 
 
 DIRECTORY_README_NOTES: dict[str, str] = {
+    "GEO-INFER-EXAMPLES/examples/area_study": """
+## Area study dependencies
+
+The workspace provides the core GEO-INFER modules. The example's
+`requirements.txt` also lists third-party tools for analysis, documentation
+and streaming. Its fifteen GEO-INFER requirements accept patch releases from
+0.5.1 up to, but excluding, 0.6. The package metadata above describes the
+examples library. Installing the library alone does not install the full set
+of example tools.
+
+To check the module versions against this checkout, run
+`uv run python -m pytest GEO-INFER-EXAMPLES/tests/unit/test_module_extras.py -k area_study`
+from the workspace root.
+""",
     "GEO-INFER-ACT/examples/cascadia": """
 ## Run it
 
@@ -806,6 +820,15 @@ design before running it.
 }
 
 DIRECTORY_AGENT_NOTES: dict[str, str] = {
+    "GEO-INFER-EXAMPLES/examples/area_study": """
+## Check example requirements
+
+When a workspace version changes, compare the GEO-INFER constraints in
+`requirements.txt` with the sibling package metadata. Run
+`uv run python -m pytest GEO-INFER-EXAMPLES/tests/unit/test_module_extras.py -k area_study`
+from the root. The check covers the local module versions. Validate third-party
+services separately before using the optional streaming tools.
+""",
     "GEO-INFER-ACT/examples/cascadia": """
 ## Reference Run Custody
 
