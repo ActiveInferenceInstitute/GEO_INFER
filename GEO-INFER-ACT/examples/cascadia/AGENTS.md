@@ -94,7 +94,7 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
   export record's revision and clean flag with the pin; they do not
   authenticate the GNN source. A tag difference alone is not a failure.
 - Keep `AGENT_PROMPT.md` aligned with the reference and app CLIs, the public
-  topic URL, and the locked install. The prompt tests parse the commands and
+  source URL, and the locked install. The prompt tests parse the commands and
   exercise the reference run and loopback server.
 - `local_check.py` imports the example only after `preflight` passes; add any
   new third-party import to `REQUIRED_IMPORTS`. Exit statuses are 0 (all stages

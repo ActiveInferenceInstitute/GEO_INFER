@@ -3,7 +3,7 @@
 Paste the fenced block into a coding agent with terminal and browser access.
 If the agent can fetch a URL, you can paste this sentence instead.
 
-> Open https://raw.githubusercontent.com/ActiveInferenceInstitute/GEO_INFER/refs/heads/codex/homeward-research-20261212/GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md, read its fenced text block, and follow it to install Homeward and open the dashboard.
+> Open https://raw.githubusercontent.com/ActiveInferenceInstitute/GEO_INFER/main/GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md, read its fenced text block, and follow it to install Homeward and open the dashboard.
 
 The prompt installs the locked dependencies, opens the verified offline-capable
 replay, and sets up the optional local experiment app. Add **reference only**
@@ -24,12 +24,16 @@ runs. Keep services on loopback. Do not commit, push or publish anything.
 
    Use the checkout I explicitly supplied, if any, and leave its branch
    and files as they are. Otherwise run:
-   git clone --depth 1 --branch codex/homeward-research-20261212 https://github.com/ActiveInferenceInstitute/GEO_INFER.git "$HOMEWARD_WORK/geo_infer"
+   git clone --depth 1 --branch main https://github.com/ActiveInferenceInstitute/GEO_INFER.git "$HOMEWARD_WORK/geo_infer"
    cd "$HOMEWARD_WORK/geo_infer"
    If I supply a revision, select it in this fresh clone and verify HEAD.
-   If I supply Homeward-GEO.bundle, use the bundle's source guide and verify
-   the bundle before switching to its commit in a fresh clone. Keep this
-   repository root as the working directory for subsequent commands.
+   If I supply Homeward-GEO.bundle, restore it in the fresh clone. Set BUNDLE
+   to the absolute file path. Run git bundle list-heads "$BUNDLE" and use the
+   Homeward ref it lists. If git bundle verify reports a prerequisite commit
+   missing from the shallow clone, fetch that SHA from origin and verify
+   the bundle again. Fetch its Homeward ref and detach at FETCH_HEAD only
+   after verification succeeds. Keep the repository root as the working
+   directory for subsequent commands.
 
    REPO=$(pwd -P)
    C=GEO-INFER-ACT/examples/cascadia
@@ -44,8 +48,8 @@ runs. Keep services on loopback. Do not commit, push or publish anything.
    LAB="$HOMEWARD_WORK/lab"
    mkdir -p "$LAB"
    export UV_PROJECT_ENVIRONMENT="$LAB/venv"
-   Check the exact version in the selected checkout's uv.toml. The public
-   Homeward topic requires uv 0.13.7. If that version is already available,
+   Check the exact version in the selected checkout's uv.toml. This
+   Homeward edition requires uv 0.13.7. If that version is already available,
    use it. Otherwise install it under LAB:
    curl --retry 2 -fLsS https://astral.sh/uv/0.13.7/install.sh -o "$LAB/uv-install.sh"
    UV_UNMANAGED_INSTALL="$LAB/bin" sh "$LAB/uv-install.sh"

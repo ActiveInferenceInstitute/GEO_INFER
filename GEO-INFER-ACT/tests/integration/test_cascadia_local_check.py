@@ -731,12 +731,12 @@ def _reference_prompt_commands() -> tuple[list[str], list[str]]:
     return run[5:], serve[3:]
 
 
-def test_agent_prompt_short_form_clones_the_topic_that_hosts_the_prompt():
+def test_agent_prompt_short_form_clones_the_branch_that_hosts_the_prompt():
     text = PROMPT.read_text(encoding="utf-8")
-    branch = "codex/homeward-research-20261212"
+    branch = "main"
     path = PROMPT.relative_to(ROOT).as_posix()
     assert (
-        f"https://raw.githubusercontent.com/ActiveInferenceInstitute/GEO_INFER/refs/heads/{branch}/{path}"
+        f"https://raw.githubusercontent.com/ActiveInferenceInstitute/GEO_INFER/{branch}/{path}"
         in text.split("````text", 1)[0]
     )
     [clone] = _prompt_commands("git clone ")
