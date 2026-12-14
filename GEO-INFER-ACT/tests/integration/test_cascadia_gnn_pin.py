@@ -384,6 +384,7 @@ def test_run_manifest_keeps_every_earlier_key(manifest: dict[str, Any]) -> None:
         "schema_version",
         "config",
         "config_sha256",
+        "reproduction",
         "flowlines",
         "network_sha256",
         "gnn_source_sha256",
@@ -396,3 +397,9 @@ def test_run_manifest_keeps_every_earlier_key(manifest: dict[str, Any]) -> None:
         "files",
     }
     assert manifest["schema_version"] == "geo-infer-act/cascadia-homing-run/1"
+    receipt = manifest["reproduction"]
+    assert receipt["schema_version"] == "geo-infer-act/homeward-reproduction/1"
+    assert receipt["arguments"]["steps"] == 2
+    assert receipt["arguments"]["figures"] is False
+    assert "examples/cascadia/cascadia_homing.py" in receipt["sources"]
+    assert len(receipt["source_sha256"]) == 64

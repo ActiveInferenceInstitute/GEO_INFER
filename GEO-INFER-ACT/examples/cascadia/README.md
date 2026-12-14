@@ -7,7 +7,18 @@ Cascadia workspace within `GEO-INFER-ACT`.
 - `data/`
 - `cascadia_homing.py`
 - `cascadia_study.py`
+- `check_homeward_browser.py`
+- `homeward.py`
+- `homeward_analysis.py`
+- `homeward_app.py`
+- `homeward_batches.py`
 - `homeward_dashboard.py`
+- `homeward_delivery.py`
+- `homeward_evidence.py`
+- `homeward_experiment.py`
+- `homeward_results.py`
+- `homeward_study.py`
+- `homeward_views.py`
 - `local_check.py`
 - `plot_model_pairs.py`
 - `run_model_matrix.py`
@@ -20,7 +31,22 @@ Cascadia workspace within `GEO-INFER-ACT`.
 - `validate_study.py`
 - `AGENT_PROMPT.md`
 - `cascadia_homing.yaml`
+- `check_homeward_math.cjs`
+- `homeward.css`
+- `homeward_cues.css`
+- `homeward_cues.js`
 - `homeward_dashboard.html`
+- `homeward_ensemble.js`
+- `homeward_evidence.js`
+- `homeward_lab.js`
+- `homeward_math.js`
+- `homeward_model.css`
+- `homeward_model.js`
+- `homeward_replay.js`
+- `homeward_sensitivity.json`
+- `homeward_smoke.json`
+- `homeward_study.json`
+- `homeward_workings.js`
 - `model_matrix_design.json`
 - `study_design.json`
 - `study_explorer.html`
@@ -86,37 +112,60 @@ specification, and a pymdp 1.0.5 closed loop. Habitat and odor rules are
 declared assumptions, not parameters fitted to fish telemetry.
 
 ```bash
-uv sync --package geo-infer-act --extra examples --extra gnn
-uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve
+uv sync --locked --package geo-infer-act --extra examples --extra gnn
+uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve --port 0
 ```
 
 - `local_check.py` runs the example from its committed fixtures and prints one
   `PASS` or `FAIL` line per stage: `preflight`, `homing`, `reference_events`
-  (entry at step 23, home at step 26, proven lower bound 13), `gnn_provenance`,
+  (entry at step 23, home at step 26, network lower bound 13), `gnn_provenance`,
   `figures`, `retained_study` (re-validates the 2026-10-12 seed study) and
   `dashboard`. It needs no GNN checkout or Lean toolchain. `preflight` turns a
   missing package, wrong pymdp version or damaged checkout into the install
   command instead of a traceback. Exit status 0 means every stage passed, 1 a
-  stage failed (the dashboard still shows it) and 2 that the machine is not
-  ready or the arguments are unusable.
+  stage, report or evidence binding failed, and 2 that the machine is not ready or the arguments are
+  unusable. If a dashboard was built, it remains available even when its run
+  checks fail. The optional MP4 requires working H.264 encoding in `ffmpeg`.
 - `--serve` then serves `OUTPUT/dashboard.html` on 127.0.0.1 (port 8765, or
   `--port N`; `--port 0` picks a free one) until Ctrl-C or SIGTERM and writes
-  `OUTPUT/server.pid`. `--serve-only` serves an earlier run without running a
-  stage, `--open` also asks a browser to open the URL and `--json` prints one
-  JSON object as the last line. There is no option for another host.
+  `OUTPUT/server.pid`. Use `--output DIR` with `--serve-only` to serve an earlier
+  run. Always choose a fresh or empty directory for a new run. Preserve
+  `local_check.json`, `dashboard.html`, `homing/` and `retained/` for verified
+  serving. A missing or invalid binding gives `UNVERIFIED` and exit 1 on stop.
+  Without `--output`, each run gets a fresh temporary directory. `--open`
+  also asks a browser to open the URL and `--json` prints a JSON status record.
 - `homeward_dashboard.py RUN_DIR --output FILE [--checks local_check.json]`
   builds the same page for any run directory. The page is one offline,
   deterministic HTML file: verdict, a typed H3 map with a step slider, belief
   and free-energy series, the run's checks recomputed from its files, the GNN
   model, the retained seed study and the file digests. Its only third-party
   import is `h3`.
-- The committed fixtures were exported by GNN v6.0.0, the revision pinned in
+- Begin in Journey. Model opens the A–E arrays, a worked Bayesian update,
+  free energy, policy scores and next-state forecasts at the same step.
+  In Try a cue, hold the prior fixed and change just the observation.
+  Compare aligns recorded paths. Experiment exports designs or runs them
+  through the optional app. Evidence lists checks and file digests.
+- To upgrade a saved study, run `homeward.py rebuild --source OLD --output NEW`.
+  This verifies the original and creates a new delivery without simulation.
+- `homeward.py app --output outputs/homeward-experiments --port 0` starts the
+  optional local application. It can run designs from the browser.
+  `homeward.py run --design experiment.json --output outputs/homeward-pairs`
+  executes a design from the shell. Use `homeward.py check --output outputs/homeward-pairs`
+  for integrity and add `--replay` for computational replay. The three preset
+  models work without an exporter checkout. Custom parameters require the
+  explicit `homeward.py prepare-gnn` setup. See the
+  [experiment guide](../../../docs/examples/homeward/11-extending-and-experiments.md).
+- `homeward.py study --output outputs/paired` runs two verified blocks of 16
+  seeds for six paired conditions. After interruption use `--resume`. Check
+  the complete result with `homeward.py check --output outputs/paired --delivery`.
+  The sensitivity study uses `--design GEO-INFER-ACT/examples/cascadia/homeward_sensitivity.json`.
+- The committed fixtures were exported by GNN v2026.12.12, the revision pinned in
   `.github/gnn-pair.json`. Each run records the comparison as `gnn_pin` in
   `run_manifest.json`, and `--refresh-fixtures` is refused unless `--gnn-repo`
   is a clean checkout at the pinned revision.
-- [`AGENT_PROMPT.md`](AGENT_PROMPT.md) is one prompt that gets a coding agent
-  from a clean machine to a verified run, a served dashboard and a
-  plain-language report.
+- [`AGENT_PROMPT.md`](AGENT_PROMPT.md) covers the locked install, read-only
+  reference, isolated exporter, [paired test](homeward_smoke.json), replay and
+  local app. Ask for *reference only* for the shorter path.
 - Full method, limits, study design and cross-repository ownership:
   [`docs/cascadia_river_homing.md`](../../docs/cascadia_river_homing.md); the
   results page: [`docs/cascadia_dashboard.md`](../../docs/cascadia_dashboard.md).

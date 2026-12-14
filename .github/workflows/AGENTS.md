@@ -27,6 +27,7 @@
 - `dependency-audit.yml`
 - `format-check.yml`
 - `gnn-interchange.yml`
+- `homeward.yml`
 - `import-probes.yml`
 - `place-download-windows.yml`
 - `release.yml`

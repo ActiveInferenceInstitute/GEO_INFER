@@ -10,9 +10,12 @@ import importlib.util
 import inspect
 import io
 import json
+import os
 from pathlib import Path
 import queue
 import re
+import shlex
+import shutil
 import signal
 import socket
 import subprocess
@@ -49,6 +52,14 @@ JSON_KEYS = {
     "server",
     "stages",
     "next_steps",
+    "report_written",
+    "report_error",
+    "report_sha256",
+    "optional_files_present",
+    "optional_files_missing",
+    "verification",
+    "artifact_count",
+    "dashboard_sha256",
 }
 
 
@@ -318,8 +329,10 @@ def test_failed_stages_still_leave_a_dashboard_that_shows_them(
         "differs from the pinned revision" in problem
         for problem in by_name["gnn_provenance"]["problems"]
     )
-    for name in ("preflight", "homing", "retained_study", "dashboard"):
+    for name in ("preflight", "homing", "retained_study"):
         assert by_name[name]["passed"], by_name[name]
+    assert not by_name["dashboard"]["passed"]
+    assert by_name["dashboard"]["problems"]
     page = (failing_check.output / "dashboard.html").read_text(encoding="utf-8")
     assert local_check.DASHBOARD_MARKER in page
     verdict = embedded_data(page)["verdict"]
@@ -332,16 +345,39 @@ def test_failed_stages_still_leave_a_dashboard_that_shows_them(
     assert json.loads(failing_check.stdout.splitlines()[-1])["exit_code"] == 1
 
 
+def test_failed_dashboard_run_check_fails_the_command_and_keeps_the_page(
+    local_check, passing_check, tmp_path, monkeypatch
+):
+    def run_with_digest_mismatch(config, output, *, figures):
+        shutil.copytree(passing_check.output / "homing", output)
+        summary = output / "summary.json"
+        summary.write_bytes(summary.read_bytes() + b" ")
+        return json.loads((output / "run_manifest.json").read_text("utf-8"))
+
+    monkeypatch.setattr(homing_module(), "run", run_with_digest_mismatch)
+    result = run_main(
+        local_check, ["--output", str(tmp_path / "out"), "--no-figures", "--json"]
+    )
+    assert result.status == 1
+    report = read_report(result.output)
+    assert all(stage["passed"] for stage in report["stages"][:-1])
+    dashboard_stage = report["stages"][-1]
+    assert dashboard_stage["stage"] == "dashboard" and not dashboard_stage["passed"]
+    assert dashboard_stage["problems"] == [
+        "run check failed: Run files match their manifest digests"
+    ]
+    page = Path(report["dashboard"])
+    assert embedded_data(page.read_text("utf-8"))["verdict"]["status"] == "fail"
+    assert any("--serve-only" in step for step in report["next_steps"])
+
+
 def test_an_unbuildable_dashboard_is_a_clear_failure_and_no_stale_page_remains(
     local_check, tmp_path, monkeypatch
 ):
-    """When homing writes nothing, the dashboard stage says so and no old page stays."""
+    """When homing writes nothing, the dashboard stage says so."""
     homing = homing_module()
     monkeypatch.setattr(homing, "DEFAULT_CONFIG", tmp_path / "absent.yaml")
     output = tmp_path / "out"
-    (output / "homing").mkdir(parents=True)
-    (output / "homing" / "run_manifest.json").write_text("{}", encoding="utf-8")
-    (output / "dashboard.html").write_text("stale page", encoding="utf-8")
     result = run_main(local_check, ["--output", str(output), "--no-figures", "--json"])
     assert result.status == 1
     report = read_report(output)
@@ -355,7 +391,7 @@ def test_an_unbuildable_dashboard_is_a_clear_failure_and_no_stale_page_remains(
     assert not by_name["homing"]["passed"]
     assert by_name["retained_study"]["passed"]
     message = by_name["dashboard"]["problems"][0]
-    assert "dashboard not built" in message and "closed_loop.json" in message
+    assert "dashboard not built" in message and "homing" in message
     assert report["dashboard"] is None
     assert not (output / "dashboard.html").exists()
     assert not (output / "homing" / "run_manifest.json").exists()
@@ -655,14 +691,24 @@ def test_default_port_and_option_names(local_check):
     } <= options
     assert "8765" in parser.format_help()
     assert parser.parse_args([]).port is None
-    assert str(local_check.default_output()).startswith(
-        str(Path(local_check.tempfile.gettempdir()))
-    )
+    assert parser.parse_args([]).output is None
+
+
+def test_implicit_outputs_are_isolated_and_serve_only_requires_a_path(
+    local_check, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(local_check.tempfile, "tempdir", str(tmp_path))
+    with pytest.raises(SystemExit) as error:
+        local_check.main(["--serve-only"])
+    assert error.value.code == 2
+    assert "--serve-only needs --output DIR" in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []
+    first, second = local_check.default_output(), local_check.default_output()
+    assert first != second
+    assert {path for path in tmp_path.iterdir() if path.is_dir()} == {first, second}
 
 
 PROMPT = EXAMPLE / "AGENT_PROMPT.md"
-# Flags the prompt passes to other programs (uv, git), not to local_check.py.
-OTHER_PROGRAM_FLAGS = {"--package", "--extra", "--no-sync", "--depth", "--version"}
 
 
 def _prompt_block() -> str:
@@ -671,64 +717,101 @@ def _prompt_block() -> str:
     return text[start : text.index("\n````", start)]
 
 
-def test_agent_prompt_short_form_names_the_real_file():
+def _prompt_commands(prefix: str) -> list[list[str]]:
+    return [
+        shlex.split(line)
+        for line in _prompt_block().replace("\\\n", " ").splitlines()
+        if line.strip().startswith(prefix)
+    ]
+
+
+def _reference_prompt_commands() -> tuple[list[str], list[str]]:
+    [run] = _prompt_commands('uv run --no-sync python "$C/local_check.py"')
+    [serve] = _prompt_commands('"$PYTHON" -u "$C/local_check.py"')
+    return run[5:], serve[3:]
+
+
+def test_agent_prompt_short_form_clones_the_branch_that_hosts_the_prompt():
     text = PROMPT.read_text(encoding="utf-8")
-    url = re.search(r"https://raw\.githubusercontent\.com/\S+AGENT_PROMPT\.md", text)
-    assert url is not None
-    path = url.group(0).split("/GEO_INFER/main/", 1)[1]
-    assert (ROOT / path) == PROMPT
+    branch = "main"
+    path = PROMPT.relative_to(ROOT).as_posix()
+    assert (
+        f"https://raw.githubusercontent.com/ActiveInferenceInstitute/GEO_INFER/{branch}/{path}"
+        in text.split("````text", 1)[0]
+    )
+    [clone] = _prompt_commands("git clone ")
+    assert clone == [
+        "git",
+        "clone",
+        "--depth",
+        "1",
+        "--branch",
+        branch,
+        "https://github.com/ActiveInferenceInstitute/GEO_INFER.git",
+        "$HOMEWARD_WORK/geo_infer",
+    ]
 
 
 def test_agent_prompt_commands_match_the_repository(local_check):
-    """Every path, flag, extra and expected number in the prompt is real and current."""
+    """Check the locked install, pinned tool and reference CLI from the prompt."""
     import tomllib
 
     prompt = _prompt_block()
     project = tomllib.loads((ROOT / "GEO-INFER-ACT/pyproject.toml").read_text("utf-8"))
     extras = set(project["project"]["optional-dependencies"])
-    syncs = re.findall(r"^\s+uv sync .*$", prompt, re.MULTILINE)
-    assert len(syncs) == 1
-    for command in syncs:
-        assert "--package geo-infer-act" in command
-        assert set(re.findall(r"--extra (\w+)", command)) <= extras
+    [sync] = _prompt_commands("uv sync ")
+    assert sync == shlex.split(local_check.INSTALL_COMMAND)
+    assert {sync[i + 1] for i, token in enumerate(sync) if token == "--extra"} <= extras
     for path in re.findall(r"\bGEO-INFER-ACT/[\w./-]+", prompt):
         assert (ROOT / path.rstrip(".,")).exists(), path
-    assert (
-        "git clone --depth 1 https://github.com/ActiveInferenceInstitute/geo_infer"
-        in prompt
-    )
-    assert local_check.INSTALL_COMMAND in prompt
     pinned_uv = tomllib.loads((ROOT / "uv.toml").read_text("utf-8"))["required-version"]
     assert pinned_uv.startswith("==")
-    assert f"https://astral.sh/uv/{pinned_uv[2:]}/install.sh" in prompt
     assert set(re.findall(r"astral\.sh/uv/([\d.]+)/install", prompt)) == {pinned_uv[2:]}
-    assert set(re.findall(r"==([\d.]+)", PROMPT.read_text("utf-8"))) == {pinned_uv[2:]}
-    assert f"`uv --version` prints {pinned_uv[2:]}" in prompt
+    assert f"uv {pinned_uv[2:]}" in prompt
+    assert 'UV_UNMANAGED_INSTALL="$LAB/bin"' in prompt
     assert "astral.sh/uv/install.sh" not in prompt
-    extras_in_install = set(re.findall(r"--extra (\w+)", local_check.INSTALL_COMMAND))
-    assert extras_in_install <= extras
-    expected = local_check.EXPECTED_EVENTS
-    assert f"(expected {expected['entered_natal_step']}," in prompt
-    assert f"(expected {expected['reached_home_step']})" in prompt
-    assert f"({expected['home_lower_bound_steps']})" in prompt
-    assert (ROOT / "GEO-INFER-ACT/docs/cascadia_river_homing.md").is_file()
 
     parser = local_check.build_parser()
-    known = {option for action in parser._actions for option in action.option_strings}
-    used = set(re.findall(r"(?<![\w-])--[a-z][a-z-]*", prompt)) - OTHER_PROGRAM_FLAGS
-    assert used <= known, used - known
-    assert {"--output", "--json", "--serve-only", "--port"} <= used
-    for stage in STAGES_WITHOUT_FIGURES + ["figures"]:
-        assert stage in prompt
-    assert str(local_check.DEFAULT_PORT) in prompt
-    assert local_check.READY_PREFIX in prompt
-    assert local_check.DASHBOARD_MARKER in prompt
-    assert local_check.PID_FILE_NAME in prompt
-    template = (EXAMPLE / "homeward_dashboard.html").read_text(encoding="utf-8")
-    assert local_check.DASHBOARD_MARKER in template
-    for heading in re.findall(r"<h2 id=\"h-[a-z]+\">([^<]+)</h2>", template):
-        first_words = heading.split(":")[0].split(",")[0]
-        assert first_words.lower() in prompt.lower(), heading
+    run, serve = (parser.parse_args(args) for args in _reference_prompt_commands())
+    assert run.output == serve.output == Path("$LAB/reference")
+    assert run.json and serve.json and not run.no_figures
+    assert not (run.serve or run.serve_only or run.open)
+    assert serve.serve_only and serve.port == 0
+
+
+def test_fenced_reference_and_serve_commands_end_to_end(tmp_path):
+    """Execute the real prompt arguments under the already synced interpreter."""
+    lab = tmp_path / "fresh lab"
+    lab.mkdir()
+    run, serve_args = (
+        [argument.replace("$LAB", str(lab)) for argument in command]
+        for command in _reference_prompt_commands()
+    )
+    result = subprocess.run(
+        [sys.executable, str(EXAMPLE / "local_check.py"), *run],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert result.returncode == 0, (result.stderr[-1000:], result.stdout[-1500:])
+    payload = json.loads(result.stdout.splitlines()[-1])
+    assert payload["passed"] and payload["report_written"]
+    assert {stage["stage"] for stage in payload["stages"]} == {
+        *STAGES_WITHOUT_FIGURES,
+        "figures",
+    }
+    assert all(stage["passed"] for stage in payload["stages"])
+    page = (lab / "reference" / DASHBOARD_FILE).read_bytes()
+    assert page.count(b"homeward-dashboard-schema") == 1
+    with script(*serve_args, cwd=tmp_path) as child:
+        child.wait_for("^READY ", timeout=30)
+        ready = json.loads(child.wait_for(r"^\{", timeout=10))
+        assert ready["verification"] == "bound"
+        assert ready["dashboard_sha256"] == payload["dashboard_sha256"]
+        assert ready["report_sha256"] == payload["report_sha256"]
+        assert fetch(ready["dashboard_url"]) == (200, page)
+        assert child.stop(signal.SIGTERM) == 0
 
 
 def raw_request(url: str, path: bytes, *, host: str | None = None) -> bytes:
@@ -757,6 +840,8 @@ def test_server_serves_only_regular_files_inside_the_output(local_check, tmp_pat
     (root / "leak.txt").symlink_to(outside / "secret.txt")
     (root / "leakdir").symlink_to(outside, target_is_directory=True)
     (root / "inside.txt").symlink_to(root / "sub" / "inner.txt")
+    if hasattr(os, "mkfifo"):
+        os.mkfifo(root / "pipe")
     with served(local_check, root) as url:
         assert fetch(url) == (200, b"the page")
         assert fetch(url, "/sub/inner.txt") == (200, b"inner")
@@ -767,6 +852,7 @@ def test_server_serves_only_regular_files_inside_the_output(local_check, tmp_pat
             "/leakdir/",
             "/sub/",
             "/sub",
+            "/pipe",
         ):
             status, body = fetch(url, refused)
             assert status == 404, refused
@@ -828,34 +914,189 @@ def test_a_retained_folder_that_is_not_ours_is_never_deleted(local_check, tmp_pa
     assert local_check.extract_retained(empty).is_dir()
 
 
-def test_a_new_run_removes_what_an_earlier_run_left(local_check, tmp_path):
+def test_an_occupied_destination_is_never_reused(local_check, tmp_path):
     output = tmp_path / "out"
     (output / "homing" / "figures").mkdir(parents=True)
-    (output / "homing" / "figures" / "old.png").write_bytes(b"png")
-    (output / "homing" / "closed_loop.json").write_text("{}", encoding="utf-8")
-    (output / DASHBOARD_FILE).write_text("old page", encoding="utf-8")
-    local_check.clear_previous_run(output)
-    assert not (output / "homing" / "figures").exists()
-    assert not (output / DASHBOARD_FILE).exists()
-    assert (output / "homing" / "closed_loop.json").exists()  # rewritten by the run
+    files = {
+        "homing/figures/old.png": b"png",
+        "homing/run_manifest.json": b"{}",
+        "dashboard.html": b"old page",
+        "local_check.json": b"old report",
+        "homing/summary.json": b"old summary",
+    }
+    for name, data in files.items():
+        (output / name).write_bytes(data)
+    report = local_check.run_check(output, figures=False)
+    assert report["exit_code"] == 2 and report["dashboard"] is None
+    assert "occupied" in report["report_error"] and not report["report_written"]
+    assert all((output / name).read_bytes() == data for name, data in files.items())
 
 
-def test_a_failed_preflight_leaves_no_page_from_an_older_run(
+def test_failed_preflight_preserves_the_previous_run(
     local_check, tmp_path, monkeypatch
 ):
     output = tmp_path / "out"
     output.mkdir()
-    (output / DASHBOARD_FILE).write_text("old page", encoding="utf-8")
+    page = output / DASHBOARD_FILE
+    page.write_text("old page", encoding="utf-8")
     monkeypatch.setattr(local_check, "preflight_problems", lambda: ["no pymdp"])
     report = local_check.run_check(output, figures=False)
     assert report["exit_code"] == 2 and report["dashboard"] is None
-    assert not (output / DASHBOARD_FILE).exists()
+    assert report["stages"][0]["problems"][0] == "no pymdp"
+    assert page.read_text("utf-8") == "old page"
 
 
-def test_serving_a_saved_failed_run_reports_its_own_exit_code(local_check, tmp_path):
-    (tmp_path / "local_check.json").write_text(
-        json.dumps({"passed": False, "exit_code": 1, "stages": []}), encoding="utf-8"
-    )
-    saved = local_check.saved_report(tmp_path)
+def test_saved_evidence_rejects_missing_untyped_or_stale_reports(
+    local_check,
+    passing_check,
+    tmp_path,
+):
+    output = tmp_path / "run"
+    shutil.copytree(passing_check.output, output)
+    original = read_report(output)
+    report = output / "local_check.json"
+    restored = local_check.saved_report(output)
+    assert restored["passed"] and restored["verification"] == "bound"
+    assert restored["dashboard"] == str(output / "dashboard.html")
+    report.unlink()
+    unknown = local_check.saved_report(output)
+    assert unknown["exit_code"] == 1 and unknown["verification"] == "unverified"
+    assert unknown["report_written"] is False
+    for broken in ("{}", "{", '["invalid"]', '{"passed":true,"passed":false}'):
+        report.write_text(broken, encoding="utf-8")
+        saved = local_check.saved_report(output)
+        assert saved["passed"] is False and saved["exit_code"] == 1
+        assert saved["report_error"].startswith("UNVERIFIED")
+    for changes in ({"passed": "false"}, {"exit_code": False}, {"stages": []}):
+        tampered = dict(original, **changes)
+        tampered["report_sha256"] = local_check.report_digest(tampered)
+        report.write_text(json.dumps(tampered), encoding="utf-8")
+        assert local_check.saved_report(output)["passed"] is False
+    report.write_text(json.dumps(original), encoding="utf-8")
+    for name in ("dashboard.html", "homing/summary.json"):
+        path = output / name
+        data = path.read_bytes()
+        path.write_bytes(data + b" ")
+        saved = local_check.saved_report(output)
+        assert saved["verification"] == "unverified" and saved["exit_code"] == 1
+        path.write_bytes(data)
+    assert local_check.saved_report(output)["passed"] is True
+
+
+def test_serving_a_saved_failed_run_reports_its_own_exit_code(
+    local_check, failing_check
+):
+    saved = local_check.saved_report(failing_check.output)
     assert saved["passed"] is False and saved["exit_code"] == 1
-    assert local_check.saved_report(tmp_path / "none")["exit_code"] == 0
+    assert saved["verification"] == "bound"
+
+
+def test_writer_lock_and_interruption_preserve_owned_diagnostics(
+    local_check, tmp_path, monkeypatch
+):
+    def interrupted(stage, report, *, figures):
+        (stage / "partial").write_bytes(b"diagnostics")
+        assert not list(output.iterdir())
+        raise KeyboardInterrupt
+
+    output = tmp_path / "run"
+    output.mkdir()
+    monkeypatch.setattr(local_check, "preflight_problems", lambda: [])
+    monkeypatch.setattr(local_check, "_run_stages", interrupted)
+    with local_check.output_lock(output):
+        report = local_check.run_check(output)
+        assert report["exit_code"] == 2 and "in use" in report["report_error"]
+        assert not list(output.iterdir())
+    report = local_check.run_check(output)
+    assert report["exit_code"] == 1 and not report["report_written"]
+    assert report["dashboard"] is None and not list(output.iterdir())
+    note = report["next_steps"][0]
+    recovery = Path(note.removeprefix("attempt files retained at "))
+    assert (recovery / "partial").read_bytes() == b"diagnostics"
+
+
+def test_no_partial_publication_when_foreign_file_appears(
+    local_check, tmp_path, monkeypatch
+):
+    output = tmp_path / "run"
+    foreign = output / "keep"
+
+    def contention(stage, report, *, figures):
+        foreign.write_bytes(b"precious")
+
+    monkeypatch.setattr(local_check, "preflight_problems", lambda: [])
+    monkeypatch.setattr(local_check, "_run_stages", contention)
+    report = local_check.run_check(output)
+    assert report["exit_code"] == 1 and not report["report_written"]
+    assert list(output.iterdir()) == [foreign] and foreign.read_bytes() == b"precious"
+
+
+def test_report_write_error_never_prints_pass(local_check, tmp_path, monkeypatch):
+    def failed_save(stage, report, *, figures):
+        (stage / "local_check.json").mkdir()
+        report["optional_files_missing"] = ["belief_animation.mp4"]
+
+    monkeypatch.setattr(local_check, "preflight_problems", lambda: [])
+    monkeypatch.setattr(local_check, "_run_stages", failed_save)
+    result = run_main(local_check, ["--output", str(tmp_path / "run"), "--json"])
+    assert result.status == 1 and "PASSED" not in result.stdout
+    payload = json.loads(result.stdout.splitlines()[-1])
+    assert payload["report_written"] is False and payload["passed"] is False
+    assert payload["optional_files_missing"] == ["belief_animation.mp4"]
+    assert "cannot publish" in payload["report_error"]
+
+
+def test_stale_pid_is_not_overwritten_or_followed(local_check, tmp_path):
+    target = tmp_path / "unrelated"
+    target.write_bytes(b"keep")
+    (tmp_path / "server.pid").symlink_to(target)
+    assert local_check.write_pid_file(tmp_path) is None
+    assert target.read_bytes() == b"keep"
+
+
+def test_reference_values_are_strictly_typed(local_check):
+    for value in (True, False, float("inf"), float("nan")):
+        assert local_check.reference_event_problems(
+            dict(REFERENCE_SUMMARY, max_pymdp_identity_gap=value), True
+        )
+    assert local_check.reference_event_problems(REFERENCE_SUMMARY, "false")
+
+
+def test_legacy_page_has_an_unverified_warning_and_never_serves_siblings(tmp_path):
+    (tmp_path / DASHBOARD_FILE).write_bytes(b"old dashboard")
+    (tmp_path / "private.txt").write_bytes(b"private")
+    arguments = ["--output", str(tmp_path), "--serve-only", "--port", "0", "--json"]
+    with script(*arguments, cwd=tmp_path) as child:
+        child.wait_for(r"^UNVERIFIED", timeout=10)
+        payload = json.loads(child.wait_for(r"^\{", timeout=10))
+        assert payload["verification"] == "unverified"
+        assert payload["exit_code"] == 1 and not payload["passed"]
+        assert fetch(payload["dashboard_url"]) == (200, b"old dashboard")
+        assert fetch(payload["dashboard_url"], "/private.txt")[0] == 404
+        assert child.stop(signal.SIGTERM) == 1
+
+
+def test_live_server_pins_files_and_excludes_unrelated_files(passing_check, tmp_path):
+    root = tmp_path / "run"
+    shutil.copytree(passing_check.output, root)
+    arguments = ["--output", str(root), "--serve-only", "--port", "0", "--json"]
+    with script(*arguments, cwd=tmp_path) as child:
+        payload = json.loads(child.wait_for(r"^\{", timeout=20))
+        url = payload["dashboard_url"]
+        assert payload["verification"] == "bound"
+        assert payload["artifact_count"] == len(read_report(root)["artifacts"])
+        assert (
+            payload["dashboard_sha256"]
+            == read_report(root)["artifacts"][DASHBOARD_FILE]
+        )
+        assert fetch(url, "/local_check.json")[0] == 200
+        assert fetch(url, "/server.pid")[0] == 404
+        (root / DASHBOARD_FILE).write_bytes(b"modified after launch")
+        assert fetch(url)[0] == 409
+        with script(*arguments, cwd=tmp_path) as other:
+            other.wait_for("is in use", timeout=10)
+            assert other.process.wait(timeout=10) == 2
+        assert (root / "server.pid").read_text("utf-8").strip() == str(
+            child.process.pid
+        )
+        assert child.stop(signal.SIGTERM) == 0

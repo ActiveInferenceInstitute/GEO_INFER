@@ -10,10 +10,12 @@ created before writing.
 from __future__ import annotations
 
 import io
+import logging
 import math
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 from typing import Any
 from collections.abc import Mapping, Sequence
 
@@ -25,6 +27,8 @@ from matplotlib.figure import Figure
 from matplotlib.patches import FancyArrowPatch, Polygon
 
 from geo_infer_act.core.h3_flow_network import H3FlowNetwork, line_parts
+
+LOGGER = logging.getLogger(__name__)
 
 ROLE_COLORS = {
     "sea": "#2f6f9f",
@@ -525,7 +529,7 @@ def save_belief_animation(
     height: int = 1000,
     mp4: bool = True,
 ) -> list[Path]:
-    """Write a GIF (and an H.264 MP4 when ffmpeg is on PATH) of belief maps."""
+    """Write a GIF and, when ffmpeg can encode it, an H.264 MP4 of belief maps."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     frames = [
@@ -542,39 +546,71 @@ def save_belief_animation(
         optimize=False,
     )
     written = [gif]
-    ffmpeg = shutil.which("ffmpeg")
-    if mp4 and ffmpeg:
-        video = target.with_suffix(".mp4")
-        command = [
-            ffmpeg,
-            "-y",
-            "-loglevel",
-            "error",
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "rgb24",
-            "-s",
-            f"{frames[0].width}x{frames[0].height}",
-            "-r",
-            f"{1000 / frame_ms:g}",
-            "-i",
-            "-",
-            "-vf",
-            "pad=ceil(iw/2)*2:ceil(ih/2)*2",
-            "-c:v",
-            "libx264",
-            "-pix_fmt",
-            "yuv420p",
-            "-movflags",
-            "+faststart",
-            "-fflags",
-            "+bitexact",
-            "-flags:v",
-            "+bitexact",
-            str(video),
-        ]
-        payload = b"".join(frame.tobytes() for frame in frames)
-        subprocess.run(command, input=payload, check=True, timeout=600)
+    ffmpeg = shutil.which("ffmpeg") if mp4 else None
+    if ffmpeg is None:
+        return written
+
+    video = target.with_suffix(".mp4")
+    command = [
+        ffmpeg,
+        "-y",
+        "-loglevel",
+        "error",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        f"{frames[0].width}x{frames[0].height}",
+        "-r",
+        f"{1000 / frame_ms:g}",
+        "-i",
+        "-",
+        "-vf",
+        "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        "-fflags",
+        "+bitexact",
+        "-flags:v",
+        "+bitexact",
+    ]
+    payload = b"".join(frame.tobytes() for frame in frames)
+    try:
+        with tempfile.TemporaryDirectory(
+            prefix=".belief-video-", dir=video.parent
+        ) as temporary:
+            candidate = Path(temporary) / video.name
+            subprocess.run(
+                [*command, str(candidate)],
+                input=payload,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                check=True,
+                timeout=600,
+            )
+            if not candidate.is_file() or candidate.stat().st_size == 0:
+                LOGGER.warning("Skipping optional MP4: ffmpeg produced no video.")
+                return written
+            candidate.replace(video)
+    except subprocess.CalledProcessError as error:
+        last_line = (error.stderr or b"").strip().rsplit(b"\n", 1)[-1]
+        LOGGER.warning(
+            "Skipping optional MP4: ffmpeg exited with status %s (%s). "
+            "Check its libx264 encoder.",
+            error.returncode,
+            last_line[-240:].decode(errors="replace") or "no error message",
+        )
+    except subprocess.TimeoutExpired as error:
+        LOGGER.warning(
+            "Skipping optional MP4: ffmpeg exceeded %s seconds.", error.timeout
+        )
+    except OSError as error:
+        LOGGER.warning("Skipping optional MP4: %s", error)
+    else:
         written.append(video)
     return written

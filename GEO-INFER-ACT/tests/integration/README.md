@@ -18,7 +18,10 @@ Integration workspace within `GEO-INFER-ACT`.
 - `test_cascadia_study_design.py`
 - `test_gnn_model_mismatch.py`
 - `test_h3_example_smoke.py`
+- `test_homeward_app.py`
 - `test_homeward_docs.py`
+- `test_homeward_experiment.py`
+- `test_homeward_study.py`
 - `test_integration.py`
 - `test_model_matrix.py`
 - `test_model_pair_explorer.py`
@@ -66,6 +69,10 @@ uv run python -m pytest GEO-INFER-ACT/tests/integration
   `test_cascadia_dashboard.py` covers the offline results page;
   `test_cascadia_local_check.py` and `test_cascadia_clean_start.py` cover the
   one-command check, its server, the agent prompt and its failure messages.
+- `test_homeward_experiment.py` covers portable designs and exported models.
+  `test_homeward_app.py` exercises the local execution service.
+  `test_homeward_study.py` covers paired summaries, interrupted studies,
+  delivery inventories and altered bundles.
 - The seed-study files (`test_cascadia_study*.py`, `test_cascadia_explorer.py`,
   `test_cascadia_diagnostics.py`) cover design, custody, display and scores.
 - The focused command is in

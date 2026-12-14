@@ -69,6 +69,7 @@ from geo_infer_act.runners.closed_loop import (
     run_closed_loop,
     trace_diagnostics,
 )
+from geo_infer_act.runners.model_pair import runner_fingerprint
 from geo_infer_act.utils import flow_network_visualization as viz
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
@@ -266,7 +267,9 @@ def read_export_record(path: Path) -> dict[str, Any] | None:
     """Return the committed GNN export record, or ``None`` when the file is absent."""
     if not Path(path).is_file():
         return None
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    return json.loads(
+        Path(path).read_text(encoding="utf-8"), object_pairs_hook=_no_duplicate_members
+    )
 
 
 def gnn_pin_report(
@@ -850,6 +853,80 @@ def write_json(path: Path, payload: Any) -> Path:
     return path
 
 
+def reproduction_receipt(
+    config: Mapping[str, Any], steps: int, *, figures: bool, fresh_export: bool
+) -> dict[str, Any]:
+    """Record effective arguments and the actual sources without local filesystem paths."""
+    root = repository_root()
+    revision = dirty = None
+    if root and (root / ".git").exists():
+        try:
+
+            def git(*args: str) -> str:
+                return subprocess.run(
+                    ["git", *args],
+                    cwd=root,
+                    check=True,
+                    timeout=10,
+                    capture_output=True,
+                    text=True,
+                ).stdout.strip()
+
+            revision = git("rev-parse", "HEAD")
+            dirty = bool(
+                git(
+                    "status",
+                    "--porcelain",
+                    "--",
+                    "GEO-INFER-ACT",
+                    "uv.lock",
+                    PIN_FILE.as_posix(),
+                )
+            )
+        except (OSError, subprocess.SubprocessError):
+            # Source archives and minimal execution environments can omit git.
+            pass
+    owners = runner_fingerprint()
+    package = Path(viz.__file__).resolve().parents[1]
+    for name in (
+        "core/gnn_spec.py",
+        "core/h3_flow_network.py",
+        "models/river_homing.py",
+        "utils/flow_network_visualization.py",
+    ):
+        owners[name] = sha256_file(package / name)
+    for path in EXAMPLE_DIR.iterdir():
+        if (
+            path.is_file()
+            and path.suffix in {".py", ".js", ".html", ".css"}
+            and (
+                path.name.startswith("homeward")
+                or path.name in {"cascadia_homing.py", "local_check.py"}
+            )
+        ):
+            owners["examples/cascadia/" + path.name] = sha256_file(path)
+    lock = root / "uv.lock" if root else None
+    return {
+        "schema_version": "geo-infer-act/homeward-reproduction/1",
+        "revision": revision,
+        "act_dirty": dirty,
+        "platform": platform.system(),
+        "architecture": platform.machine(),
+        "uv_lock_sha256": sha256_file(lock) if lock and lock.is_file() else None,
+        "sources": owners,
+        "source_sha256": sha256_bytes(
+            json.dumps(owners, sort_keys=True, separators=(",", ":")).encode()
+        ),
+        "arguments": dict(
+            config["simulation"],
+            steps=steps,
+            figures=figures,
+            fresh_export=fresh_export,
+            config=config["_path"].name,
+        ),
+    }
+
+
 def run(
     config_path: str | Path = DEFAULT_CONFIG,
     output: str | Path = DEFAULT_OUTPUT,
@@ -862,8 +939,14 @@ def run(
 ) -> dict[str, Any]:
     """Run every stage; return the run manifest."""
     config = load_config(config_path)
+    simulation = config["simulation"]
+    total = simulation["steps"] if steps is None else steps
+    if type(total) is not int or total < 1:
+        raise ValueError("steps must be a positive integer")
+    receipt = reproduction_receipt(
+        config, total, figures=figures, fresh_export=gnn_repo is not None
+    )
     output = Path(output)
-    output.mkdir(parents=True, exist_ok=True)
     model, features, provenance = build_model(config)
     sources = render_sources(model, config, provenance)
     fixtures = config["data"]["fixtures"]
@@ -918,8 +1001,6 @@ def run(
     recorded_export = export_record or read_export_record(
         fixtures / FIXTURE_NAMES["export"]
     )
-    simulation = config["simulation"]
-    total = steps or simulation["steps"]
     result = run_closed_loop(
         artifact,
         initial_state=model.network.index()[
@@ -947,6 +1028,7 @@ def run(
     manifest = {
         "schema_version": "geo-infer-act/cascadia-homing-run/1",
         "config": str(config["_path"].name),
+        "reproduction": receipt,
         "config_sha256": config["_sha256"],
         "flowlines": provenance,
         "network_sha256": model.network.digest,

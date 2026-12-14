@@ -122,7 +122,11 @@ Because the action is the most probable policy under `q(pi)`, it is not always t
 
 At step 47 the four EFE values differ by 7e-8 nat, so the policy posterior is E to within float32 precision: (0.125, 0.125, 0.5, 0.25).
 
-The dashboard readout beside the map counts the same comparison at the three decimals it shows: the action taken has the lowest EFE or ties for it at 29 of 48 steps, and at 15 of those steps all four EFE values tie. That count is higher than the 13 steps where the action equals the exact minimizer because a tie of 1e-7 nat is not a disagreement.
+Compare actions using the stored scores before rounding. In the reference
+trace the chosen action is a minimum at 13 of 48 steps. Rounding can make
+different scores look equal. At step 32, downstream has the lowest recorded
+expected free energy, while upstream has the highest policy probability.
+Inspect both columns in Journey. The action follows the policy probabilities.
 
 The three `turn` steps (18, 20 and 22) show the opposite case. There the utility advantage of turning over going upstream is 1.271, 1.413 and 1.442 nats, which exceeds the habit's `ln 2 = 0.693` advantage for upstream over turn, so the EFE preference wins. A flat habit changes these outcomes; the retained [seed study](10-seed-study.md) runs that comparison.
 
@@ -133,6 +137,23 @@ pymdp is configured with `action_selection="deterministic"` and `sampling_mode="
 Ties go to the first maximum. The smallest decision margin in the reference run (probability of the chosen action minus the runner-up) is 0.0322, at step 23, so no step is decided by a tie.
 
 Randomness enters the loop in one place: the process RNG, seeded by `process_seed`, samples the observation from `A[:, true_state]` and the next state from `B[:, s, a]`. The starting true state is not random; `run_closed_loop` takes it as an explicit `initial_state` argument, which overrides the process D. Changing the process seed changes the observations and can change the trajectory. Changing the agent seed does not.
+
+## Cross-check the live calculation
+
+Start at step 0 in **Model → Belief update** and inspect cell 0. Read the
+three lines of arithmetic below against the displayed cell weights. At step
+8, switch between cells 3 and 4. The cell with the largest prior probability
+can differ from the one with the largest posterior probability.
+
+In **Policy scores** at step 26, compare the minimum G with the largest
+habit-weighted probability. At step 32 repeat the comparison. In **Next
+move**, change the preview to hold. The recorded next prior belongs only
+to the chosen action. To compare movement laws directly, open the blocked
+example from the full setup. At step 0, given sea, upstream stays at sea
+with probability 1/2 under the agent and 1 under the environment. The
+agent’s averaged next sea probability is 9/19 because its posterior gives
+the sea 18/19 and the other possible cell does not move to sea under this
+action.
 
 ## Worked example: step 0
 
@@ -156,6 +177,29 @@ Reading the table:
 - The action is upstream (index 2). The next prior is `B[:,:,2] @ posterior`.
 
 The identity gap at this step (pymdp's float32 `neg_efe` against the float64 recomputation) is 1.345e-7.
+
+## Change only the first cue
+
+Imagine the fish sensed **estuary water with faint odor**. Keep the sea
+and outlet priors. On the reference open **Model → Try a cue** at step 0
+and select cue 4. The two contributions to the evidence are equal.
+
+| Cell | Prior | Likelihood A[4, cell] | Product | Posterior |
+| --- | ---: | ---: | ---: | ---: |
+| Sea (0) | 3/4 | 3/16 | 9/64 | 1/2 |
+| Outlet (1) | 1/4 | 9/16 | 9/64 | 1/2 |
+
+The evidence is `9/32`. The outlet was three times less probable initially
+and the cue is three times as likely there. They now tie. Entropy rises
+to `ln 2` and variational free energy is `−ln(9/32)`, about 1.2685 nats.
+That answers how surprising this observation was. Expected free energy
+scores *future* observations under each action. The habit weights E also
+affect which action leads. Upstream still leads here.
+
+Now try cue 9 at the same step. Every cell with positive prior gives that
+cue zero probability. There is no conditional belief to normalize.
+At step 26, cue 6 does have support. It changes the leading action from
+upstream to downstream. This calculation stops before any simulated move.
 
 ## Runnable example
 

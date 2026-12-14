@@ -12,6 +12,18 @@ assumptions and which are simulated, what the reference run produced and what it
 does not show. Nothing in Homeward is fitted to fish telemetry. The habitat and
 odor rules, and every probability in the model, are declared assumptions.
 
+## Your first prediction
+
+Open [Journey](02-quickstart.md) and advance to step 26. Where is the salmon?
+Where does it think it is? Its true location is home, yet the model assigns
+only about 14.6% probability to that cell. Continue to step 47. Now the
+probability exceeds 99.99%. The distinction between a location and a belief
+about that location is the central question in this example.
+
+Try Compare with the same seed under two cue rules. In Evidence, look up the
+model assumptions and checks. [Experiment](11-extending-and-experiments.md)
+lets you design a fresh run without touching the reference data.
+
 ## The scenario
 
 The fish starts in the sea cell. It can move one H3 cell in each six-hour step,
@@ -110,7 +122,7 @@ and leaves the discrete events unchanged; this page did not test other builds.
 | Smallest margin between the two best actions | 0.032, at step 23 |
 | Mean free energy | 1.13 nats per step |
 | Versions | Python 3.12.16, pymdp 1.0.5, JAX 0.4.38, H3 4.5.0, NumPy 2.5.5 |
-| GNN export | GNN v6.0.0, revision `574a43ed`, clean; artifact digest `50810e90` |
+| GNN export | GNN v2026.12.12, revision `2bb42d5b`, clean; artifact digest `50810e90` |
 
 In outline, the fish leaves the sea at once, climbs the main stem and passes the
 Tryon confluence at step 14 without turning. It then spends seven steps (15 to 21) at
