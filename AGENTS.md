@@ -21,10 +21,23 @@ New to this repo? In order:
 - Package manager: `uv`
 - Workspace Python minimum: 3.11.5
 
+## Choose a first check
+
+Run from the repository root after workspace setup. Read the nearest
+module and directory instructions before editing.
+
+| Change | Owner | First check |
+| --- | --- | --- |
+| Root or GitHub overview | `render_root_readme` in the [generator](GEO-INFER-TEST/rewrite_readme_agents.py) | Regenerate both views and check links from each location. |
+| Repository instructions or guide hub | `render_root_agents`, `REPOSITORY_DOC_HUBS` or `module_agent_notes` in the same generator | Run `uv run --frozen python scripts/gate.py docs` after regeneration. |
+| Python behavior | The module's `src/` and `tests/` | Run its focused test file, then the corresponding [gate arms](GEO-INFER-TEST/docs/gate.md). |
+| Manuscript evidence | [Research artifact producer](docs/manuscript/generate_research_artifacts.py) | Inspect `--check` against an existing build. Follow the source commit and config sequence below for new evidence. |
+
 ## Required Workflow
 
-For public API automation, use `uv run --frozen geo-infer modules`, then
-`geo-infer catalog MODULE` and `geo-infer describe package.module:Member`.
+For public API automation, start with the [worked discovery sequence](docs/guides/README.md).
+Use `uv run --frozen geo-infer modules`, then `uv run --frozen geo-infer catalog MODULE`
+and `uv run --frozen geo-infer describe package.module:Member`.
 Scripts share `geo_infer_api.agent_runtime.AgentSession`; MCP uses
 `geo-infer-mcp` with the API `mcp` extra. Read
 [agent interfaces](GEO-INFER-INTRA/docs/integration/agent_interfaces.md) for
@@ -33,6 +46,12 @@ After changing module skills or the shared guide, regenerate the packaged
 reference bundle with `python -m geo_infer_api.agent_skills --repo . --output
 GEO-INFER-API/src/geo_infer_api/agent_skills.json`; its source-sync test checks
 all 46 skills and the guide.
+
+The [portable procedures](skills/README.md) have a separate upstream export.
+Compare a fresh export, its selection and all file digests before updating
+`_PORTABLE_INDEX` in `GEO-INFER-TEST/rewrite_readme_agents.py`. The two
+top-level portable guides stay curated. Only the verified managed directories
+inherit those guides. Run the documentation gate after every refresh.
 
 1. Inspect the relevant module before editing.
 2. Keep functionality in the owning module under `src/`.

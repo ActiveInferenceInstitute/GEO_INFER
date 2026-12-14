@@ -93,3 +93,51 @@ def test_cold_numpyro_backend_through_both_public_surfaces(tmp_path):
     observed = json.loads(result.stdout)
     assert [row["surface"] for row in observed] == ["generative", "integration_hub"]
     assert all(row["draws"] == 100 for row in observed)
+
+
+def test_direct_numpyro_nuts_matches_correlated_gaussian_target():
+    """Check joint moments and coordinates on an unconstrained two-site posterior."""
+    import jax.numpy as jnp
+
+    def density(x, y):
+        return -0.5 * (x**2 + ((y - 1.5 - 0.6 * x) / 0.8) ** 2)
+
+    model = GenerativeModel("categorical", {"state_dim": 2, "random_seed": 7})
+    point = {"x": np.array(0.0), "y": np.array(1.5)}
+    result = model.integrate_bayeux(
+        density, point, backend="numpyro", n_samples=800, warmup=250
+    )
+    assert result["backend"] == "numpyro"
+    posterior = result["posterior_samples"]
+    assert set(posterior) == set(point)
+    assert np.shape(posterior["x"]) == np.shape(posterior["y"]) == (800,)
+    samples = np.stack([posterior["x"], posterior["y"]])
+    np.testing.assert_allclose(samples.mean(axis=1), [0, 1.5], atol=0.18, rtol=0)
+    np.testing.assert_allclose(np.cov(samples), [[1, 0.6], [0.6, 1]], atol=0.2, rtol=0)
+    np.testing.assert_array_equal([point["x"], point["y"]], [0.0, 1.5])
+    assert result["log_marginal_likelihood"] is None
+    assert result["diagnostics"] == {
+        "sampler": "numpyro_nuts",
+        "chains": 1,
+        "divergences": 0,
+    }
+
+    with pytest.raises(ValueError, match="transform_fn requires"):
+        model.integrate_bayeux(
+            density, point, backend="numpyro", transform_fn=lambda values: values
+        )
+    # A finite density alone is insufficient when the starting gradient diverges.
+    with pytest.raises(ValueError, match="gradient"):
+        model.integrate_bayeux(
+            lambda x: -jnp.sqrt(x), {"x": np.array(0.0)}, backend="numpyro"
+        )
+    with pytest.raises(ValueError, match="finite"):
+        model.integrate_bayeux(
+            lambda x: jnp.log(x), {"x": np.array(-1.0)}, backend="numpyro"
+        )
+
+    for invalid in (np.array([]), np.array([1 + 2j])):
+        with pytest.raises(ValueError, match="nonempty real"):
+            model.integrate_bayeux(
+                lambda x: -jnp.sum(x**2), {"x": invalid}, backend="numpyro"
+            )

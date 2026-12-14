@@ -169,12 +169,12 @@ FIGURE_CAPTION_HEIGHT_IN = 0.55
 # each, and the graphical abstract reuses the same accents, so a colour
 # learned in one figure carries to every other one. Status colours are
 # reserved for recorded verification outcomes.
-SOURCE_COLOR = "#2f6f9f"
-TEST_COLOR = "#d17a2f"
-CATEGORY_COLOR = "#5b8e7d"
-SURFACE_COLOR = "#6f5b9e"
-SPINE_COLOR = "#1b3a5b"
-STATUS_COLORS = {"passed": "#2e7d32", "failed": "#b3261e", "not-run": "#8a8a8a"}
+SOURCE_COLOR = "#222222"
+TEST_COLOR = "#b02020"
+CATEGORY_COLOR = "#343434"
+SURFACE_COLOR = "#991919"
+SPINE_COLOR = "#921818"
+STATUS_COLORS = {"passed": "#222222", "failed": "#b00000", "not-run": "#8a8a8a"}
 
 
 @dataclass(frozen=True)
@@ -841,7 +841,7 @@ def _caption_module_inventory(inventory: RepositoryInventory) -> str:
     return (
         f"Repository-derived inventory of the {inventory.module_count} src/-bearing "
         f"GEO-INFER modules at commit {inventory.commit}. Each row is one module: the "
-        "blue bar counts its tracked Python source files and the orange bar its tracked "
+        "charcoal bar counts its tracked Python source files and the hatched red bar its tracked "
         "Python test files, both read against the shared Files axis at the foot of each "
         "panel. Modules are ordered by source-file count, largest first, and the rows "
         "continue from the left panel into the right one, so bar length is comparable "
@@ -859,8 +859,8 @@ def _caption_research_spine(inventory: RepositoryInventory) -> str:
     focus = _spine_names(inventory)
     return (
         f"Implementation and verification surfaces for the {focus} research spine at "
-        f"commit {inventory.commit}. Each group is one module: the blue bar counts its "
-        "tracked Python source files and the orange bar its tracked Python test files, "
+        f"commit {inventory.commit}. Each group is one module: the charcoal bar counts its "
+        "tracked Python source files and the hatched red bar its tracked Python test files, "
         "both read against the shared Files axis, and the number above each bar states "
         "the count directly, so no axis tracing is needed. Measured from the tracked "
         f"checkout at source hash {inventory.source_hash} by the same inventory pass "
@@ -929,7 +929,7 @@ def _alt_module_inventory(inventory: RepositoryInventory) -> str:
         f"Horizontal grouped bar chart with one row per module for "
         f"{inventory.module_count} modules, ordered by source-file count with the "
         "largest at the top of the left panel and continuing into the right panel. "
-        "Each row carries a blue source-file bar and an orange test-file bar, both "
+        "Each row carries a charcoal source-file bar and a hatched red test-file bar, both "
         "panels share one count axis, and the research-spine module labels are drawn "
         "in the accent colour."
     )
@@ -939,7 +939,7 @@ def _alt_research_spine(inventory: RepositoryInventory) -> str:
     focus = _spine_names(inventory)
     return (
         f"Grouped bar chart with one group per module for {focus}. Each group pairs a "
-        "blue source-file bar with an orange test-file bar on a shared count axis, and "
+        "charcoal source-file bar with a hatched red test-file bar on a shared count axis, and "
         "each bar carries its count printed above it, so implementation and "
         "verification size can be compared per module without tracing to the axis."
     )
@@ -1104,7 +1104,7 @@ def _draw_graphical_abstract(
     row_height, row_gap = 1.70, 0.24
     height = 0.30 + 0.10 + row_height + row_gap + row_height + 0.14 + 0.28
     fig = plt.figure(figsize=(width, height))
-    fig.set_facecolor("#fbfcfd")
+    fig.set_facecolor("#ffffff")
     # The axes is the content extent, not the whole canvas: _save_figure
     # typesets the tight-cropped PNG, and a full-canvas axes would drag the
     # crop out to figsize + the 0.1in savefig pad on every side, past the
@@ -1702,6 +1702,9 @@ def generate_figures(
                 test_counts[start:stop],
                 bar_height,
                 color=TEST_COLOR,
+                hatch="//",
+                edgecolor="#ffffff",
+                linewidth=0,
                 alpha=0.92,
                 label="Test files",
             )
@@ -1742,6 +1745,9 @@ def generate_figures(
                 bar_width,
                 label=name,
                 color=colour,
+                hatch="//" if colour == TEST_COLOR else None,
+                edgecolor="#ffffff",
+                linewidth=0,
                 alpha=0.92,
             )
             ax.bar_label(bars, fmt="%d", fontsize=8.5, padding=2, color="#222222")
