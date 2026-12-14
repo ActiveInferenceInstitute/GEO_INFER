@@ -245,9 +245,11 @@ def test_citation_version_missing_file_warns(tmp_path):
     assert any("CITATION.cff" in warning for warning in report.warnings)
 
 
-def _make_test_parity_module(tmp_path: Path, pyproject_extra: str) -> Path:
+def _make_test_parity_module(
+    tmp_path: Path, pyproject_extra: str, *, module_name: str = "GEO-INFER-SAMPLE"
+) -> Path:
     """Plant a module with a src package and a pyproject carrying deps."""
-    module_dir = tmp_path / "GEO-INFER-SAMPLE"
+    module_dir = tmp_path / module_name
     package_dir = module_dir / "src" / "geo_infer_sample"
     package_dir.mkdir(parents=True)
     (package_dir / "__init__.py").write_text("__version__ = '0.3.0'\n")
@@ -356,6 +358,33 @@ def test_test_import_parity_accepts_declared_and_local_imports(tmp_path):
         WORKSPACE_PACKAGES,
     )
     assert report.errors == []
+
+
+def test_test_import_parity_recognizes_cascadia_scripts(tmp_path):
+    packaging = load_packaging_module()
+    for module_name in ("GEO-INFER-ACT", "GEO-INFER-SAMPLE"):
+        module_dir = _make_test_parity_module(tmp_path, "", module_name=module_name)
+        cascadia = module_dir / "examples" / "cascadia"
+        cascadia.mkdir(parents=True)
+        (cascadia / "homeward_app.py").write_text("VALUE = 1\n", encoding="utf-8")
+        (module_dir / "tests" / "test_homeward.py").write_text(
+            "import homeward_app\nimport homeward_unavailable\n", encoding="utf-8"
+        )
+
+        report = packaging.ContractReport()
+        packaging.validate_test_import_parity(
+            module_dir,
+            packaging.parse_pyproject(module_dir),
+            report,
+            WORKSPACE_PACKAGES,
+        )
+        flagged = sorted(error.split("'")[1] for error in report.errors)
+        expected = (
+            ["homeward_unavailable"]
+            if module_name == "GEO-INFER-ACT"
+            else ["homeward_app", "homeward_unavailable"]
+        )
+        assert flagged == expected
 
 
 def test_test_import_parity_rejects_guarded_dynamic_and_sibling_imports(tmp_path):
