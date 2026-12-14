@@ -279,7 +279,9 @@ def test_repository_root_follows_git_entries_and_the_pin_file(
     clone = tmp_path / "clone"
     nested = clone / "GEO-INFER-ACT/examples/cascadia"
     nested.mkdir(parents=True)
-    assert homing.repository_root(nested) is None
+    # A TMPDIR under another checkout can already have an outer Git root.
+    # The synthetic linked worktree below must take precedence once created.
+    assert homing.repository_root(nested) == homing.repository_root(tmp_path)
     (clone / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
     assert homing.repository_root(nested) == clone.resolve()
     archive = tmp_path / "archive"

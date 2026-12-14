@@ -125,6 +125,32 @@ The CLI refuses to deliver a bound file whose bytes change during serving.
 For [experiments](11-extending-and-experiments.md), `check` validates the saved
 edition. Add `--replay` to execute the recorded pairs with compatible code.
 
+## Qualify a Homeward change
+
+Run this on the clean candidate commit from the repository root after installing
+the uv version pinned in `uv.toml`. The gate uses Git, Bash, curl and Node.js.
+On Linux, provision missing Playwright system libraries once on the runner.
+
+```bash
+uv run --no-project --with playwright==1.62.0 python -m playwright install-deps chromium firefox webkit
+```
+
+```bash
+bash GEO-INFER-ACT/examples/cascadia/qualify_homeward.sh
+```
+
+The gate creates a fresh evidence directory under `TMPDIR` or `/tmp`. It
+installs the locked test extras and browser engines, runs the Cascadia and
+Homeward integration tests, prepares the pinned exporter and replays the
+six conditions at seeds 0 and 7. It verifies the reference server against the
+saved dashboard and tests the offline page, the reference server and custom
+experiments in Chromium, Firefox and WebKit. It stops the servers it started.
+
+Record the passing revision from `result.txt` with the pull request and confirm
+the merged tree matches that candidate. The manually triggered GitHub workflow
+runs the same gate. For a learner's install with the dashboard left open, use
+[the one-prompt runbook](13-agent-runbook.md).
+
 ## The tests
 
 The Homeward dashboard audit tests need Node.js on PATH. Learners can open

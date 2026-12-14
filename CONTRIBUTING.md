@@ -40,6 +40,13 @@ uv run python -c "import geo_infer_space, geo_infer_act; print('workspace ready'
 
 ## Focused validation
 
+Local qualification is the default for ordinary pull requests. Run the affected
+gates on the clean candidate, record the commit and results in the pull request,
+and verify the integrated tree on the default branch. Hosted Actions can
+provide supplemental platform evidence. Use the
+[Homeward gate](docs/examples/homeward/09-verification-and-tests.md#qualify-a-homeward-change)
+for changes affecting the example or its dashboard.
+
 Replace `MODULE` with an uppercase module suffix such as `ACT`, `ANT`, or
 `SPACE`:
 
