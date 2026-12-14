@@ -464,6 +464,27 @@ can conceal different geographical support.
 """,
     "docs/guides": """# GEO-INFER workflow guides
 
+## Inspect a spatial operation before using it
+
+For a single coordinate, start with the [H3 example](../../README.md#quick-start).
+For the commands below, use the [full workspace](../../README.md#choose-an-installation-profile)
+and run from the repository root.
+
+```bash
+uv run --frozen geo-infer modules
+uv run --frozen geo-infer catalog SPACE --query latlng --limit 5
+uv run --frozen geo-infer describe geo_infer_space:latlng_to_cell
+```
+
+Check the installed status of SPACE first. A catalog search finds definitions
+in source files. The final command imports the public function and should
+return `ok` with a callable signature accepting `lat`, `lng`, `resolution`
+and optional `backend`. If the import fails, check the environment and
+[interface requirements](../../GEO-INFER-INTRA/docs/integration/agent_interfaces.md)
+before using a result in a model.
+
+## Choose the next analysis
+
 - [Install GEO-INFER and select a workspace profile](../../GEO-INFER-INTRA/docs/getting_started/installation_guide.md)
 - [Run a first SPACE → ACT analysis](../../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
 - [Exchange models with GNN and find FEP_Formal evidence](gnn-interoperability.md)
@@ -547,6 +568,24 @@ in it. The exhaustive reference stays in
 - [Look up H3 cell identifiers and spatial formats](../../GEO-INFER-INTRA/docs/geospatial/data_formats/h3/index.md)
 """,
     "docs/development": """# GEO-INFER development and release
+
+## Change a generated guide
+
+Both repository landing pages, module signposts and this guide are generated.
+Edit the [generator](../../GEO-INFER-TEST/rewrite_readme_agents.py) or the
+owning module's source metadata. From a synchronized workspace, run
+
+```bash
+uv run --frozen python GEO-INFER-TEST/rewrite_readme_agents.py
+git diff --stat
+uv run --frozen python GEO-INFER-TEST/rewrite_readme_agents.py --check
+```
+
+Inspect the full diff before staging. The check detects missing directory
+guides and drift. Run the documentation gate below to test the wider set of
+links and examples, then follow the [source and manuscript workflow](../../AGENTS.md#modular-hygiene-contract).
+
+## Contributor references
 
 - [Set up the workspace and choose the module that owns a change](../../GEO-INFER-INTRA/docs/developer_guide/index.md)
 - [Read the contribution requirements](../../CONTRIBUTING.md)
@@ -1219,6 +1258,15 @@ See [GNN interchange](docs/gnn_interchange.md) for released producer commands.
 """.replace("@PYMDP@", pinned_version(module, "inferactively-pymdp"))
     if module.name == "GEO-INFER-SPACE":
         return """
+## Check a spatial index
+
+The [quick start](../README.md#quick-start) checks a resolution-nine H3
+cell and its center. Keep the original latitude, longitude and resolution
+with each observation. Several points can map to one cell, and indexing
+alone cannot establish a posterior over hidden states. Continue to
+[SPACE and ACT](../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
+to specify a model and update beliefs.
+
 ## Vector I/O Engines
 
 - Standalone SPACE delegates native vector I/O to GeoPandas and its installed
@@ -1439,6 +1487,16 @@ uv run python GEO-INFER-TEST/validate_h3_active_inference_contract.py
 def module_agent_notes(path: Path, module: ModuleInfo | None) -> str:
     """Return implemented module-specific AGENTS notes for module roots."""
     relative_dir = path.parent.relative_to(REPO_ROOT).as_posix()
+    if relative_dir in REPOSITORY_DOC_HUBS:
+        return """
+## Editing this documentation hub
+
+The root generator `GEO-INFER-TEST/rewrite_readme_agents.py` renders this
+README from `REPOSITORY_DOC_HUBS` and these instructions from
+`module_agent_notes`. Edit the generator, regenerate from the repository
+root and inspect the affected pages. Validate both the links and the
+generated output with `uv run --frozen python scripts/gate.py docs`.
+"""
     if relative_dir in DIRECTORY_AGENT_NOTES:
         return DIRECTORY_AGENT_NOTES[relative_dir]
     if path.parent == REPO_ROOT / "docs" / "manuscript":
@@ -1573,6 +1631,9 @@ def module_agent_notes(path: Path, module: ModuleInfo | None) -> str:
 
 ## Current Nested H3 Contracts
 
+- Reproduce the [cell and center check](../README.md#quick-start) after
+  changing point indexing. Compare cell identity at the same resolution.
+  Keep a separate assertion for coordinate order when reading GeoJSON.
 - Default H3 dispatch loads only H3. SRAI initializes on an explicit request,
   default selection, or full backend inspection. Missing SRAI is reported by
   its interface; broken installed dependencies propagate when it is loaded.
@@ -1901,10 +1962,10 @@ and commercial applications. Developed by the
 | Analyze places and regional indicators | PLACE, SPACE, domain modules | [PLACE documentation]({link_prefix}GEO-INFER-PLACE/README.md) |
 | Compose applications and agents | EXAMPLES, API, APP, AGENT | [Integration guide]({link_prefix}GEO-INFER-INTRA/docs/integration/index.md) |
 
-Agent automation: [script, CLI, MCP and skills]({link_prefix}GEO-INFER-INTRA/docs/integration/agent_interfaces.md)
-share discovery and execution across all {len(modules)} modules. After a full
-workspace sync, use `uv run --frozen geo-infer modules` and
-`uv run --frozen geo-infer catalog SPACE`.
+Use the [agent interfaces]({link_prefix}GEO-INFER-INTRA/docs/integration/agent_interfaces.md)
+to discover modules and inspect callable signatures. The
+[workflow guide]({link_prefix}docs/guides/README.md) shows how to check the
+installed SPACE implementation before using it in an automated analysis.
 
 Companion releases: [GNN 5.0.1](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/releases/tag/v5.0.1)
 and [FEP_Formal 2.1.0](https://github.com/ActiveInferenceInstitute/fep_formal/releases/tag/v2.1.0).
@@ -1921,17 +1982,24 @@ the repository and start with one workspace package:
 ```bash
 git clone https://github.com/ActiveInferenceInstitute/GEO_INFER.git
 cd GEO_INFER
-uv sync --package geo-infer-space
-uv run --package geo-infer-space python - <<'PY'
+uv sync --locked --package geo-infer-space
+uv run --frozen --package geo-infer-space python - <<'PY'
 from geo_infer_space import cell_to_latlng, latlng_to_cell
 
 cell = latlng_to_cell(41.7558, -124.2026, resolution=9)  # Crescent City, CA
-print(cell)
-print(cell_to_latlng(cell))  # Cell center as (latitude, longitude)
+center = cell_to_latlng(cell)
+print(cell, center)
+assert latlng_to_cell(*center, resolution=9) == cell
 PY
 ```
 
-Coordinates are WGS84 degrees, in latitude/longitude order. Continue with the
+For this WGS84 point the H3 cell is `89281ca1d23ffff`. Its center is
+approximately `(41.755154, -124.201502)`. Indexing the center at the same
+resolution must return the same cell. The center is a representative point
+for the whole cell, so it can differ from the input observation.
+
+The example takes latitude first. Reverse a GeoJSON longitude/latitude
+pair before passing it to `latlng_to_cell`. Continue with the
 [SPACE → ACT walkthrough]({link_prefix}GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
 to attach beliefs, actions, and free-energy terms to a cell. For cross-module
 development, use the [full workspace profile](#choose-an-installation-profile).
@@ -2167,10 +2235,23 @@ New to this repo? In order:
 - Package manager: `uv`
 - Workspace Python minimum: 3.11.5
 
+## Choose a first check
+
+Run from the repository root after workspace setup. Read the nearest
+module and directory instructions before editing.
+
+| Change | Owner | First check |
+| --- | --- | --- |
+| Root or GitHub overview | `render_root_readme` in the [generator](GEO-INFER-TEST/rewrite_readme_agents.py) | Regenerate both views and check links from each location. |
+| Repository instructions or guide hub | `render_root_agents`, `REPOSITORY_DOC_HUBS` or `module_agent_notes` in the same generator | Run `uv run --frozen python scripts/gate.py docs` after regeneration. |
+| Python behavior | The module's `src/` and `tests/` | Run its focused test file, then the corresponding [gate arms](GEO-INFER-TEST/docs/gate.md). |
+| Manuscript evidence | [Research artifact producer](docs/manuscript/generate_research_artifacts.py) | Inspect `--check` against an existing build. Follow the source commit and config sequence below for new evidence. |
+
 ## Required Workflow
 
-For public API automation, use `uv run --frozen geo-infer modules`, then
-`geo-infer catalog MODULE` and `geo-infer describe package.module:Member`.
+For public API automation, start with the [worked discovery sequence](docs/guides/README.md).
+Use `uv run --frozen geo-infer modules`, then `uv run --frozen geo-infer catalog MODULE`
+and `uv run --frozen geo-infer describe package.module:Member`.
 Scripts share `geo_infer_api.agent_runtime.AgentSession`; MCP uses
 `geo-infer-mcp` with the API `mcp` extra. Read
 [agent interfaces](GEO-INFER-INTRA/docs/integration/agent_interfaces.md) for

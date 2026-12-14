@@ -1,5 +1,26 @@
 # GEO-INFER workflow guides
 
+## Inspect a spatial operation before using it
+
+For a single coordinate, start with the [H3 example](../../README.md#quick-start).
+For the commands below, use the [full workspace](../../README.md#choose-an-installation-profile)
+and run from the repository root.
+
+```bash
+uv run --frozen geo-infer modules
+uv run --frozen geo-infer catalog SPACE --query latlng --limit 5
+uv run --frozen geo-infer describe geo_infer_space:latlng_to_cell
+```
+
+Check the installed status of SPACE first. A catalog search finds definitions
+in source files. The final command imports the public function and should
+return `ok` with a callable signature accepting `lat`, `lng`, `resolution`
+and optional `backend`. If the import fails, check the environment and
+[interface requirements](../../GEO-INFER-INTRA/docs/integration/agent_interfaces.md)
+before using a result in a model.
+
+## Choose the next analysis
+
 - [Install GEO-INFER and select a workspace profile](../../GEO-INFER-INTRA/docs/getting_started/installation_guide.md)
 - [Run a first SPACE → ACT analysis](../../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
 - [Exchange models with GNN and find FEP_Formal evidence](gnn-interoperability.md)

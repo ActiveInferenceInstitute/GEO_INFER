@@ -58,6 +58,15 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module SPACE
 ```
 
 
+## Check a spatial index
+
+The [quick start](../README.md#quick-start) checks a resolution-nine H3
+cell and its center. Keep the original latitude, longitude and resolution
+with each observation. Several points can map to one cell, and indexing
+alone cannot establish a posterior over hidden states. Continue to
+[SPACE and ACT](../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
+to specify a model and update beliefs.
+
 ## Vector I/O Engines
 
 - Standalone SPACE delegates native vector I/O to GeoPandas and its installed
