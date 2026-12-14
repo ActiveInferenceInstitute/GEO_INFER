@@ -749,6 +749,10 @@ def all_import_roots(
     return roots
 
 
+# Tests for Homeward add the Cascadia example directory to sys.path.
+_TEST_LOCAL_IMPORT_PATHS = {"GEO-INFER-ACT": ("examples/cascadia",)}
+
+
 def _local_import_roots(module_dir: Path, tests_dir: Path) -> set[str]:
     """Import roots that resolve to files inside the module itself.
 
@@ -756,14 +760,19 @@ def _local_import_roots(module_dir: Path, tests_dir: Path) -> set[str]:
     module-root packages and scripts (e.g. TEST's ``demo`` package and
     ``run_unified_tests.py``), and test helper modules or packages under
     ``tests/`` that pytest's rootdir-relative ``sys.path`` insertion makes
-    importable by bare name. Plain directories without ``__init__.py`` are
-    not import roots and are not exempted.
+    importable by bare name. Explicitly listed directories cover scripts
+    imported by their module's example tests. Plain directories without
+    ``__init__.py`` are not import roots and are not exempted.
     """
     local: set[str] = {"src", "tests"}
     src_dir = module_dir / "src"
     if src_dir.is_dir():
         local.update(path.name for path in src_dir.iterdir() if path.is_dir())
     candidates = [*module_dir.iterdir(), *tests_dir.rglob("*")]
+    for relative in _TEST_LOCAL_IMPORT_PATHS.get(module_dir.name, ()):
+        extra_dir = module_dir / relative
+        if extra_dir.is_dir():
+            candidates.extend(extra_dir.iterdir())
     for path in candidates:
         if "__pycache__" in path.parts:
             continue

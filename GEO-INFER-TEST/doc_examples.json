@@ -83,5 +83,6 @@
   "GEO-INFER-INTRA/docs/user_guide/cookbook.md",
   "GEO-INFER-MATH/docs/channel_capacity.md",
   "docs/examples/homeward/04-generative-model.md",
-  "docs/examples/homeward/06-active-inference-in-homeward.md"
+  "docs/examples/homeward/06-active-inference-in-homeward.md",
+  "docs/examples/homeward/11-extending-and-experiments.md"
 ]

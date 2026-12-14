@@ -3,7 +3,7 @@
 A module-scoped real ``cascadia_homing.run`` (48 steps, no figures) feeds every
 positive control. Negative controls edit copies of those run files in
 temporary directories. No test touches the network, a committed fixture, or a
-browser; the page's behavior in a browser is checked separately by hand.
+browser; the page's behavior in a browser is exercised by check_homeward_browser.py.
 """
 
 from __future__ import annotations
@@ -217,17 +217,17 @@ def test_page_names_no_network_location(page: str) -> None:
     assert {"link", "iframe", "object", "embed", "form"}.isdisjoint(parsed.tags)
 
 
-def test_page_is_dark_only_on_pure_black(page: str) -> None:
+def test_page_supports_light_and_pure_black(page: str) -> None:
     parsed = parse(page)
     assert any(
-        meta.get("name") == "color-scheme" and meta.get("content") == "dark"
+        meta.get("name") == "color-scheme" and meta.get("content") == "light dark"
         for meta in parsed.metas
     )
     css = "".join(parsed.styles)
     assert "--bg: #000000;" in css
     assert re.search(r"body\s*\{[^}]*background:\s*var\(--bg\)", css)
     assert "prefers-reduced-motion: reduce" in css
-    assert "prefers-color-scheme" not in css
+    assert "prefers-color-scheme: dark" in css
 
 
 def test_page_renders_dynamic_text_without_innerhtml(page: str) -> None:
@@ -247,7 +247,13 @@ def test_step_slider_has_an_accessible_name_and_play_state_is_one_signal(
     assert slider is not None
     assert 'aria-label="Step"' in slider.group(0)
     assert "aria-valuetext" in page
-    assert "aria-pressed" not in page
+    play = re.search(r'<button [^>]*id="play"[^>]*>', page)
+    assert play and 'data-playing="false"' in play.group(0)
+    assert "aria-pressed" not in play.group(0)
+    assert 'aria-label="Model step"' in page
+    assert 'id="matrix-inspector"' in page
+    assert 'href="#calculations"' in page
+    assert "__homeward_" not in page
 
 
 def test_page_explains_its_terms_without_any_network_location(page: str) -> None:
@@ -318,6 +324,17 @@ def test_reference_constants_agree_with_local_check(dashboard: Any) -> None:
     assert dashboard.IDENTITY_GAP_LIMIT == local.IDENTITY_GAP_LIMIT
 
 
+def test_viewer_fingerprint_covers_the_template_and_inline_assets(dashboard, page):
+    template = dashboard.TEMPLATE_PATH.read_text(encoding="utf-8")
+    assembled = dashboard.homeward_views.assemble(template)
+    assert (
+        embedded(page)["viewer_sha256"]
+        == hashlib.sha256(assembled.encode()).hexdigest()
+    )
+    edited = dashboard.render_html({}, template + "<!-- different viewer -->")
+    assert embedded(edited)["viewer_sha256"] != embedded(page)["viewer_sha256"]
+
+
 def test_embedded_series_match_the_run_files(page: str, run_dir: Path) -> None:
     data = embedded(page)
     steps = data["steps"]
@@ -334,6 +351,12 @@ def test_embedded_series_match_the_run_files(page: str, run_dir: Path) -> None:
     ]
     for step in range(count):
         posterior = closed["trace"]["steps"][step]["posterior"]
+        raw = closed["trace"]["steps"][step]
+        assert steps["next_prior"][step] == raw["next_prior"]
+        assert (
+            steps["backend_scores"][step]
+            == raw["backend"]["negative_expected_free_energy"]
+        )
         assert steps["posterior"][step] == posterior
         assert steps["mass_home"][step] == posterior[home]
         assert steps["mass_natal"][step] == pytest.approx(
@@ -469,7 +492,8 @@ def test_pin_verdict_follows_the_manifest_not_the_repository(
     assert data["provenance"]["gnn"]["state"] == "unknown"
     check = {item["id"]: item for item in data["checks"]}["gnn_pin"]
     assert check["passed"] is None
-    assert data["verdict"]["status"] == "pass"
+    assert data["verdict"]["status"] == "unverified"
+    assert check["label"] in data["verdict"]["unavailable"]
 
 
 def test_model_summary_reads_the_rendered_gnn_source(page: str) -> None:
@@ -829,10 +853,18 @@ def test_figures_are_embedded_under_the_budget_and_linked_over_it(
     (with_figures / "figures").mkdir()
     (with_figures / "figures" / "light_cone.png").write_bytes(tiny_png())
     (with_figures / "figures" / "belief_animation.gif").write_bytes(b"GIF89a")
+    # A reused directory can contain an MP4 from an earlier successful encode.
+    old_video = "figures/belief_animation.mp4"
+    (with_figures / old_video).write_bytes(b"old video")
 
     data = embedded(build(dashboard, with_figures, tmp_path / "out" / "e.html"))
     assert data["figures_mode"] == "embedded"
     by_name = {item["name"]: item for item in data["figures"]}
+    assert old_video not in by_name
+    assert any(
+        item["name"] == old_video and item["status"] == "unlisted"
+        for item in data["files"]
+    )
     assert by_name["figures/light_cone.png"]["data_uri"].startswith(
         "data:image/png;base64,"
     )
@@ -1078,16 +1110,257 @@ def test_readout_explains_when_the_habit_prior_overrides_the_lowest_efe(
 ) -> None:
     """The action taken is the most probable one; the page says so when it is not the EFE minimum."""
     assert 'id="ro-why"' in page and "function whyThisAction(step)" in page
-    assert "const EFE_TIE = 0.0005" in page
-    assert "the habit prior E decides" in page and "the habit prior E weights" in page
+    assert "EFE_TIE" not in page
+    assert "full precision before display rounding" in page
     data = embedded(page)["steps"]
     for step, policies in enumerate(data["policies"]):
         taken = data["action"][step]
         probabilities = [item["probability"] for item in policies]
         assert taken == probabilities.index(max(probabilities))
     lowest = [
-        policies[data["action"][step]]["efe"] - min(item["efe"] for item in policies)
-        < 0.0005
+        policies[data["action"][step]]["efe"] == min(item["efe"] for item in policies)
         for step, policies in enumerate(data["policies"])
     ]
-    assert 0 < sum(lowest) < len(lowest)
+    assert sum(lowest) == 13
+
+
+# Numeric checks work directly on the projection, independent of DOM structure.
+def test_homeward_evidence_distribution_and_scores(dashboard, run_dir, tmp_path):
+    from geo_infer_act.runners.study_diagnostics import diagnose_frame
+
+    page = dashboard.project_run(dashboard.load_run(run_dir), tmp_path / "page.html")
+    assert page["study"]["archive_verified"] is True
+    assert page["events"]["start_to_home"] == 14
+    assert page["events"]["home_depth"] == 13
+    assert page["events"]["home_censored"] is False
+    assert page["provenance"]["reproduction"]["arguments"]["steps"] == 48
+    steps = page["steps"]
+    for t, prior in enumerate(steps["prior"]):
+        assert steps["prior_map_state"][t] == prior.index(max(prior))
+        row = tuple(steps["posterior"][t])
+        ref = diagnose_frame(
+            row,
+            steps["true_state"][t],
+            tuple(policy["probability"] for policy in steps["policies"][t]),
+            elapsed_seconds=t * 21600,
+        )
+        assert steps["brier"][t] == ref.brier_score
+        assert steps["surprisal"][t] == ref.true_state_surprisal_nats
+    assert steps["prior_map_state"][8] == 3 != steps["map_state"][8]
+    assert steps["prior_map_state"][23] == 22
+    assert min(range(4), key=lambda i: steps["policies"][32][i]["efe"]) == 1
+
+
+@pytest.mark.parametrize(
+    "change,check",
+    [
+        (lambda run: run.manifest.pop("files"), "file_digests"),
+        (lambda run: run.manifest["files"].pop("domain.json"), "file_digests"),
+        (
+            lambda run: run.manifest["gnn_export"].update(gnn_revision="0" * 40),
+            "gnn_pin",
+        ),
+        (lambda run: run.manifest["gnn_export"].update(gnn_dirty="false"), "gnn_pin"),
+        (
+            lambda run: run.diagnostics[3].update(pymdp_identity_gap=1e-3),
+            "identity_gap",
+        ),
+        (
+            lambda run: run.diagnostics[2]["policies"][0].update(risk=9),
+            "trace_consistency",
+        ),
+        (
+            lambda run: run.closed_loop["trace"]["steps"][1]["prior"].__setitem__(
+                0, 1.0
+            ),
+            "trace_consistency",
+        ),
+        (
+            lambda run: run.manifest["summary"].update(reached_home_step=3),
+            "summary_consistency",
+        ),
+        (lambda run: run.domain["exact"]["E"].__setitem__(1, "1/2"), "model_shapes"),
+        (
+            lambda run: run.manifest["reproduction"]["arguments"].update(steps=4),
+            "summary_consistency",
+        ),
+    ],
+)
+def test_homeward_evidence_rejects_contradictions(
+    dashboard, run_dir, tmp_path, change, check
+):
+    # Change parsed values in memory, leaving every file digest intact.
+    run = dashboard.load_run(run_dir)
+    change(run)
+    page = dashboard.project_run(run, tmp_path / "page.html")
+    assert page["verdict"]["status"] == "fail"
+    assert {c["id"]: c["passed"] for c in page["checks"]}[check] is False
+
+
+def test_homeward_evidence_full_inventory_and_overwrite_guard(
+    dashboard, run_dir, tmp_path, monkeypatch
+):
+    run = copy_run(run_dir, tmp_path / "copied")
+    monkeypatch.setattr(dashboard, "FILE_LIMIT", 1)
+    page = dashboard.project_run(dashboard.load_run(run), tmp_path / "out.html")
+    assert len(page["files"]) == 1
+    assert page["verdict"]["status"] == "pass"
+    png = run / "figures" / "existing.png"
+    png.parent.mkdir()
+    png.write_bytes(tiny_png())
+    with pytest.raises(dashboard.DashboardError, match="overwrite"):
+        dashboard.build_dashboard(run, png)
+    assert png.read_bytes() == tiny_png()
+
+
+def test_homeward_evidence_rejects_ambiguous_checks(dashboard, tmp_path):
+    with pytest.raises(dashboard.DashboardError, match="Boolean"):
+        dashboard.normalize_local_checks([{"stage": "homing", "passed": "false"}])
+    duplicate = tmp_path / "ambiguous.json"
+    duplicate.write_text('{"passed":false,"passed":true}', encoding="utf-8")
+    with pytest.raises(dashboard.DashboardError, match="duplicate"):
+        dashboard.read_json_file(duplicate, kind=dict)
+
+
+def test_homeward_evidence_rejects_invalid_horizon_without_writes(tmp_path):
+    example = load_example("cascadia_homing", "cascadia_invalid_horizon")
+    output = tmp_path / "untouched"
+    for invalid in (0, -1, True):
+        with pytest.raises(ValueError, match="positive integer"):
+            example.run(output=output, steps=invalid)
+        assert not output.exists()
+
+
+@pytest.mark.parametrize("count", [1, 4, 24])
+def test_homeward_evidence_short_runs_are_censored(dashboard, tmp_path, count):
+    example = load_example("cascadia_homing", "cascadia_short_run")
+    output = tmp_path / "experiment"
+    example.run(output=output, steps=count, figures=False)
+    data = dashboard.project_run(dashboard.load_run(output), tmp_path / "out.html")
+    assert data["verdict"]["status"] == "pass"
+    assert data["events"]["home_censored"]
+    assert data["events"]["last_observation"] == count - 1
+    assert data["events"]["reference"]["comparable"] is False
+    assert data["events"]["reached_home_step"] is None
+
+
+@pytest.fixture
+def audit_page(tmp_path: Path) -> Callable[[str, int], dict[str, Any]]:
+    node = shutil.which("node")
+    assert node is not None, "Install Node.js to run the Homeward dashboard audit tests"
+    path = tmp_path / "dashboard.html"
+    checker = EXAMPLE / "check_homeward_math.cjs"
+
+    def audit(html: str, status: int):
+        path.write_text(html, encoding="utf-8")
+        result = subprocess.run(
+            [node, str(checker), "--all-cues", str(path)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert result.returncode == status, result.stdout + result.stderr
+        return json.loads(result.stdout)
+
+    return audit
+
+
+def test_model_audit_checks_all_steps_and_rejects_changed_evidence(
+    dashboard: Any, page: str, audit_page: Callable[[str, int], dict[str, Any]]
+) -> None:
+    good = audit_page(page, 0)
+    assert good["ok"] and good["overall"]["frames"] == 48
+    assert good["overall"]["environment_observations"] == 48
+    assert good["overall"]["environment_moves"] == 47
+    stats = good["overall"]
+    assert stats["supported_cues"] + stats["zero_evidence_cues"] == 12 * 48
+    assert stats["zero_evidence_cues"] >= 3
+    assert good["overall"]["agent_zero_likelihood_at_true_cell"] == 0
+    assert (
+        good["sets"][0]["dashboard_sha256"] == hashlib.sha256(page.encode()).hexdigest()
+    )
+    data = embedded(page)
+    data["steps"]["free_energy"][32] += 0.1
+    bad = audit_page(dashboard.render_html(data), 1)
+    assert not bad["ok"] and "step 32" in bad["context"]
+    assert "freeEnergy" in bad["error"]
+
+    data = embedded(page)
+    # The first observation and move are possible from both cells.
+    # Only cell 0 agrees with the recorded H3 start.
+    data["steps"]["true_state"][0] = 1
+    bad = audit_page(dashboard.render_html(data), 1)
+    assert "inconsistent starting cell" in bad["error"]
+    data["steps"]["true_state"][0] = -1
+    bad = audit_page(dashboard.render_html(data), 1)
+    assert "invalid true state" in bad["error"] and "step 0" in bad["context"]
+
+
+def test_model_audit_checks_the_process_even_when_the_agent_disagrees(
+    audit_page: Callable[[str, int], dict[str, Any]],
+    dashboard: Any,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Run two real pairs, then alter the law used only by the environment."""
+    monkeypatch.syspath_prepend(str(EXAMPLE))
+    experiment = load_example("homeward_experiment", "dashboard_audit_experiment")
+    results = load_example("homeward_results", "dashboard_audit_results")
+    design = experiment.validate_design(
+        {
+            "schema_version": "geo-infer-act/homeward-experiment/1",
+            "models": [
+                {"name": "reference", "preset": "reference"},
+                {"name": "weak", "preset": "uninformative_odor"},
+            ],
+            "cases": [
+                {"name": "matched", "agent": "reference", "process": "reference"},
+                {"name": "mismatch", "agent": "reference", "process": "weak"},
+            ],
+            "run": {"steps": 27, "seeds": [0], "agent_seed": 0},
+        }
+    )
+    root = tmp_path / "pairs"
+    experiment.run_experiment(design, root)
+    original = results.build_results(root).read_text(encoding="utf-8")
+    good = audit_page(original, 0)
+    for stats in (good["overall"], good["sets"][0]):
+        assert stats["environment_observations"] == 54
+        assert stats["environment_moves"] == 52
+        assert stats["agent_zero_likelihood_at_true_cell"] == 4
+        assert stats["tied_priors"] == 1 and stats["tied_posteriors"] == 3
+
+    data = embedded(original)
+    steps = data["experiments"][1]["steps"]
+    agent = data["models"]["reference"]["values"]
+    world = data["models"]["weak"]["values"]
+    cell, cue = steps["true_state"][19], steps["observation"][19]
+    assert agent["A"][cue][cell] == 0 and world["A"][cue][cell] > 0
+
+    # Keep the column normalized but rule out the observed cue at the true cell.
+    world["A"][0][cell] += world["A"][cue][cell]
+    world["A"][cue][cell] = 0
+    bad = audit_page(dashboard.render_html(data), 1)
+    assert "zero support under environment A" in bad["error"]
+    assert "run 1 step 19" in bad["context"]
+
+    # Remove the first realized transition from the environment, preserving unit mass.
+    data = embedded(original)
+    movement = data["models"]["weak"]["values"]["B"]
+    origin, destination = steps["true_state"][:2]
+    action = steps["action"][0]
+    alternative = (destination + 1) % len(movement)
+    movement[alternative][origin][action] += movement[destination][origin][action]
+    movement[destination][origin][action] = 0
+    bad = audit_page(dashboard.render_html(data), 1)
+    assert "zero support under environment B" in bad["error"]
+    assert "run 1 step 1" in bad["context"]
+
+    # Even an unused action slice and an unseen cell must form valid laws.
+    data = embedded(original)
+    world = data["models"]["weak"]["values"]
+    world["B"][-1][-1].pop()
+    assert "environment B entry" in audit_page(dashboard.render_html(data), 1)["error"]
+    data = embedded(original)
+    data["models"]["weak"]["values"]["A"][0][-1] += 1 / 64
+    assert "environment A column" in audit_page(dashboard.render_html(data), 1)["error"]

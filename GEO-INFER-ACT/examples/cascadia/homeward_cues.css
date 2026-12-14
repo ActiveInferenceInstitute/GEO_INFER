@@ -1,0 +1,199 @@
+/* Water × odor choices and probability comparisons share the dashboard's theme. */
+.cue-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cue-intro {
+  margin: 8px 0 20px;
+  color: var(--ink-2);
+}
+.cue-layout,
+.cue-plots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 52px);
+  align-items: start;
+  border-top: 1px solid var(--line);
+  padding: 22px 0 14px;
+}
+.cue-layout .hint,
+.cue-plots .hint {
+  font-size: 14px;
+  margin: 7px 0 10px;
+  line-height: 1.45;
+}
+#cue-choices,
+#cue-summary {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  table-layout: fixed;
+}
+#cue-choices th,
+#cue-summary th {
+  font: 600 14px var(--font);
+  color: var(--ink-2);
+}
+#cue-choices th {
+  text-align: center;
+  padding: 5px 0;
+}
+#cue-choices tr th:first-child {
+  text-align: left;
+  width: 18%;
+}
+#cue-choices tbody th::first-letter,
+#cue-choices thead th::first-letter,
+.cue-pair strong::first-letter {
+  text-transform: uppercase;
+}
+#cue-choices td {
+  padding: 3px;
+}
+#cue-choices button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  justify-content: center;
+  align-items: center;
+  min-height: 55px;
+  width: 100%;
+  padding: 6px 1px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--surface-2);
+}
+#cue-choices button strong {
+  font-size: 15px;
+}
+#cue-choices button span {
+  font: 500 12px var(--font);
+}
+#cue-choices button.unsupported {
+  border-style: dashed;
+  background: var(--surface);
+  color: var(--ink-3);
+}
+#cue-choices button.observed {
+  color: var(--good);
+  border: 2px solid var(--good);
+}
+#cue-choices button[aria-pressed='true'] {
+  background: var(--active);
+  color: white;
+  border-color: var(--active);
+}
+#cue-choices button:hover {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+#cue-summary tr {
+  border-bottom: 1px solid var(--line);
+}
+#cue-summary th:first-child {
+  width: 40%;
+  text-align: left;
+}
+#cue-summary th,
+#cue-summary td {
+  padding: 10px 4px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+#cue-summary td:nth-child(3) {
+  color: var(--good);
+  font-weight: bold;
+  background: var(--surface-2);
+}
+#cue-summary td {
+  font-size: 15px;
+}
+.cue-verdict {
+  font: 19px/1.4 var(--book);
+  margin: 9px 0;
+}
+.cue-result em {
+  color: var(--good);
+}
+.cue-pair {
+  margin: 14px 0;
+}
+.cue-pair > strong {
+  display: block;
+  font: 600 15px var(--font);
+  margin-bottom: 4px;
+}
+.cue-stripe {
+  display: grid;
+  grid-template-columns: 72px 1fr 96px;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  padding-block: 2px;
+}
+.cue-stripe b {
+  text-align: right;
+  font-weight: 500;
+}
+.cue-track {
+  display: block;
+  height: 10px;
+  background: var(--surface-2);
+  border-radius: 2px;
+}
+.cue-track i {
+  display: block;
+  height: 100%;
+  background: var(--sea);
+  border-radius: 2px;
+}
+.hypothesis .cue-track i {
+  background: var(--good);
+}
+#model-pane .model-tabs {
+  display: flex;
+  flex-wrap: wrap;
+}
+@media (max-width: 920px) {
+  .cue-layout,
+  .cue-plots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 540px) {
+  #model-pane .model-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 0;
+  }
+  .model-tabs a:last-child {
+    grid-column: 1/-1;
+  }
+  #cue-choices th,
+  #cue-summary td,
+  #cue-summary th {
+    font-size: 12px;
+  }
+  #cue-choices tr th:first-child {
+    width: 19%;
+  }
+  #cue-choices td {
+    padding: 2px;
+  }
+  #cue-choices button strong {
+    font-size: clamp(10px, 2.85vw, 14px);
+    overflow-wrap: anywhere;
+  }
+  #cue-choices button span {
+    font-size: clamp(10px, 2.65vw, 12px);
+  }
+  .cue-stripe {
+    font-size: 13px;
+    grid-template-columns: 61px 1fr 77px;
+    gap: 6px;
+  }
+}

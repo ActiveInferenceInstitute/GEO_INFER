@@ -1,0 +1,96 @@
+{
+  "schema_version": "geo-infer-act/homeward-study/1",
+  "models": [
+    {
+      "name": "reference",
+      "preset": "reference"
+    },
+    {
+      "name": "weak_odor",
+      "preset": "uninformative_odor"
+    },
+    {
+      "name": "uniform_habit",
+      "preset": "uniform_habit"
+    },
+    {
+      "name": "no_upstream",
+      "preset": "custom",
+      "parameters": {
+        "upstream_move": "0",
+        "turn_move": "0"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "matched_reference",
+      "agent": "reference",
+      "process": "reference"
+    },
+    {
+      "name": "matched_weak_odor",
+      "agent": "weak_odor",
+      "process": "weak_odor"
+    },
+    {
+      "name": "weak_agent_reference_process",
+      "agent": "weak_odor",
+      "process": "reference"
+    },
+    {
+      "name": "reference_agent_weak_process",
+      "agent": "reference",
+      "process": "weak_odor"
+    },
+    {
+      "name": "uniform_habit_agent",
+      "agent": "uniform_habit",
+      "process": "reference"
+    },
+    {
+      "name": "no_upstream_environment",
+      "agent": "reference",
+      "process": "no_upstream"
+    }
+  ],
+  "run": {
+    "steps": 48,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+    ],
+    "agent_seed": 0
+  },
+  "batch_size": 16
+}

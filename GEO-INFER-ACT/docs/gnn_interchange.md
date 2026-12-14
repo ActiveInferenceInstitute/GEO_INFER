@@ -156,7 +156,7 @@ v1 Markdown, exports it through GNN's strict `gnn.export.geo_infer` with
 same artifact is the input of a Lean 4 instance in the fep_lean checkout.
 
 The committed export comes from the GNN release pinned in
-`.github/gnn-pair.json`, v6.0.0 at `574a43ed25670d52e1e6c0a8418ab25cb2f47041`.
+`.github/gnn-pair.json`, v2026.12.12 at `2bb42d5b8acc5ccb20709aa83c9f7832933bbfd5`.
 Each run compares the export record with that pin and stores the verdict as
 `gnn_pin` in `run_manifest.json`, and `--refresh-fixtures` is refused from any
 other revision or from a checkout with uncommitted source changes. The check

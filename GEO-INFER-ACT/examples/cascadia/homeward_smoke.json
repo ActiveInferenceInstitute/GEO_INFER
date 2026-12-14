@@ -1,0 +1,36 @@
+{
+  "schema_version": "geo-infer-act/homeward-experiment/1",
+  "models": [
+    {
+      "name": "reference",
+      "preset": "reference"
+    },
+    {
+      "name": "no_upstream",
+      "preset": "custom",
+      "parameters": {
+        "upstream_move": "0",
+        "turn_move": "0"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "matched_reference",
+      "agent": "reference",
+      "process": "reference"
+    },
+    {
+      "name": "no_upstream_environment",
+      "agent": "reference",
+      "process": "no_upstream"
+    }
+  ],
+  "run": {
+    "steps": 4,
+    "seeds": [
+      7
+    ],
+    "agent_seed": 0
+  }
+}

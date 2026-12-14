@@ -163,6 +163,15 @@ agent's prior belief. The simulated fish starts in the sea cell
 1/2, 1/4)`, biased toward upstream migration. How C and E enter the inference is
 in [06](06-active-inference-in-homeward.md).
 
+## Changing assumptions in Experiment
+
+[Experiment](11-extending-and-experiments.md) keeps this geometry and the
+initial state fixed. Habitat and odor likelihood rows affect A. The four
+movement probabilities affect B. Odor and home preferences affect C, and the
+four habit weights affect E. Keep the two model roles separate. The simulated
+world samples from its A and B, while the agent scores policies with its own
+arrays. Changing only the process's preferences cannot directly move the fish.
+
 ## Check it yourself
 
 The example runs in about a second from any directory, in the repository's
@@ -303,6 +312,21 @@ assert C_hand == C.tolist()
 assert [float(x) for x in D_hand] == D.tolist() and [float(x) for x in E_hand] == E.tolist()
 print("A, B, C, D and E rebuilt from the rules equal the committed artifact exactly")
 ```
+
+## Read the arrays in the dashboard
+
+On **Model → Matrices**, open A at step 0 and move right from cell 0 to
+cell 1. The same observation has a different probability. Switch to B and
+choose upstream. Read down a column to find all possible destinations from a
+single origin. Switch to E to compare the prior weights over actions with
+the calculated policy probabilities. The model uses column-stochastic A
+and B. Summing across a row generally gives no probability law.
+
+Select row 4 of A, then **Try cue 4**. At step 0 the two possible
+locations contribute equally, although their likelihoods differ. The
+[worked example](06-active-inference-in-homeward.md#change-only-the-first-cue)
+shows why. The preview always uses the agent's likelihoods. A separate
+environment model can generate cues the agent did not expect at that cell.
 
 ## Where this lives
 

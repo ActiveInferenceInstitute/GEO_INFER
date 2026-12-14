@@ -55,7 +55,7 @@ for the unrounded measurements.
   H3 4.5.0, Pydantic 2.11.7.
 
 These GNN and runtime identities describe this edition. The reference
-example's committed fixtures were later re-exported from GNN v6.0.0 (see
+example's committed fixtures were later re-exported from GNN v2026.12.12 (see
 [the pinned GNN release](cascadia_river_homing.md#the-pinned-gnn-release));
 the retained editions are not re-exported. The
 [results dashboard](cascadia_dashboard.md) shows this edition's summary as

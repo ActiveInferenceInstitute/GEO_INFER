@@ -135,8 +135,8 @@ green local gate is never read as a green CI:
 The `gnn` arm mirrors the required fleet check, not a new contract:
 
 - Pin file: `.github/gnn-pair.json`, schema `gnn-importer-pin/v1`.
-- Pin: `ActiveInferenceInstitute/Generalized_Notation_Notation` at `v6.0.0`,
-  revision `574a43ed25670d52e1e6c0a8418ab25cb2f47041`.
+- Pin: `ActiveInferenceInstitute/Generalized_Notation_Notation` at `v2026.12.12`,
+  revision `2bb42d5b8acc5ccb20709aa83c9f7832933bbfd5`.
 - Reader: `python -m gnn.importers check --repo . --require-pointer
   --workflow .github/workflows/gnn-interchange.yml --job interchange`, run by
   the pinned checkout's interpreter. It is the estate's single pin reader: the
