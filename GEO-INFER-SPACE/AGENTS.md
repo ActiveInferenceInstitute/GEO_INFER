@@ -51,6 +51,9 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module SPACE
 
 ## Current Nested H3 Contracts
 
+- Reproduce the [cell and center check](../README.md#quick-start) after
+  changing point indexing. Compare cell identity at the same resolution.
+  Keep a separate assertion for coordinate order when reading GeoJSON.
 - Default H3 dispatch loads only H3. SRAI initializes on an explicit request,
   default selection, or full backend inspection. Missing SRAI is reported by
   its interface; broken installed dependencies propagate when it is loaded.

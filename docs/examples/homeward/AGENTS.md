@@ -41,6 +41,14 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
 ```
 
 
+## Editing this documentation hub
+
+The root generator `GEO-INFER-TEST/rewrite_readme_agents.py` renders this
+README from `REPOSITORY_DOC_HUBS` and these instructions from
+`module_agent_notes`. Edit the generator, regenerate from the repository
+root and inspect the affected pages. Validate both the links and the
+generated output with `uv run --frozen python scripts/gate.py docs`.
+
 ## Integration Notes
 
 - Update this AGENTS.md and the sibling README.md when commands, exports, dependencies, or generated outputs change.

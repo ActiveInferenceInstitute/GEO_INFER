@@ -25,10 +25,10 @@ and commercial applications. Developed by the
 | Analyze places and regional indicators | PLACE, SPACE, domain modules | [PLACE documentation](../GEO-INFER-PLACE/README.md) |
 | Compose applications and agents | EXAMPLES, API, APP, AGENT | [Integration guide](../GEO-INFER-INTRA/docs/integration/index.md) |
 
-Agent automation: [script, CLI, MCP and skills](../GEO-INFER-INTRA/docs/integration/agent_interfaces.md)
-share discovery and execution across all 45 modules. After a full
-workspace sync, use `uv run --frozen geo-infer modules` and
-`uv run --frozen geo-infer catalog SPACE`.
+Use the [agent interfaces](../GEO-INFER-INTRA/docs/integration/agent_interfaces.md)
+to discover modules and inspect callable signatures. The
+[workflow guide](../docs/guides/README.md) shows how to check the
+installed SPACE implementation before using it in an automated analysis.
 
 Companion releases: [GNN 5.0.1](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/releases/tag/v5.0.1)
 and [FEP_Formal 2.1.0](https://github.com/ActiveInferenceInstitute/fep_formal/releases/tag/v2.1.0).
@@ -45,17 +45,24 @@ the repository and start with one workspace package:
 ```bash
 git clone https://github.com/ActiveInferenceInstitute/GEO_INFER.git
 cd GEO_INFER
-uv sync --package geo-infer-space
-uv run --package geo-infer-space python - <<'PY'
+uv sync --locked --package geo-infer-space
+uv run --frozen --package geo-infer-space python - <<'PY'
 from geo_infer_space import cell_to_latlng, latlng_to_cell
 
 cell = latlng_to_cell(41.7558, -124.2026, resolution=9)  # Crescent City, CA
-print(cell)
-print(cell_to_latlng(cell))  # Cell center as (latitude, longitude)
+center = cell_to_latlng(cell)
+print(cell, center)
+assert latlng_to_cell(*center, resolution=9) == cell
 PY
 ```
 
-Coordinates are WGS84 degrees, in latitude/longitude order. Continue with the
+For this WGS84 point the H3 cell is `89281ca1d23ffff`. Its center is
+approximately `(41.755154, -124.201502)`. Indexing the center at the same
+resolution must return the same cell. The center is a representative point
+for the whole cell, so it can differ from the input observation.
+
+The example takes latitude first. Reverse a GeoJSON longitude/latitude
+pair before passing it to `latlng_to_cell`. Continue with the
 [SPACE → ACT walkthrough](../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
 to attach beliefs, actions, and free-energy terms to a cell. For cross-module
 development, use the [full workspace profile](#choose-an-installation-profile).
