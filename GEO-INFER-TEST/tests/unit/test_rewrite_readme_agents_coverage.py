@@ -189,3 +189,17 @@ def test_portable_skill_exceptions_require_a_verified_export(tmp_path, variant):
         (root / "README.md").unlink()
     with pytest.raises(module.CoverageError):
         module.portable_skill_directories(tmp_path)
+
+
+def test_generated_guides_route_to_their_owners() -> None:
+    """Generated signposts must tell contributors where changes will persist."""
+    module = load_rewriter_module()
+    for directory in ("docs", "docs/guides", "docs/development"):
+        page = module.render_agents(
+            module.REPO_ROOT / directory / "AGENTS.md", None, {}
+        )
+        assert "REPOSITORY_DOC_HUBS" in page
+        assert "scripts/gate.py docs" in page
+    text = module.render_root_agents({})
+    assert "render_root_agents" in text
+    assert "render_root_readme" in text
