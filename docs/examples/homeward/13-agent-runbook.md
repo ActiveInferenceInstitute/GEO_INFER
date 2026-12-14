@@ -21,10 +21,10 @@ matrices and calculations, compare recorded journeys and save a design.
 
 ## Choose the right edition
 
-For a fresh install, use the public Homeward topic linked at the top of the
-prompt. It contains **Model → Try a cue** and the local experiment app. For
+For a fresh install, use the public prompt linked at the top of
+`AGENT_PROMPT.md`. It contains **Model → Try a cue** and the local experiment app. For
 a supplied source kit, give the agent the absolute bundle path and its source
-guide. You can also name a checkout. The agent records its SHA and reuses its
+guide if you have it. You can also name a checkout. The agent records its SHA and reuses its
 source files in place.
 
 ## What the agent checks
