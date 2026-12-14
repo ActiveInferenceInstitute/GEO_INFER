@@ -31,14 +31,13 @@ source files in place.
 
 ## What the agent checks
 
-| Step | Evidence to look for |
-|---|---|
-| 1. Machine and source | Git, curl, disk space, package access, the selected SHA and the updated dashboard files. |
-| 2. Environment | The pinned uv version and a locked install in the new setup directory. |
-| 3. Reference | Seven recorded stages, exit 0 and a saved, bound report. |
-| 4. Dashboard | Matching HTTP and offline files. The open cue preview shows the leading action change at step 26. |
-| 5. Full setup | The pinned exporter reproduces the artifact. Two journeys pass delivery and replay checks and open in the app. |
-| 6. Report | Verified URLs, the offline file, source SHA, any failures and commands to restart the services. |
+| Phase | Evidence to look for |
+| --- | --- |
+| Source | The selected SHA, dashboard files, and an install directory outside existing checkouts. |
+| Install | The pinned uv version and a locked sync into the isolated environment. |
+| Open the dashboard | Seven passing stages, a bound report, matching HTTP and offline bytes, and the change in leading action at step 26. |
+| Open the experiment app | The pinned exporter and a verified replay of two journeys and eight observations. |
+| Report | Verified URLs, the offline file, source SHA, any failures and commands to restart the services. |
 
 The prompt installs the `examples` and `gnn` extras from the lockfile. The
 first supplies Pydantic for designs. The second supplies the time module
@@ -151,8 +150,8 @@ C=GEO-INFER-ACT/examples/cascadia
 
 Read the new URLs from the two READY messages. The app serves an additional
 session credential, so the byte comparison applies only to the read-only
-URL. Use Ctrl-C in each server’s own terminal to stop it. Keep the setup
-directory if you plan to restart.
+URL. Use Ctrl-C in each server’s own terminal, or send SIGTERM to a confirmed
+server PID for a detached launch. Keep the setup directory for restarts.
 
 ## Recover from a failed step
 
