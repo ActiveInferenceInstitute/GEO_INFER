@@ -35,6 +35,14 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module EXAMPLES
 ```
 
 
+## Check example requirements
+
+When a workspace version changes, compare the GEO-INFER constraints in
+`requirements.txt` with the sibling package metadata. Run
+`uv run python -m pytest GEO-INFER-EXAMPLES/tests/unit/test_module_extras.py -k area_study`
+from the root. The check covers the local module versions. Validate third-party
+services separately before using the optional streaming tools.
+
 ## Integration Notes
 
 - Update this AGENTS.md and the sibling README.md when commands, exports, dependencies, or generated outputs change.

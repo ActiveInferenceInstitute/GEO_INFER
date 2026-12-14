@@ -1,19 +1,19 @@
 # Core GEO-INFER modules
-geo-infer-space>=1.0.0
-geo-infer-data>=1.0.0
-geo-infer-place>=1.0.0
-geo-infer-pep>=1.0.0
-geo-infer-iot>=1.0.0
-geo-infer-bio>=1.0.0
-geo-infer-health>=1.0.0
-geo-infer-api>=1.0.0
-geo-infer-time>=1.0.0
-geo-infer-ag>=1.0.0
-geo-infer-econ>=1.0.0
-geo-infer-risk>=1.0.0
-geo-infer-norms>=1.0.0
-geo-infer-sim>=1.0.0
-geo-infer-app>=1.0.0
+geo-infer-space~=0.5.1
+geo-infer-data~=0.5.1
+geo-infer-place~=0.5.1
+geo-infer-pep~=0.5.1
+geo-infer-iot~=0.5.1
+geo-infer-bio~=0.5.1
+geo-infer-health~=0.5.1
+geo-infer-api~=0.5.1
+geo-infer-time~=0.5.1
+geo-infer-ag~=0.5.1
+geo-infer-econ~=0.5.1
+geo-infer-risk~=0.5.1
+geo-infer-norms~=0.5.1
+geo-infer-sim~=0.5.1
+geo-infer-app~=0.5.1
 
 # Spatial analysis and H3
 h3>=4.5.0,<5

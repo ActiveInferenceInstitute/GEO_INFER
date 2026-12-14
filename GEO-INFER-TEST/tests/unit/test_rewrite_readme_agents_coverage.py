@@ -142,3 +142,64 @@ def test_gate_skips_directories_ignored_by_git(tmp_path):
 def test_repository_coverage_is_current():
     rewriter = load_rewriter_module()
     assert rewriter.coverage_gaps(REPO_ROOT) == []
+
+
+def test_documentation_hub_preserves_spatial_assumptions_guide() -> None:
+    """A rebuild must retain both routes from the guide into the manuscript."""
+    module = load_rewriter_module()
+    text = module.render_readme(module.REPO_ROOT / "docs" / "README.md", None, {})
+    assert "[methods](manuscript/03_methods.md)" in text
+    assert "[module catalogue](manuscript/S02_module_catalog.md)" in text
+
+
+def test_portable_skills_keep_curated_guides_and_manifest_coverage():
+    module = load_rewriter_module()
+    readmes, agents = module.repository_doc_files()
+    assert REPO_ROOT / "skills/README.md" not in readmes
+    assert REPO_ROOT / "skills/AGENTS.md" not in agents
+    covered = module.portable_skill_directories(REPO_ROOT)
+    assert Path("skills/aii-run-spatial-inference/references") in covered
+    assert Path("skills") not in covered
+    assert Path("skills/unmanaged") not in covered
+    assert Path("src/skills") not in covered
+
+
+@pytest.mark.parametrize(
+    "variant", ["missing", "tampered", "extra", "symlink", "manifest", "guide"]
+)
+def test_portable_skill_exceptions_require_a_verified_export(tmp_path, variant):
+    import shutil
+
+    module = load_rewriter_module()
+    root = tmp_path / "skills"
+    shutil.copytree(REPO_ROOT / "skills", root)
+    member = root / "aii-discrete-perception/references/shaded-disc.md"
+    if variant == "missing":
+        member.unlink()
+    elif variant == "tampered":
+        member.write_text("changed")
+    elif variant == "extra":
+        (member.parent / "extra.md").write_text("new")
+    elif variant == "symlink":
+        saved = member.rename(tmp_path / "saved")
+        member.symlink_to(saved)
+    elif variant == "manifest":
+        (root / ".aii-skills-install.json").write_text("{}")
+    elif variant == "guide":
+        (root / "README.md").unlink()
+    with pytest.raises(module.CoverageError):
+        module.portable_skill_directories(tmp_path)
+
+
+def test_generated_guides_route_to_their_owners() -> None:
+    """Generated signposts must tell contributors where changes will persist."""
+    module = load_rewriter_module()
+    for directory in ("docs", "docs/guides", "docs/development"):
+        page = module.render_agents(
+            module.REPO_ROOT / directory / "AGENTS.md", None, {}
+        )
+        assert "REPOSITORY_DOC_HUBS" in page
+        assert "scripts/gate.py docs" in page
+    text = module.render_root_agents({})
+    assert "render_root_agents" in text
+    assert "render_root_readme" in text

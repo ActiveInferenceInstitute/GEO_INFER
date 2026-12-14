@@ -13,6 +13,8 @@ import json
 import tomllib
 from pathlib import Path
 
+from packaging.requirements import Requirement
+
 from geo_infer_examples.orchestration import MODULE_EXTRAS, run_module_orchestrator
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -66,3 +68,22 @@ def test_missing_dependency_hint_uses_verified_extra() -> None:
     assert rc == 2
     payload = json.loads(buf.getvalue())
     assert payload["requires"] == "geo-infer-marine"
+
+
+def test_area_study_accepts_workspace_versions() -> None:
+    """The example must resolve against the sibling modules at this checkout."""
+    root = _REPO_ROOT / "GEO-INFER-EXAMPLES" / "examples" / "area_study"
+    specs = [
+        Requirement(line.partition("#")[0].strip())
+        for line in (root / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        if line.strip().lower().startswith("geo-infer-")
+    ]
+    assert specs and len({spec.name.lower() for spec in specs}) == len(specs)
+    incompatible = []
+    for spec in specs:
+        path = _REPO_ROOT / spec.name.upper() / "pyproject.toml"
+        project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
+        assert spec.name.lower() == project["name"]
+        if project["version"] not in spec.specifier:
+            incompatible.append(f"{spec} excludes {project['version']}")
+    assert not incompatible, incompatible

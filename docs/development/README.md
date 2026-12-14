@@ -1,5 +1,23 @@
 # GEO-INFER development and release
 
+## Change a generated guide
+
+Both repository landing pages, module signposts and this guide are generated.
+Edit the [generator](../../GEO-INFER-TEST/rewrite_readme_agents.py) or the
+owning module's source metadata. From a synchronized workspace, run
+
+```bash
+uv run --frozen python GEO-INFER-TEST/rewrite_readme_agents.py
+git diff --stat
+uv run --frozen python GEO-INFER-TEST/rewrite_readme_agents.py --check
+```
+
+Inspect the full diff before staging. The check detects missing directory
+guides and drift. Run the documentation gate below to test the wider set of
+links and examples, then follow the [source and manuscript workflow](../../AGENTS.md#modular-hygiene-contract).
+
+## Contributor references
+
 - [Set up the workspace and choose the module that owns a change](../../GEO-INFER-INTRA/docs/developer_guide/index.md)
 - [Read the contribution requirements](../../CONTRIBUTING.md)
 - [Use the test and release harness](../../GEO-INFER-TEST/docs/index.md)

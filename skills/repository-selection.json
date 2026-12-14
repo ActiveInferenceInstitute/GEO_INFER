@@ -1,0 +1,65 @@
+{
+  "host_baseline": "03037df956b9600fe63195fd0fc279a04577dca3",
+  "host_repository": "ActiveInferenceInstitute/GEO_INFER",
+  "schema": "aii-host-skill-bundle/v1",
+  "selected_ids": [
+    "aii-discrete-perception",
+    "aii-run-spatial-inference",
+    "aii-validate-gnn"
+  ],
+  "selection": {
+    "direct_skills": [
+      "aii-run-spatial-inference",
+      "aii-validate-gnn"
+    ],
+    "prerequisite_skills": [
+      "aii-discrete-perception"
+    ],
+    "repository": "ActiveInferenceInstitute/GEO_INFER",
+    "revision": "c105c88f22e72c63eaaf9d9a08befb03a2064151",
+    "routes": [
+      {
+        "qualification": "reference",
+        "revision": "c105c88f22e72c63eaaf9d9a08befb03a2064151",
+        "route_id": "geo-gnn-interoperability",
+        "run_ids": [],
+        "runtime": "local",
+        "skills": [
+          "aii-run-spatial-inference",
+          "aii-validate-gnn"
+        ],
+        "url": "https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/c105c88f22e72c63eaaf9d9a08befb03a2064151/docs/guides/gnn-interoperability.md"
+      },
+      {
+        "qualification": "pass",
+        "revision": "c105c88f22e72c63eaaf9d9a08befb03a2064151",
+        "route_id": "geo-h3-free-energy",
+        "run_ids": [
+          "geo-public-quickstart"
+        ],
+        "runtime": "local",
+        "skills": [
+          "aii-run-spatial-inference"
+        ],
+        "url": "https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/c105c88f22e72c63eaaf9d9a08befb03a2064151/GEO-INFER-INTRA/docs/getting_started/first_analysis.md"
+      },
+      {
+        "qualification": "reference",
+        "revision": "c105c88f22e72c63eaaf9d9a08befb03a2064151",
+        "route_id": "repo-982865943",
+        "run_ids": [],
+        "runtime": null,
+        "skills": [
+          "aii-run-spatial-inference",
+          "aii-validate-gnn"
+        ],
+        "url": "https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/c105c88f22e72c63eaaf9d9a08befb03a2064151/docs/guides/gnn-interoperability.md"
+      }
+    ],
+    "url": "https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/c105c88f22e72c63eaaf9d9a08befb03a2064151/docs/guides/gnn-interoperability.md"
+  },
+  "skills_source": {
+    "commit": "bf2042e70430b9ec5787559c7fca26b87d3c15aa",
+    "repository": "ActiveInferenceInstitute/aii-active-inference-skills"
+  }
+}

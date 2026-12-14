@@ -48,6 +48,8 @@ dependencies = [
 
 [project.optional-dependencies]
 examples = ["pydantic>=2.0,<3"]
+# Direct NUTS has no Bayeux or TensorFlow Probability import requirement.
+numpyro = ["jax>=0.4.38", "numpyro>=0.19.0"]
 backends = [
     "torch>=1.9.0",
     "pyro-ppl>=1.7.0",
