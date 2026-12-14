@@ -7,26 +7,31 @@ If the agent can fetch a URL, you can paste this sentence instead.
 
 The prompt installs the locked dependencies, opens the verified offline-capable
 replay, and sets up the optional local experiment app. Add **reference only**
-for the replay alone.
+for the replay alone. Contributor changes use the
+[local Homeward gate](../../../docs/examples/homeward/09-verification-and-tests.md#qualify-a-homeward-change).
 
 ````text
 Install Homeward, run the reference simulation and open the updated dashboard
 on this machine. Execute the steps yourself. Default to full setup. If I say
 "reference only", skip step 5. Preserve existing checkouts, environments and
-runs. Keep services on loopback. Do not commit, push or publish anything.
+runs. Use the local checks below as the verification for this install. Keep
+services on loopback. Do not commit, push or publish anything.
 
-1. On macOS or Linux (including WSL), check Git, curl, free space and access
-   to GitHub and the Python package indexes. uv provisions Python. ffmpeg
-   with H.264 is optional for video. Use one fresh writable directory.
+1. Use a Bash-compatible shell on macOS or Linux (including WSL). Check
+   Git, curl, free space and access to GitHub and the Python package indexes.
+   uv provisions Python. ffmpeg with H.264 is optional for video. Use one
+   fresh writable directory.
    HOMEWARD_WORK=$(mktemp -d "$PWD/homeward-setup.XXXXXXXX")
    Save its absolute path. If this folder is unsuitable, create the same
    fresh directory under another writable workspace and use it throughout.
 
-   Use the checkout I explicitly supplied, if any, and leave its branch
-   and files as they are. Otherwise run:
+   If I supply a checkout, change into its repository root and use it in
+   place. If I request different source bytes, select them in a fresh clone
+   so the supplied checkout stays available. For a normal fresh install run:
    git clone --depth 1 --branch main https://github.com/ActiveInferenceInstitute/GEO_INFER.git "$HOMEWARD_WORK/geo_infer"
    cd "$HOMEWARD_WORK/geo_infer"
-   If I supply a revision, select it in this fresh clone and verify HEAD.
+   If I supply a revision, fetch it explicitly when the shallow clone lacks
+   it. Detach at the fetched revision and verify HEAD before continuing.
    If I supply Homeward-GEO.bundle, restore it in the fresh clone. Set BUNDLE
    to the absolute file path. Run git bundle list-heads "$BUNDLE" and use the
    Homeward ref it lists. If git bundle verify reports a prerequisite commit
@@ -47,15 +52,17 @@ runs. Keep services on loopback. Do not commit, push or publish anything.
    including PATH and UV_PROJECT_ENVIRONMENT, across terminal calls.
    LAB="$HOMEWARD_WORK/lab"
    mkdir -p "$LAB"
+   unset VIRTUAL_ENV UV_PROJECT UV_WORKING_DIRECTORY
    export UV_PROJECT_ENVIRONMENT="$LAB/venv"
-   Check the exact version in the selected checkout's uv.toml. This
-   Homeward edition requires uv 0.13.7. If that version is already available,
-   use it. Otherwise install it under LAB:
+   Read required-version from the selected checkout's uv.toml. For this
+   edition, use uv 0.13.7. If uv is missing or its version differs,
+   install the pinned release under LAB:
    curl --retry 2 -fLsS https://astral.sh/uv/0.13.7/install.sh -o "$LAB/uv-install.sh"
    UV_UNMANAGED_INSTALL="$LAB/bin" sh "$LAB/uv-install.sh"
    export PATH="$LAB/bin:$PATH"
-   If a supplied checkout pins a different uv version, use its matching
-   official installer. Check the version before installing.
+   hash -r
+   If a supplied checkout pins a different version, substitute it in the
+   installer URL. Require the pinned version in uv --version before sync.
    uv --version
    uv sync --locked --package geo-infer-act --extra examples --extra gnn
    PYTHON="$LAB/venv/bin/python"
@@ -89,8 +96,9 @@ runs. Keep services on loopback. Do not commit, push or publish anything.
    grep -o homeward-dashboard-schema "$LAB/served.html" | wc -l
    cmp "$LAB/reference/dashboard.html" "$LAB/served.html"
 
-   Open URL with #whatif/26/6 in the visible browser. Confirm the page
-   shows step 26 and a change from upstream to downstream. Leave this tab
+   Open URL with #whatif/26/6 in the visible browser. Confirm the selected
+   step is 26 and **Try a cue** shows the leading action change from
+   upstream to downstream. Return the exact URL with the fragment. Leave this tab
    open, using the browser tool's keep-open action if available. If the
    browser tool is unavailable, use the installed desktop opener, such
    as open on macOS or xdg-open on Linux, with the same complete URL.
@@ -114,9 +122,9 @@ runs. Keep services on loopback. Do not commit, push or publish anything.
 
    Start the local app in a second persistent terminal from REPO.
    "$PYTHON" -u "$C/homeward.py" app --reference "$LAB/reference" --tools "$LAB/tools" --output "$LAB/jobs" --include "$LAB/smoke" --port 0
-   Read the app's own READY URL and check HTTP 200 with curl, without saving
-   its session-specific HTML. Open that URL with #experiment and verify the
-   custom controls and the two-journey result. Leave the read-only tab open.
+   Read the app's own READY URL and check HTTP 200 with curl, discarding
+   the session-specific response body. Open that URL with #experiment and
+   verify the custom controls and the two-journey result. Leave the read-only tab open.
    If exporter, experiment or app setup fails, preserve the reference
    dashboard and clearly describe which part of full setup remains incomplete.
 

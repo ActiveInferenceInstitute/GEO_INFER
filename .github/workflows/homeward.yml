@@ -1,16 +1,7 @@
 name: Homeward reference and browser qualification
 
+# Manual repeat of the ordinary local merge gate.
 on:
-  pull_request:
-    paths:
-      - "GEO-INFER-ACT/examples/cascadia/**"
-      - "GEO-INFER-ACT/src/**"
-      - "GEO-INFER-ACT/tests/integration/test_homeward*.py"
-      - "GEO-INFER-ACT/tests/integration/test_cascadia*.py"
-      - "uv.lock"
-      - "uv.toml"
-      - ".github/gnn-pair.json"
-      - ".github/workflows/homeward.yml"
   workflow_dispatch:
 
 permissions:
@@ -24,10 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-    env:
-      OMP_NUM_THREADS: "1"
-      OPENBLAS_NUM_THREADS: "1"
-      C: GEO-INFER-ACT/examples/cascadia
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,42 +22,8 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.13.7"
-      - name: Install the reference and browser environments separately
-        run: |
-          uv sync --locked --package geo-infer-act --extra examples --extra gnn
-          uv run --no-project --with playwright==1.62.0 python -m playwright install --with-deps chromium firefox webkit
-      - name: Check paired studies, offline evidence and the pinned custom exporter
-        run: |
-          uv sync --locked --package geo-infer-act --extra examples --extra gnn --extra dev --extra integrations
-          .venv/bin/python -m pytest -q -o addopts= GEO-INFER-ACT/tests/integration/test_{cascadia,homeward}*.py
-          .venv/bin/python "$C/homeward.py" prepare-gnn
-          .venv/bin/python -c 'import json,os,pathlib; d=json.loads((pathlib.Path(os.environ["C"])/"homeward_study.json").read_bytes()); d["run"]["seeds"]=[0,7]; pathlib.Path("small-study.json").write_text(json.dumps(d))'
-          .venv/bin/python "$C/homeward.py" study --design small-study.json --output outputs/paired
-          .venv/bin/python "$C/homeward.py" check --output outputs/paired --delivery --replay
-      - name: Reproduce and exercise both loopback services
-        shell: bash
-        run: |
-          set -eu
-          python_cmd="$PWD/.venv/bin/python"
-          "$python_cmd" "$C/local_check.py" --output cascadia_outputs --json
-          "$python_cmd" -u "$C/local_check.py" --output cascadia_outputs --serve-only --port 0 >readonly.log 2>&1 &
-          readonly_pid=$!
-          "$python_cmd" -u "$C/homeward.py" app --reference cascadia_outputs --output outputs/lab --port 0 >app.log 2>&1 &
-          app_pid=$!
-          trap 'kill "$app_pid" "$readonly_pid" 2>/dev/null || true' EXIT
-          for _ in {1..90}; do
-            if grep -q READY readonly.log && grep -q READY app.log; then break; fi
-            sleep 1
-          done
-          if ! grep -q READY readonly.log || ! grep -q READY app.log; then
-            cat readonly.log app.log
-            exit 1
-          fi
-          url=$(grep -Eo 'http://127[.]0[.]0[.]1:[0-9]+/dashboard.html' readonly.log | head -1)
-          app=$(grep -Eo 'http://127[.]0[.]0[.]1:[0-9]+/' app.log | head -1)
-          curl -fsS --noproxy 127.0.0.1 "$url" | cmp - cascadia_outputs/dashboard.html
-          for engine in chromium firefox webkit; do
-            uv run --no-project "$C/check_homeward_browser.py" --browser "$engine" \
-              --file cascadia_outputs/dashboard.html --url "$url" --app "$app" --custom --pairs outputs/paired/dashboard.html
-          done
-          git diff --exit-code
+      - name: Provision Linux browser libraries
+        if: runner.os == 'Linux'
+        run: uv run --no-project --with playwright==1.62.0 python -m playwright install-deps chromium firefox webkit
+      - name: Run the same gate as contributors
+        run: bash GEO-INFER-ACT/examples/cascadia/qualify_homeward.sh
