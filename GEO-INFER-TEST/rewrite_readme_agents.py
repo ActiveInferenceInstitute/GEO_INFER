@@ -680,6 +680,8 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve -
 - Begin in Journey. Model opens the A–E arrays, a worked Bayesian update,
   free energy, policy scores and next-state forecasts at the same step.
   In Try a cue, hold the prior fixed and change just the observation.
+  Matrices shows every array at once, with the environment's A and B
+  when an experiment has them.
   Compare aligns recorded paths. Experiment exports designs or runs them
   through the optional app. Evidence lists checks and file digests.
 - To upgrade a saved study, run `homeward.py rebuild --source OLD --output NEW`.
