@@ -84,6 +84,7 @@ to the report and bound files. Running the application is a separate choice.
 | --- | --- | --- |
 | Journey | Step through the river map, compare prior and posterior belief, then reveal the true location. Compare arrival at step 26 with confidence at step 47. | Ordered H3 cells, trace, diagnostics and domain sidecar |
 | Model | Inspect A–E, calculate the belief and policy probabilities, then try a different action. | Model arrays and the same recorded observation, posterior and backend scores as Journey |
+| Matrices | Read every array at once: A as a 12 × 26 heat map, B as four 26 × 26 action slices, C with its preferred probabilities, D and E with exact fractions. Download each as CSV or open one in Model. | The embedded A–E values, and the environment's A and B with a count of entries that differ from the agent's |
 | Compare | Select two cases and seeds on a common clock, inspect arrival and confidence, and export a CSV. | The retained three-condition study and four-case matrix, or fresh experiment results |
 | Experiment | Configure seeds, horizon, presets or custom assumptions. Export a design for the CLI. | Portable design checked against ACT's typed model and matrix constraints |
 | Evidence | Read the verdict, time series, A–E model, numerical checks, historical study, digests, figures and scope. | Run files, source, manifest, recorded stage results and validated historical summaries |
@@ -254,8 +255,9 @@ only after setting up GNN. Keep the app idle while running these checks.
 The Homeward workflow exercises the local file, read-only HTTP service and
 opt-in app on macOS and Linux. The tests check both belief distributions
 and the lowest expected free energy across every frame of the reference.
-They also check matrix navigation and CSV, the JSON calculation export,
-all 48 reconstructions, alternative actions and the terminal forecast.
+They also check matrix navigation and CSV, every array in Matrices, the
+JSON calculation export, all 48 reconstructions, alternative actions and
+the terminal forecast.
 Pass `--pairs` with the two-seed, six-case page to test the blocked process.
 The smaller two-trajectory setup example has its own checks in the prompt.
 

@@ -278,6 +278,215 @@ function heatColor(v) {
     (v > 0.5 ? '--from:var(--mid);--to:var(--high)' : '')
   );
 }
+
+/* ---------- Matrices tab: every array of the generative model at once ---------- */
+// Read-only. Drawn once, on first visit, from the same embedded values as the Model inspector.
+let allMatricesDrawn = false;
+function columnSums(rows) {
+  return rows[0].map((_, j) => rows.reduce((sum, r) => sum + r[j], 0));
+}
+function sumNote(sums, what) {
+  const off = sums.filter((x) => Math.abs(x - 1) > 1e-9).length;
+  return off
+    ? off + ' of ' + sums.length + ' ' + what + ' do not sum to one.'
+    : 'All ' + sums.length + ' ' + what + ' sum to one.';
+}
+function heatTable(label, rows, rowTitle, colTitle, entry) {
+  const head = h(
+    'tr',
+    {},
+    h('th', { scope: 'col' }, ''),
+    rows[0].map((_, j) => h('th', { scope: 'col', title: colTitle(j) }, String(j))),
+  );
+  const body = rows.map((r, i) =>
+    h(
+      'tr',
+      {},
+      h('th', { scope: 'row', title: rowTitle(i) }, rowTitle(i)),
+      r.map((v, j) =>
+        h(
+          'td',
+          { style: heatColor(v), 'data-zero': v === 0 ? '' : null, title: entry(i, j, v) },
+          h('span', { class: 'sr-only' }, fraction(v)),
+        ),
+      ),
+    ),
+  );
+  return h(
+    'div',
+    { class: 'matrix-scroll all-scroll', tabindex: '0', role: 'region', 'aria-label': label },
+    h('table', { class: 'all-heat', 'aria-label': label }, h('thead', {}, head), h('tbody', {}, body)),
+  );
+}
+function vectorTable(label, head, rows) {
+  return h(
+    'div',
+    { class: 'all-wide' },
+    h(
+      'table',
+      { class: 'all-vector', 'aria-label': label },
+      h('thead', {}, h('tr', {}, head.map((x) => h('th', { scope: 'col' }, x)))),
+      h(
+        'tbody',
+        {},
+        rows.map(([name, ...values]) =>
+          h('tr', {}, h('th', { scope: 'row' }, name), values.map((x) => h('td', {}, x))),
+        ),
+      ),
+    ),
+  );
+}
+const probabilityBar = (v) =>
+  h(
+    'span',
+    { class: 'all-bar' },
+    h('i', { style: heatColor(v) + ';width:' + Math.max(1, 120 * v) + 'px' }),
+    percentText(v),
+  );
+function matrixBlock(ownerId, owner, values, key, agentValues) {
+  const m = values[key];
+  const shape =
+    key === 'B' ? [m.length, m[0].length, m[0][0].length] : key === 'A' ? [m.length, m[0].length] : [m.length];
+  const csv = h('button', { type: 'button' }, 'Download CSV');
+  csv.onclick = () =>
+    saveFile(
+      'homeward-' + ownerId + '-' + key + '.csv',
+      matrixCSV(key, values)
+        .map((row) => row.join(','))
+        .join('\n') + '\n',
+      'text/csv',
+    );
+  const tools = [csv];
+  if (ownerId === 'agent') {
+    const inspect = h('a', { href: viewLink('calculations', state.step, key) }, 'Inspect one entry in Model');
+    // The tab is drawn once, so take the replay step at click time.
+    inspect.onclick = () => inspect.setAttribute('href', viewLink('calculations', state.step, key));
+    tools.push(inspect);
+  }
+  const notes = [h('p', { class: 'hint' }, axes[key])];
+  if (agentValues) {
+    // The environment shares the agent's axes, so entries align one to one.
+    const flat = (x) => (Array.isArray(x) ? x.flatMap(flat) : [x]);
+    const mine = flat(m),
+      theirs = flat(agentValues[key]);
+    const changed = mine.filter((v, i) => v !== theirs[i]).length;
+    notes.push(
+      h(
+        'p',
+        { class: 'all-diff' },
+        changed
+          ? 'Differs from the agent’s ' + key + ' in ' + changed + ' of ' + mine.length + ' entries.'
+          : 'Identical to the agent’s ' + key + '.',
+      ),
+    );
+  }
+  let body;
+  if (key === 'A')
+    body = [
+      heatTable(owner + ' · A · cue by cell', m, cueTitle, cellTitle, (i, j, v) =>
+        'A[' + i + ', ' + j + '] = ' + fraction(v) + ' · ' + cueReading(i) + ' given ' + cellTitle(j),
+      ),
+      h('p', { class: 'hint' }, sumNote(columnSums(m), 'cell columns')),
+    ];
+  else if (key === 'B')
+    body = actions.map((a, k) => {
+      const slice = m.map((r) => r.map((v) => v[k]));
+      return h(
+        'div',
+        { class: 'all-slice' },
+        h('h4', {}, 'B[:, :, ' + k + '] · ' + a),
+        heatTable(owner + ' · B · ' + a + ' · next cell by current cell', slice, cellTitle, cellTitle, (i, j, v) =>
+          'B[' + i + ', ' + j + ', ' + k + '] = ' + fraction(v) + ' · ' + cellTitle(j) + ' → ' + cellTitle(i) + ' when choosing ' + a,
+        ),
+        h('p', { class: 'hint' }, sumNote(columnSums(slice), 'origin columns')),
+      );
+    });
+  else if (key === 'C') {
+    // Preferred probabilities are softmax(C), as in the policy scores.
+    const top = Math.max(...m);
+    const weights = m.map((c) => Math.exp(c - top));
+    const total = weights.reduce((sum, x) => sum + x, 0);
+    body = [
+      vectorTable(
+        owner + ' · C',
+        ['Cue', 'Log preference · nats', 'Preferred probability'],
+        m.map((c, i) => [cueTitle(i), String(c), probabilityBar(weights[i] / total)]),
+      ),
+    ];
+  } else {
+    const total = m.reduce((sum, x) => sum + x, 0);
+    body = [
+      vectorTable(
+        owner + ' · ' + key,
+        [key === 'D' ? 'Cell' : 'Action', 'Probability', 'Exact'],
+        m.map((v, i) => [key === 'D' ? cellTitle(i) : actions[i], probabilityBar(v), fraction(v)]),
+      ),
+      h(
+        'p',
+        { class: 'hint' },
+        Math.abs(total - 1) > 1e-9 ? 'Entries sum to ' + numberText(total) + '.' : 'Entries sum to one.',
+      ),
+    ];
+  }
+  return h(
+    'section',
+    { class: 'model-paper all-block', id: 'matrices-' + ownerId + '-' + key },
+    h(
+      'div',
+      { class: 'all-head' },
+      h('h3', {}, key + ' · ' + matrixNames[key]),
+      h('span', { class: 'all-shape' }, owner + ' · ' + shape.join(' × ')),
+    ),
+    notes,
+    body,
+    h('div', { class: 'all-tools' }, tools),
+  );
+}
+function renderAllMatrices() {
+  if (allMatricesDrawn) return;
+  const owners = [['agent', 'Agent', D.model.values, Object.keys(matrixNames)]];
+  if (D.environment) owners.push(['process', 'Environment', D.environment.values, ['A', 'B']]);
+  const jump = h('div', { class: 'all-index', role: 'group', 'aria-label': 'Jump to a matrix' });
+  for (const [id, owner, , keys] of owners) {
+    jump.append(h('span', {}, owner));
+    for (const k of keys) {
+      // Buttons, not hash links: the hash selects the view.
+      const b = h('button', { type: 'button', title: owner + ' · ' + matrixNames[k] }, k);
+      b.onclick = () => $('matrices-' + id + '-' + k).scrollIntoView();
+      jump.append(b);
+    }
+  }
+  const legend = h(
+    'div',
+    { class: 'all-legend', 'aria-hidden': 'true' },
+    '0',
+    [0, 0.25, 0.5, 0.75, 1].map((v) => h('i', { style: heatColor(v) })),
+    '1',
+  );
+  const parts = [
+    h('div', { class: 'all-top' }, jump, legend),
+    h(
+      'p',
+      { class: 'hint' },
+      'Shading shows probability from 0 to 1; outlined squares are exactly zero. Hover a square for its value and meaning. ' +
+        'C is in nats, so it is listed with its preferred probabilities rather than shaded. ' +
+        'To follow one entry through a recorded step, use Model → Matrices.',
+    ),
+    D.model.name
+      ? h('p', { class: 'all-source' }, 'GNN model ' + D.model.name + (D.model.format ? ' · ' + D.model.format : ''))
+      : null,
+    owners.map(([id, owner, values, keys]) =>
+      h(
+        'div',
+        { class: 'all-owner' },
+        h('h2', {}, owner + ' · ' + keys.join(', ')),
+        keys.map((k) => matrixBlock(id, owner, values, k, id === 'process' ? D.model.values : null)),
+      ),
+    ),
+  ];
+  $('matrices').replaceChildren(...parts.flat().filter(Boolean));
+  allMatricesDrawn = true;
+}
 function renderMatrix(f) {
   const key = modelState.key,
     process = $('matrix-owner').value === 'process';

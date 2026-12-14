@@ -10,6 +10,7 @@ import argparse
 import csv
 import json
 import math
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -168,6 +169,35 @@ def exercise_model(page: Page) -> None:
     expect(page.locator("#stop-title")).to_have_text("Home at last")
 
 
+def exercise_matrices(page: Page) -> None:
+    """Show every agent array at once, export one and open an entry in Model."""
+    page.locator(".masthead nav a[href='#matrices']").click()
+    expect(page.locator("#matrices section")).to_have_count(5)
+    expect(page.locator("#matrices-agent-A .all-heat td")).to_have_count(12 * 26)
+    expect(page.locator("#matrices-agent-B .all-heat td")).to_have_count(4 * 26 * 26)
+    for key, rows in (("C", 12), ("D", 26), ("E", 4)):
+        expect(page.locator(f"#matrices-agent-{key} tbody tr")).to_have_count(rows)
+    expect(page.locator("#matrices-agent-A")).to_contain_text("All 26 cell columns sum")
+    sums = page.locator("#matrices-agent-B .hint", has_text="origin columns sum to one")
+    expect(sums).to_have_count(4)
+    entry = page.locator("#matrices-agent-A tbody tr").nth(1).locator("td").first
+    expect(entry).to_have_text("9/16")
+    expect(entry).to_have_attribute("title", re.compile(r"^A\[1, 0\] = 9/16 "))
+    habits = page.locator("#matrices-agent-E")
+    with page.expect_download() as event:
+        habits.get_by_role("button", name="Download CSV").click()
+    assert event.value.suggested_filename == "homeward-agent-E.csv"
+    rows = list(csv.reader(event.value.path().read_text().splitlines()))
+    assert rows[0] == ["index", "label", "E"] and len(rows) == 5, rows
+    assert math.isclose(sum(float(row[2]) for row in rows[1:]), 1.0), rows
+    movement = page.locator("#matrices-agent-B")
+    movement.get_by_role("link", name="Inspect one entry").click()
+    expect(page.locator(".masthead [aria-current=page]")).to_have_text("Model")
+    expect(page.locator('#matrix-keys [data-key="B"]')).to_have_attribute(
+        "aria-pressed", "true"
+    )
+
+
 def exercise(page: Page) -> None:
     """Exercise the reference in a browser, including the six previously wrong maxima."""
     page.set_default_timeout(6000)
@@ -229,7 +259,14 @@ def exercise(page: Page) -> None:
         (1440, 920),
     ):
         page.set_viewport_size(dict(width=width, height=height))
-        for tab in ("Journey", "Model", "Compare", "Experiment", "Evidence"):
+        for tab in (
+            "Journey",
+            "Model",
+            "Matrices",
+            "Compare",
+            "Experiment",
+            "Evidence",
+        ):
             page.locator(".masthead nav").get_by_text(tab, exact=True).click()
             expect(page.locator(".masthead [aria-current=page]")).to_have_text(tab)
             assert page.evaluate(
@@ -246,6 +283,7 @@ def exercise(page: Page) -> None:
     page.locator("#charts").press("End")
     expect(step).to_have_value("47")
     exercise_model(page)
+    exercise_matrices(page)
     page.locator(".masthead nav").get_by_text("Experiment").click()
     page.locator("#seeds").fill("7,7")
     expect(page.locator("#save")).to_be_disabled()
@@ -285,6 +323,11 @@ def exercise_pair(page: Page, path: Path) -> None:
         expect(page.locator("#matrix-inspector")).to_be_visible()
         expect(page.locator("#matrix-owner")).to_have_value(owner)
         expect(page.locator("#matrix-detail .matrix-value")).to_contain_text(value)
+    page.goto(base + "?trace=4#matrices")
+    expect(page.locator("#matrices section[id^='matrices-process-']")).to_have_count(2)
+    expect(page.locator("#matrices-process-B .all-diff")).to_have_text(
+        re.compile(r"^(Differs from|Identical to) the agent.s B")
+    )
     page.goto(base + "?trace=0#forecast/25")
     tied = page.locator("#workings .working-lead")
     expect(tied).to_contain_text("tied")

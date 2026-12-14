@@ -237,12 +237,13 @@ is six hours, so step 23 is hour 138.
 
 ### 3. The dashboard
 
-Start with the five views.
+Start with the six views.
 
 | View | First exercise |
 | --- | --- |
 | Journey | At step 8 compare the predicted distribution with the posterior. At steps 26 and 47 compare the true location with the measured confidence in home. |
 | Model | At step 0 read A[1, 0]. Follow the likelihood 9/16 through the update to 18/19. Preview all four actions. |
+| Matrices | Read every array at once: the 12 × 26 cue table, the four 26 × 26 movement slices, then C, D and E. Hover a square for its exact value. |
 | Compare | Choose the same seed in two recorded conditions. Watch for a different path even with the same seed. |
 | Experiment | Choose a preset, inspect the workload and save a portable design. Use the local app for execution. |
 | Evidence | Inspect the action scores, model, numerical checks, historical study, provenance and file digests. |

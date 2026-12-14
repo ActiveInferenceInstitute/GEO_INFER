@@ -399,7 +399,11 @@ function play() {
 function routeView() {
   const [id, target, key, cueRow] = (location.hash.slice(1) || 'map').split('/');
   const modelTab = ['calculations', 'belief', 'policy', 'forecast', 'whatif'].includes(id);
-  const main = modelTab ? 'calculations' : ['map', 'experiment', 'compare'].includes(id) ? id : 'verdict';
+  const main = modelTab
+    ? 'calculations'
+    : ['map', 'matrices', 'experiment', 'compare'].includes(id)
+      ? id
+      : 'verdict';
   stop();
   document.querySelectorAll('.masthead nav a').forEach((a) => {
     if (a.hash === '#' + main) a.setAttribute('aria-current', 'page');
@@ -408,14 +412,21 @@ function routeView() {
   for (const section of document.querySelectorAll('main section.card'))
     section.hidden = section.id === 'map' ? main !== 'map' : main !== 'verdict';
   $('model-pane').hidden = !modelTab;
-  for (const tab of ['compare', 'experiment', 'evidence-nav'])
+  for (const tab of ['matrices', 'compare', 'experiment', 'evidence-nav'])
     $(tab).hidden = (tab === 'evidence-nav' ? 'verdict' : tab) !== main;
-  $('experiment-select').hidden = !D.experiments || !['map', 'calculations', 'verdict'].includes(main);
+  $('experiment-select').hidden =
+    !D.experiments || !['map', 'calculations', 'matrices', 'verdict'].includes(main);
   const copy = {
     map: ['How does a salmon find home?', 'Follow a simulated salmon from the Pacific to Rowdy Creek.'],
     calculations: [
       'Inside the model',
       'Follow one decision through the active inference model, step by step.',
+    ],
+    matrices: [
+      'Model matrices',
+      D.environment
+        ? 'Every array the agent uses, A to E, beside the environment’s A and B.'
+        : 'Every array the agent uses, from the cue likelihoods A to the habits E.',
     ],
     compare: ['Compare journeys', 'Scrub through two trajectories at the same elapsed time.'],
     experiment: ['Design an experiment', 'Change one assumption and see how the journey unfolds.'],
@@ -443,6 +454,7 @@ function routeView() {
   if (/^\d+$/.test(target) && Number(target) < N) setStep(Number(target));
   else if (modelTab) renderModelStep();
   if (main === 'map') updateMap();
+  if (main === 'matrices') guard('Matrices', renderAllMatrices);
   if (main === 'compare') refreshPair();
   if (main === 'verdict' && id !== 'verdict' && $(id)) $(id).scrollIntoView();
   else window.scrollTo(0, 0);
