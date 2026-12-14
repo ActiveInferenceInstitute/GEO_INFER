@@ -190,12 +190,16 @@ def exercise_matrices(page: Page) -> None:
     rows = list(csv.reader(event.value.path().read_text().splitlines()))
     assert rows[0] == ["index", "label", "E"] and len(rows) == 5, rows
     assert math.isclose(sum(float(row[2]) for row in rows[1:]), 1.0), rows
-    movement = page.locator("#matrices-agent-B")
-    movement.get_by_role("link", name="Inspect one entry").click()
+    inspect = page.locator("#matrices-agent-B").get_by_role("link", name="Inspect one")
+    # A later visit at another step must retarget the link before anyone clicks it.
+    page.evaluate("() => { location.hash = 'matrices/5'; }")
+    expect(inspect).to_have_attribute("href", "#calculations/5/B")
+    inspect.click()
     expect(page.locator(".masthead [aria-current=page]")).to_have_text("Model")
     expect(page.locator('#matrix-keys [data-key="B"]')).to_have_attribute(
         "aria-pressed", "true"
     )
+    expect(page.locator("#step")).to_have_value("5")
 
 
 def exercise(page: Page) -> None:
@@ -256,6 +260,7 @@ def exercise(page: Page) -> None:
         (390, 844),
         (768, 1024),
         (1024, 768),
+        (1180, 800),
         (1440, 920),
     ):
         page.set_viewport_size(dict(width=width, height=height))
@@ -272,6 +277,10 @@ def exercise(page: Page) -> None:
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= innerWidth"
             ), (width, tab)
+            # The nav scrolls rather than overflowing the page, so check it separately.
+            assert page.locator(".masthead nav").evaluate(
+                "nav => nav.scrollWidth <= nav.clientWidth"
+            ), (width, tab, "view links clipped")
             if tab == "Journey":
                 assert page.locator("#map-svg").bounding_box()["y"] < height
                 assert page.locator("#play").bounding_box()["y"] < height
@@ -325,9 +334,28 @@ def exercise_pair(page: Page, path: Path) -> None:
         expect(page.locator("#matrix-detail .matrix-value")).to_contain_text(value)
     page.goto(base + "?trace=4#matrices")
     expect(page.locator("#matrices section[id^='matrices-process-']")).to_have_count(2)
-    expect(page.locator("#matrices-process-B .all-diff")).to_have_text(
-        re.compile(r"^(Differs from|Identical to) the agent.s B")
+    # Count the differing entries here, from the embedded models, not from the viewer.
+    agent, process = page.locator("#homeward-data").evaluate(
+        """node => {
+          const data = JSON.parse(node.textContent), run = data.experiments[4];
+          return [run.agent, run.process].map((name) => data.models[name].values);
+        }"""
     )
+
+    def flat(x: object) -> list[object]:
+        return [v for item in x for v in flat(item)] if isinstance(x, list) else [x]
+
+    differing = 0
+    for key in ("A", "B"):
+        mine, theirs = flat(process[key]), flat(agent[key])
+        changed = sum(a != b for a, b in zip(mine, theirs, strict=True))
+        differing += changed
+        expect(page.locator(f"#matrices-process-{key} .all-diff")).to_have_text(
+            f"Differs from the agent’s {key} in {changed} of {len(mine)} entries."
+            if changed
+            else f"Identical to the agent’s {key}."
+        )
+    assert differing, "trace 4 should pair the agent with a different environment"
     page.goto(base + "?trace=0#forecast/25")
     tied = page.locator("#workings .working-lead")
     expect(tied).to_contain_text("tied")

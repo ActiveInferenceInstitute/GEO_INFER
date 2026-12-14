@@ -20,9 +20,11 @@ only about 14.6% probability to that cell. Continue to step 47. Now the
 probability exceeds 99.99%. The distinction between a location and a belief
 about that location is the central question in this example.
 
-Try Compare with the same seed under two cue rules. In Evidence, look up the
-model assumptions and checks. [Experiment](11-extending-and-experiments.md)
-lets you design a fresh run without touching the reference data.
+Try Compare with the same seed under two cue rules. Matrices lays out every
+array the model uses, from the cue likelihoods A to the habits E. In Evidence,
+look up the model assumptions and checks.
+[Experiment](11-extending-and-experiments.md) lets you design a fresh run
+without touching the reference data.
 
 ## The scenario
 
