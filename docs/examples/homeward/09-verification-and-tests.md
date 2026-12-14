@@ -127,6 +127,9 @@ edition. Add `--replay` to execute the recorded pairs with compatible code.
 
 ## The tests
 
+The Homeward dashboard audit tests need Node.js on PATH. Learners can open
+the offline dashboard in a browser with no Node.js installation.
+
 Install the test extras, then run the Cascadia set (the commands are those in the reference page):
 
 ```bash
