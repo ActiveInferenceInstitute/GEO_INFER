@@ -1,5 +1,5 @@
 # Abstract {#sec:abstract}
-![{{GRAPHICAL_ABSTRACT_CAPTION}}](../output/figures/graphical_abstract.png){#fig:graphical_abstract width=100%}
+![{{GRAPHICAL_ABSTRACT_CAPTION}}](../../output/figures/graphical_abstract.png){#fig:graphical_abstract width=100%}
 
 GEO-INFER is a modular geospatial inference framework spanning spatial
 analysis, active inference, Bayesian methods, domain modeling, agent
