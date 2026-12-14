@@ -4,7 +4,9 @@ Give a coding agent the single text block in
 [AGENT_PROMPT.md](../../../GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md).
 The agent opens the verified reference dashboard as soon as it is ready. The
 full setup also installs the pinned exporter, replays a small experiment and
-opens a second local URL for running new designs.
+opens a second local URL for running new designs. The setup verifies the
+install on the learner's machine. Contributors use the
+[local merge gate](09-verification-and-tests.md#qualify-a-homeward-change).
 
 If you only need the reference, add **reference only** to your request. This
 skips the exporter, paired experiment and app. You can still explore the

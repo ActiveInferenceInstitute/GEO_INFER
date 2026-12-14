@@ -65,6 +65,7 @@
 - `homeward_study.json`
 - `homeward_workings.js`
 - `model_matrix_design.json`
+- `qualify_homeward.sh`
 - `study_design.json`
 - `study_explorer.html`
 
