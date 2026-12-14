@@ -195,6 +195,16 @@ evidence and a one-step result, or `null` for zero evidence. No trajectory,
 seed or saved measurement changes. To see how a different model behaves
 over many observations, [run an experiment](11-extending-and-experiments.md).
 
+**Matrices** lays out every array on one page. A is a 12 × 26 heat map
+and B is four 26 × 26 slices, one per action. Shading runs from 0 to 1;
+outlined squares are exactly zero, and hovering a square gives its exact
+fraction and meaning. C is in nats, so it is listed beside its preferred
+probabilities rather than shaded. D and E show exact fractions. Each
+array states whether its columns sum to one and downloads as the same CSV
+as Model. In an experiment the environment's A and B follow, each with
+the number of entries that differ from the agent's. The tab only reads
+the embedded arrays; use Model to follow one entry through a step.
+
 **Compare** synchronizes two recorded paths on a common clock. Choose
 corresponding seeds first, then change one case. Historical study and matrix
 data carry their original identities. A missing archive or incompatible map

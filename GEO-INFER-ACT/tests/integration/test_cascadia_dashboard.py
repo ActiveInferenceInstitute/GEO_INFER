@@ -253,6 +253,8 @@ def test_step_slider_has_an_accessible_name_and_play_state_is_one_signal(
     assert 'aria-label="Model step"' in page
     assert 'id="matrix-inspector"' in page
     assert 'href="#calculations"' in page
+    assert 'href="#matrices"' in page and '<div id="matrices" hidden>' in page
+    assert "function renderAllMatrices()" in page
     assert "__homeward_" not in page
 
 
