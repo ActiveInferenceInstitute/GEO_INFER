@@ -4,17 +4,17 @@
     "aii-discrete-perception": {
       "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
       "SKILL.md": "d50dd8d9209479f116a1d7292b8031c463913de94291093ec7337e4c085d90af",
-      "references/shaded-disc.md": "076a5106c97525c6e98a73940ae3e92c94b87df7ab171ba82b0ce91e106cc201"
+      "references/shaded-disc.md": "d4609003409759a414e4840681c8b8e24e27ab6e6128445a5f511b29603c055c"
     },
     "aii-run-spatial-inference": {
       "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
       "SKILL.md": "d175b6430023636bc6d7d866c2373eef30a3057326b1b9fcda17ba2388132fbe",
-      "references/h3-and-act.md": "102bd4b5f936f7b114850728aa622e0d5e20bb3a4000fe2f4b7637cea0e47280"
+      "references/h3-and-act.md": "6946230ee4c56c8707960d439ac526fd9416406983700136dade638d7aafe935"
     },
     "aii-validate-gnn": {
       "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
       "SKILL.md": "ab4cbaf6dc80c89816df496d029748ee17c0994b79b445438e17b18af6e2f55d",
-      "references/standalone-validation.md": "b08ea270ed73bb8c7f332e26c682ede3c90d905490644bbd8d096f8fbf899658"
+      "references/standalone-validation.md": "16bcd0d832c9b9dd824cde0ace0d253c564e1b35ddd865c9bd378e4f71eaf88b"
     }
   },
   "target": "portable"

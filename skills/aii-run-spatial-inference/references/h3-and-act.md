@@ -21,3 +21,7 @@ uvx --from uv==0.13.7 uv sync --locked --no-dev --package geo-infer-act --packag
 ```
 
 The evidence record `geo-public-quickstart` records this profile's observed H3 cell `89283082803ffff`, categorical free energy about `0.918079690`, and zero residual for the decomposition check. These observed values apply to the recorded fixture, and the full upstream test commands have their own scope.
+
+## Check cell identity before comparing free energy
+
+Freeze the coordinate convention, H3 resolution, time index, and no-data policy. Compare the native H3 cell identifier before reading the active-inference trace. Check an intentionally different resolution against its declared expected cell. An unexpected parent or child cell means the downstream free-energy rows refer to different inputs, even if their values are finite.
