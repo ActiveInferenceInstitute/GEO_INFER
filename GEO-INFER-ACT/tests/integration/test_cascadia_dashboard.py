@@ -1246,15 +1246,15 @@ def test_homeward_evidence_short_runs_are_censored(dashboard, tmp_path, count):
 
 @pytest.fixture
 def audit_page(tmp_path: Path) -> Callable[[str, int], dict[str, Any]]:
-    if shutil.which("node") is None:
-        pytest.skip("optional Node audit")
+    node = shutil.which("node")
+    assert node is not None, "Install Node.js to run the Homeward dashboard audit tests"
     path = tmp_path / "dashboard.html"
     checker = EXAMPLE / "check_homeward_math.cjs"
 
     def audit(html: str, status: int):
         path.write_text(html, encoding="utf-8")
         result = subprocess.run(
-            ["node", str(checker), "--all-cues", str(path)],
+            [node, str(checker), "--all-cues", str(path)],
             capture_output=True,
             text=True,
             timeout=30,
