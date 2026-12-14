@@ -160,9 +160,13 @@ def test_authored_and_resolved_figures_use_the_same_output_files(
             generator.write_resolved_manuscript(tmp_path, {})
             page = tmp_path / "output/manuscript" / section.name
             rendered = page.read_text(encoding="utf-8")
-            assert (page.parent / IMAGE_TARGET.search(rendered)[1]).resolve() == expected
+            assert (
+                page.parent / IMAGE_TARGET.search(rendered)[1]
+            ).resolve() == expected
             combined = renderer["_rewrite_image_targets"](rendered)
-            assert (tmp_path / "output/pdf" / IMAGE_TARGET.search(combined)[1]).resolve() == expected
+            assert (
+                tmp_path / "output/pdf" / IMAGE_TARGET.search(combined)[1]
+            ).resolve() == expected
             checked += 1
     assert checked > 0
 
