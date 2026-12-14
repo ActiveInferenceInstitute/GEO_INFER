@@ -5,7 +5,8 @@
   margin-top: 9px;
   color: var(--good);
 }
-#model-pane {
+#model-pane,
+#matrices {
   --active: #005b45;
   --mark: #cc4c20;
   --low: #ebf6f3;
@@ -496,7 +497,8 @@
   padding-block: 10px;
 }
 @media (prefers-color-scheme: dark) {
-  #model-pane {
+  #model-pane,
+  #matrices {
     --low: #172b2b;
     --mid: #289c95;
     --high: #a1fff1;
@@ -752,4 +754,167 @@
     font-size: 12px;
     padding: 0;
   }
+}
+/* Matrices tab: every model array at once, read-only. */
+#matrices {
+  font-variant-numeric: tabular-nums;
+}
+#matrices h2 {
+  font: bold clamp(23px, 2vw, 31px)/1.15 var(--book);
+  letter-spacing: -0.02em;
+  margin: 30px 0 12px;
+}
+#matrices h3 {
+  font: bold 22px/1.2 var(--book);
+  margin: 0;
+}
+#matrices h4 {
+  font: 600 16px var(--book);
+  margin: 18px 0 4px;
+}
+.all-top,
+.all-index,
+.all-legend,
+.all-head,
+.all-tools,
+.all-bar {
+  display: flex;
+  align-items: center;
+}
+.all-top {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.all-index {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.all-index span {
+  font-weight: 600;
+  margin-left: 8px;
+}
+.all-index button {
+  min-width: 38px;
+}
+.all-legend {
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.all-legend i {
+  width: 22px;
+  height: 14px;
+  border-radius: 2px;
+}
+.all-legend i,
+.all-heat td,
+.all-bar i {
+  background-color: color-mix(in srgb, var(--low), var(--high) var(--heat));
+  background-color: color-mix(
+    in srgb,
+    var(--from, var(--low)),
+    var(--to, var(--mid)) var(--pct, calc(var(--heat) * 2))
+  );
+}
+.all-source {
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.all-block {
+  margin: 0 0 16px;
+}
+.all-head {
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.all-shape {
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.all-diff {
+  font-weight: 600;
+}
+/* Positioned, so the screen-reader value in each cell stays inside the scroll box. */
+.all-scroll,
+.all-wide {
+  position: relative;
+  margin-top: 8px;
+}
+.all-scroll {
+  max-height: 560px;
+}
+.all-wide {
+  overflow-x: auto;
+}
+.all-heat {
+  border-spacing: 2px;
+  font-size: 12px;
+  color: var(--ink);
+}
+.all-heat th {
+  font-weight: 550;
+  white-space: nowrap;
+  padding: 0 4px 2px;
+  background: var(--surface);
+}
+.all-heat thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.all-heat tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.all-heat thead th:first-child {
+  left: 0;
+  z-index: 3;
+}
+.all-heat td {
+  min-width: 18px;
+  height: 20px;
+  padding: 0;
+  border-radius: 2px;
+}
+.all-heat td[data-zero] {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.all-vector {
+  font-size: 14px;
+  border-collapse: collapse;
+}
+.all-vector th,
+.all-vector td {
+  padding: 3px 14px 3px 0;
+  text-align: left;
+  white-space: nowrap;
+}
+.all-vector thead th {
+  font-weight: 550;
+  border-bottom: 1px solid var(--line);
+}
+.all-vector tbody th {
+  font-weight: normal;
+}
+.all-bar {
+  gap: 8px;
+}
+.all-bar i {
+  display: inline-block;
+  height: 10px;
+  border-radius: 2px;
+}
+.all-tools {
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 12px;
 }
