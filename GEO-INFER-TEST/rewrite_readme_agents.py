@@ -962,7 +962,10 @@ services separately before using the optional streaming tools.
     "GEO-INFER-ACT/examples/cascadia": """
 ## Reference Run Custody
 
-- `local_check.py` is the acceptance check for this example; run it after any
+- Run `bash GEO-INFER-ACT/examples/cascadia/qualify_homeward.sh` on the exact
+  clean candidate before merging. The manually triggered GitHub workflow
+  runs the same local gate.
+- `local_check.py` is the reference check for this example; run it after any
   change here. Its expected events (entry step 23, home step 26, lower bound 13)
   live in four places: `local_check.EXPECTED_EVENTS`,
   `homeward_dashboard.REFERENCE_RUN` (`test_cascadia_dashboard.py` ties the
@@ -2150,9 +2153,11 @@ them with `uv run python GEO-INFER-TEST/rewrite_readme_agents.py`.
 
 ## Validation
 
-Hosted GitHub Actions is currently unavailable for the Institute's GitHub organization (billing lock), so workflows do not run on push or pull request. The CI badge above therefore shows the last hosted run, not the
-current state. Run `uv run --frozen python scripts/gate.py all` (or the arms a
-change touches) locally on the exact commit; that output is the merge evidence.
+Local qualification provides the merge evidence for ordinary pull requests.
+Run `uv run --frozen python scripts/gate.py all` or the affected arms on the
+clean candidate and record its commit and results. For Homeward, use the
+[local reference and browser gate]({link_prefix}docs/examples/homeward/09-verification-and-tests.md#qualify-a-homeward-change).
+Hosted Actions supplies supplemental evidence.
 
 - Repository contracts: `uv run python GEO-INFER-TEST/validate_repo_contracts.py --strict-source-language --strict-import-smoke`
 - Documentation links and current-state claims: `uv run python GEO-INFER-TEST/validate_documentation.py --strict`
