@@ -28,20 +28,13 @@ differs, use the clone-local installer below after cloning.
 ## Route 1: give an agent the prompt
 
 [`AGENT_PROMPT.md`](../../../GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md)
-holds one fenced text block for a coding agent (Claude Code, Codex, Cursor or
-similar) on a machine with `git`, `curl` and internet access. It has eight steps:
+holds one fenced block to paste into a coding agent with terminal and browser
+access. The agent installs from the lockfile, builds and verifies a fresh
+reference, and opens the cue preview. It then prepares the pinned exporter,
+replays the sample experiment, and opens the local experiment app.
 
-1. Check prerequisites.
-2. Use the requested checkout or make a fresh clone. Record the SHA and local changes.
-3. Check the pinned uv version and install the example from the lockfile.
-4. Run `local_check.py` and read the stage lines.
-5. Serve the verified file on `127.0.0.1` and check its bytes over HTTP.
-6. Prepare the exporter, run the small paired design, replay it and launch the app.
-7. Exercise the five views and check the displayed calculations in a browser.
-8. Report results, URLs, output paths, checks and restart commands.
-
-Add **reference only** to skip step 6. The prompt uses an isolated virtual
-environment and preserves prior runs. Keep its `LAB` directory to restart.
+Add **reference only** to open the dashboard without setting up the app.
+Keep the isolated install directory to restart either service.
 For an unpublished build, supply its checkout or Git bundle and the matching
 prompt. The public branch may contain an earlier version.
 [The agent guide](13-agent-runbook.md) explains the checks and service lifetimes.
