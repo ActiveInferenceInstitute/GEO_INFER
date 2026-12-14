@@ -2,9 +2,9 @@
 
 Give a coding agent the single text block in
 [AGENT_PROMPT.md](../../../GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md).
-The full setup leaves you with a verified reference, an offline dashboard,
-a small replayed experiment, and two local URLs. One URL serves the reference
-as saved. The other opens the app where you can run new designs.
+The agent opens the verified reference dashboard as soon as it is ready. The
+full setup also installs the pinned exporter, replays a small experiment and
+opens a second local URL for running new designs.
 
 If you only need the reference, add **reference only** to your request. This
 skips the exporter, paired experiment and app. You can still explore the
@@ -21,25 +21,22 @@ matrices and calculations, compare recorded journeys and save a design.
 
 ## Choose the right edition
 
-Use the prompt that came with your checkout or source kit. During development,
-the public branch can lack features in a supplied bundle. Give the agent
-the absolute path to the bundle. The checkout SHA identifies which edition
-ran. If you supplied a working checkout, the agent should
-record its current revision and local changes without switching branches.
-The bundle instructions in the prompt apply in a fresh clone.
+For a fresh install, use the public Homeward topic linked at the top of the
+prompt. It contains **Model → Try a cue** and the local experiment app. For
+a supplied source kit, give the agent the absolute bundle path and its source
+guide. You can also name a checkout. The agent records its SHA and reuses its
+source files in place.
 
 ## What the agent checks
 
 | Step | Evidence to look for |
 |---|---|
-| 1. Machine | macOS or Linux, including WSL, with Git, curl, disk space and access to dependencies. The optional MP4 needs H.264-capable ffmpeg. |
-| 2. Source | The selected SHA, local changes and presence of the requested example files. |
-| 3. Environment | The pinned uv version and successful locked install in a fresh environment. |
-| 4. Reference | Seven recorded stages, exit 0 and a saved, bound report. |
-| 5. Delivery | A read-only loopback URL, HTTP 200, one dashboard marker and matching local and served bytes. |
-| 6. Full setup | The exporter reproduced the pinned artifact. The small experiment passed delivery checks and replay. A separate loopback app opened the result. |
-| 7. Browser | A recorded belief update, decision and prediction, plus a screenshot if available. If no browser is available, the agent should clearly identify untested interactions. |
-| 8. Report | Actual observations, file locations, command outcomes, any failures and instructions for stopping or restarting the services. |
+| 1. Machine and source | Git, curl, disk space, package access, the selected SHA and the updated dashboard files. |
+| 2. Environment | The pinned uv version and a locked install in the new setup directory. |
+| 3. Reference | Seven recorded stages, exit 0 and a saved, bound report. |
+| 4. Dashboard | Matching HTTP and offline files. The open cue preview shows the leading action change at step 26. |
+| 5. Full setup | The pinned exporter reproduces the artifact. Two journeys pass delivery and replay checks and open in the app. |
+| 6. Report | Verified URLs, the offline file, source SHA, any failures and commands to restart the services. |
 
 The prompt installs the `examples` and `gnn` extras from the lockfile. The
 first supplies Pydantic for designs. The second supplies the time module
@@ -67,9 +64,9 @@ staying at sea probability 1/2. The environment gives it probability 1.
 These numbers answer different questions. The agent predicts where its
 action may take it. The environment determines what actually happens.
 
-The larger 192-journey paired study and 40-journey sensitivity study are
-previewed during setup. Their previews establish design sizes. To obtain
-outcomes, follow [the study workflow](11-extending-and-experiments.md).
+The Experiment view can preview designs for the 192-journey paired study
+and 40-journey sensitivity study. To run them, follow
+[the study workflow](11-extending-and-experiments.md).
 
 ### Check the arithmetic yourself
 
@@ -133,12 +130,11 @@ Native Lean checks have a separate workflow.
 Keep the absolute paths in the agent’s report. From the same checkout root,
 restore the recorded PATH and set `LAB` to the original setup directory.
 Set `REF` to the saved reference directory. Use one terminal per service.
-Repeat the exports in each shell. Restart only a stopped service.
+Restart only a stopped service. Use the installed Python directly.
 
 ```bash
-export UV_PROJECT_ENVIRONMENT="$LAB/venv"
 C=GEO-INFER-ACT/examples/cascadia
-uv run --no-sync python "$C/local_check.py" --output "$REF" --serve-only --port 0 --json
+"$LAB/venv/bin/python" -u "$C/local_check.py" --output "$REF" --serve-only --port 0 --json
 ```
 
 For the full app, retain the entire experiment folder including its ZIP
@@ -146,9 +142,8 @@ and checksum. An unpacked delivery can be verified and viewed offline.
 The app’s `--include` option requires a complete producer directory.
 
 ```bash
-export UV_PROJECT_ENVIRONMENT="$LAB/venv"
 C=GEO-INFER-ACT/examples/cascadia
-uv run --no-sync python "$C/homeward.py" app --reference "$REF" \
+"$LAB/venv/bin/python" -u "$C/homeward.py" app --reference "$REF" \
   --tools "$LAB/tools" --output "$LAB/jobs" --include "$LAB/smoke" --port 0
 ```
 
@@ -166,7 +161,7 @@ directory if you plan to restart.
   Restore the pinned environment before retrying in a fresh directory.
 - **Exporter or experiment failure.** Keep the working reference available.
   Check the pinned revision, tools path and available disk space. Retain the
-  previous attempt for diagnosis. Omit a failed experiment from the app.
+  previous attempt for diagnosis. Open the verified reference during recovery.
 - **Missing READY or a mismatched response.** Inspect the current terminal
   and compare the URL, launch identity and file digest. A PID file alone
   cannot prove that the server is still running. Use the local page while

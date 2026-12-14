@@ -1,205 +1,143 @@
-# Set up Homeward with one agent prompt
+# Set up and open Homeward with one agent prompt
 
-Give a coding agent the entire block below. By default it runs the reference,
-opens a read-only replay, prepares the pinned GNN exporter, verifies a small
-custom experiment and opens the local experiment app. Add **reference only**
-to your request to skip the exporter, custom experiment and app. The simulation
-uses the lower Smith River as a teaching example of active inference.
+Paste the fenced block into a coding agent with terminal and browser access.
+If the agent can fetch a URL, you can paste this sentence instead.
 
-For an unpublished edition, give the agent the matching checkout or its
-`Homeward-GEO.bundle` and this file. For the published edition, ask the agent
-to open https://raw.githubusercontent.com/ActiveInferenceInstitute/GEO_INFER/main/GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md,
-read the fenced text block and follow it exactly.
+> Open https://raw.githubusercontent.com/ActiveInferenceInstitute/GEO_INFER/refs/heads/codex/homeward-research-20261212/GEO-INFER-ACT/examples/cascadia/AGENT_PROMPT.md, read its fenced text block, and follow it to install Homeward and open the dashboard.
+
+The prompt installs the locked dependencies, opens the verified offline-capable
+replay, and sets up the optional local experiment app. Add **reference only**
+for the replay alone.
 
 ````text
-Set up Homeward, run it and verify the results. Use the full setup below
-unless I requested "reference only", in which case skip step 6. Keep the
-reference, the custom experiment and any archived results distinct. Preserve
-existing work and prior runs. Leave tracked files and fixtures unchanged.
-Do not commit, push, open a pull request or publish the dashboards.
+Install Homeward, run the reference simulation and open the updated dashboard
+on this machine. Execute the steps yourself. Default to full setup. If I say
+"reference only", skip step 5. Preserve existing checkouts, environments and
+runs. Keep services on loopback. Do not commit, push or publish anything.
 
-1. Check the machine. Use macOS or Linux (WSL on Windows), git, curl,
-   several GB of free space and access to GitHub and PyPI for first setup.
-   uv provisions Python. H.264-capable ffmpeg is optional for the MP4.
-   Record command outcomes and short diagnostics. If a step fails, fix the
-   cause if possible and continue independent work. Never reuse stale output.
+1. On macOS or Linux (including WSL), check Git, curl, free space and access
+   to GitHub and the Python package indexes. uv provisions Python. ffmpeg
+   with H.264 is optional for video. Use one fresh writable directory.
+   HOMEWARD_WORK=$(mktemp -d "$PWD/homeward-setup.XXXXXXXX")
+   Save its absolute path. If this folder is unsuitable, create the same
+   fresh directory under another writable workspace and use it throughout.
 
-2. Select one source. Use my requested checkout as it stands. Otherwise
-   use a fresh clone, specifying a new destination if geo_infer exists.
-   git clone --depth 1 https://github.com/ActiveInferenceInstitute/geo_infer
-   cd geo_infer
+   Use the checkout I explicitly supplied, if any, and leave its branch
+   and files as they are. Otherwise run:
+   git clone --depth 1 --branch codex/homeward-research-20261212 https://github.com/ActiveInferenceInstitute/GEO_INFER.git "$HOMEWARD_WORK/geo_infer"
+   cd "$HOMEWARD_WORK/geo_infer"
+   If I supply a revision, select it in this fresh clone and verify HEAD.
+   If I supply Homeward-GEO.bundle, use the bundle's source guide and verify
+   the bundle before switching to its commit in a fresh clone. Keep this
+   repository root as the working directory for subsequent commands.
 
-   Only in the new clone, if I supplied Homeward-GEO.bundle, set BUNDLE to
-   its absolute path and restore the local candidate with these commands.
-   BASE=9b79671178c1438b937f1da022466ceceaee4506
-   git fetch --depth 1 origin "$BASE"
-   git switch --detach FETCH_HEAD
-   git bundle verify "$BUNDLE"
-   git fetch "$BUNDLE" refs/heads/codex/homeward-research-20261212
-   git switch --detach FETCH_HEAD
-   If I requested a published revision instead, fetch that SHA from origin
-   and detach at FETCH_HEAD in the fresh clone. Verify the selected revision.
-
-   Run all remaining commands from the repository root. Save these values
-   and reuse them, including PATH and UV_PROJECT_ENVIRONMENT, in each shell.
+   REPO=$(pwd -P)
+   C=GEO-INFER-ACT/examples/cascadia
    git rev-parse HEAD
    git status --short
-   C=GEO-INFER-ACT/examples/cascadia
-   test -f "$C/local_check.py"
-   For full setup also run the following file check.
-   test -f "$C/homeward.py" && test -f "$C/homeward_smoke.json"
-   If the checkout lacks this edition, report the missing files and revision.
-   A public branch can lag a supplied candidate. Never silently substitute it.
+   test -f "$C/local_check.py" && test -f "$C/homeward_cues.js"
+   For full setup also require "$C/homeward.py" and "$C/homeward_smoke.json".
+   If files are missing, show the checkout SHA and the missing files.
 
-3. Create an isolated environment. Keep this exact LAB path for the session.
-   mkdir -p outputs
-   LAB=$(mktemp -d "$PWD/outputs/homeward.XXXXXXXX")
+2. Keep the environment and outputs together. Reuse these absolute values,
+   including PATH and UV_PROJECT_ENVIRONMENT, across terminal calls.
+   LAB="$HOMEWARD_WORK/lab"
+   mkdir -p "$LAB"
    export UV_PROJECT_ENVIRONMENT="$LAB/venv"
-   If directory creation fails, resolve that error before continuing.
-   Check uv --version against required-version in uv.toml. This edition
-   uses uv 0.13.7 and Python 3.12. If uv is absent or different, use the
-   pinned installer. If outputs/homeward-uv is occupied, substitute a new
-   directory everywhere in these commands and preserve the previous one.
-   mkdir -p outputs/homeward-uv
-   curl -fLSs https://astral.sh/uv/0.13.7/install.sh -o outputs/homeward-uv/install.sh
-   UV_UNMANAGED_INSTALL="$PWD/outputs/homeward-uv" sh outputs/homeward-uv/install.sh
-   export PATH="$PWD/outputs/homeward-uv:$PATH"
+   Check the exact version in the selected checkout's uv.toml. The public
+   Homeward topic requires uv 0.13.7. If that version is already available,
+   use it. Otherwise install it under LAB:
+   curl --retry 2 -fLsS https://astral.sh/uv/0.13.7/install.sh -o "$LAB/uv-install.sh"
+   UV_UNMANAGED_INSTALL="$LAB/bin" sh "$LAB/uv-install.sh"
+   export PATH="$LAB/bin:$PATH"
+   If a supplied checkout pins a different uv version, use its matching
+   official installer. Check the version before installing.
    uv --version
-   If the checkout pins a different release, use its matching installer
-   and record the change. After checking the version, install from uv.lock.
    uv sync --locked --package geo-infer-act --extra examples --extra gnn
-   Stop dependent commands if sync fails. A duplicate uv.toml settings
-   warning alone does not mean the installation failed.
+   PYTHON="$LAB/venv/bin/python"
+   test -x "$PYTHON"
+   If sync fails, diagnose the actual error before running the simulation.
+   Keep the lockfile intact.
 
-4. Run the reference. If cascadia_outputs already exists, replace that name
-   in every step with a new path such as "$LAB/reference". On a retry pick
-   another unused path. Capture the actual exit status and final JSON line.
-   uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --output cascadia_outputs --json
-   Check preflight, homing, reference_events, gnn_provenance, figures,
-   retained_study and dashboard. Require exit 0, passed, report_written,
-   no report_error and verification="bound" for a verified reference.
-   On exit 1 inspect the failed stages. On exit 2 fix the preflight or
-   argument error. Diagnose with GEO-INFER-ACT/docs/cascadia_river_homing.md.
-   If publication failed, follow stdout's recovery path. Only read this
-   attempt's local_check.json if report_written is true. Only analyze a
-   trace after homing succeeded.
+3. Create and verify the reference.
+   uv run --no-sync python "$C/local_check.py" --output "$LAB/reference" --json
+   Capture the real exit code and JSON object. Require exit 0, passed,
+   report_written, verification="bound", and no report_error. The seven
+   stages are preflight, homing, reference_events, gnn_provenance, figures,
+   retained_study and dashboard. If it fails, inspect the failed stage
+   and the recovery path in the output. Retry into a fresh directory, and
+   substitute its path everywhere below. Keep the report and dashboard
+   alongside their original files. See
+   GEO-INFER-ACT/docs/cascadia_river_homing.md for recovery.
 
-5. Serve this attempt's dashboard if available. Use a managed, persistent
-   terminal. Port 0 picks a free loopback port instead of the default 8765.
-   uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py \
-     --output cascadia_outputs --serve-only --port 0 --json
-   Read READY, the exact dashboard URL and final JSON from this launch.
-   Match launch_id and PID to this announcement. Match dashboard_sha256
-   and verification to step 4. Call out any UNVERIFIED result.
-   If READY is missing after 30 seconds, inspect the running session first.
-   A stale server.pid alone cannot identify a live process.
+4. Start the read-only server and open the fresh dashboard before the
+   optional exporter work. Use a managed terminal that stays running after
+   your reply. If the terminal ends with the turn, detach your own process
+   from the terminal, preserve its stdout and stderr in a fresh log under LAB,
+   and record its PID. From REPO launch:
+   "$PYTHON" -u "$C/local_check.py" --output "$LAB/reference" --serve-only --port 0 --json
+   Port 0 allocates a free port. Read this launch's READY line and the JSON
+   object it emits. Check that it reports verification="bound" and the same
+   dashboard_sha256 and report_sha256 as the completed reference. Set URL
+   to the exact dashboard_url from that JSON. The response must be HTTP 200
+   with one schema marker and the same bytes as the saved dashboard.
+   curl --noproxy 127.0.0.1 --connect-timeout 5 --max-time 30 -fsS --output "$LAB/served.html" --write-out 'HTTP %{http_code}\n' "$URL"
+   grep -o homeward-dashboard-schema "$LAB/served.html" | wc -l
+   cmp "$LAB/reference/dashboard.html" "$LAB/served.html"
 
-   In another terminal set URL to that exact 127.0.0.1 dashboard URL.
-   curl --noproxy 127.0.0.1 --connect-timeout 5 --max-time 30 -fsS \
-     --output "$LAB/read-only.html" --write-out 'HTTP %{http_code}\n' "$URL"
-   grep -o homeward-dashboard-schema "$LAB/read-only.html" | wc -l
-   cmp cascadia_outputs/dashboard.html "$LAB/read-only.html"
-   Require HTTP 200, one marker and an exact match. If serving fails,
-   keep checking the offline file. Record the failure.
+   Open URL with #whatif/26/6 in the visible browser. Confirm the page
+   shows step 26 and a change from upstream to downstream. Leave this tab
+   open, using the browser tool's keep-open action if available. If the
+   browser tool is unavailable, use the installed desktop opener, such
+   as open on macOS or xdg-open on Linux, with the same complete URL.
+   If serving fails, open the absolute saved dashboard.html file from
+   this run. Say whether you could see the page. If there is no browser,
+   give the actual HTTP URL and offline file in your reply.
 
-6. Full setup only. Prepare the isolated exporter outside the served paths.
+5. Full setup only. Install the exact GNN exporter in its own environment.
    uv run --no-sync python "$C/homeward.py" prepare-gnn --tools "$LAB/tools"
-   If I supplied a trusted clean GNN checkout, append --gnn-repo "$GNN_REPO"
-   to that command and optionally --gnn-python "$GNN_PYTHON" for its ready
-   interpreter. Do not change a supplied checkout to force a match. Check
-   the returned revision against .github/gnn-pair.json. If the checkout is
-   ahead of the pin, use the isolated setup in a fresh tools directory.
+   A supplied clean checkout at the pinned revision may be passed with
+   --gnn-repo and, optionally, --gnn-python. Compare the exporter receipt
+   with .github/gnn-pair.json. If the supplied GNN checkout differs, use the
+   default isolated preparation with a fresh tools directory.
 
-   After preparation succeeds, execute only this small paired experiment.
-   uv run --no-sync python "$C/homeward.py" run --design "$C/homeward_smoke.json" \
-     --tools "$LAB/tools" --output "$LAB/smoke"
+   Run and replay the two-journey smoke experiment.
+   uv run --no-sync python "$C/homeward.py" run --design "$C/homeward_smoke.json" --tools "$LAB/tools" --output "$LAB/smoke"
    uv run --no-sync python "$C/homeward.py" check --output "$LAB/smoke" --delivery --replay
-   Require complete, delivery_verified, current_exporter and replayed to
-   be true, run_count=2 and observed_steps=8. Report environment_matches.
-   Read "$LAB/smoke/outcomes.csv". Expect matched_reference to be
-   censored and no_upstream_environment to be unreachable. Each has seed 7
-   and four observations. Report any difference and preserve the evidence.
+   Require complete, delivery_verified, current_exporter and replayed
+   to be true, with 2 runs and 8 observations. Check that the matched
+   reference was censored and the blocked environment was unreachable.
 
-   With a verified reference, launch the app in another persistent session.
-   uv run --no-sync python "$C/homeward.py" app --reference cascadia_outputs \
-     --tools "$LAB/tools" --output "$LAB/jobs" --include "$LAB/smoke" --port 0
-   If the experiment failed, omit --include and its path. Report degraded
-   functionality. Read the app's separate READY URL. Set APP to that URL.
-   curl --noproxy 127.0.0.1 --max-time 30 -fsS -o /dev/null -w 'HTTP %{http_code}\n' "$APP"
-   Require HTTP 200. The app adds session credentials. Keep its HTML private
-   and compare bytes only for the read-only page.
+   Start the local app in a second persistent terminal from REPO.
+   "$PYTHON" -u "$C/homeward.py" app --reference "$LAB/reference" --tools "$LAB/tools" --output "$LAB/jobs" --include "$LAB/smoke" --port 0
+   Read the app's own READY URL and check HTTP 200 with curl, without saving
+   its session-specific HTML. Open that URL with #experiment and verify the
+   custom controls and the two-journey result. Leave the read-only tab open.
+   If exporter, experiment or app setup fails, preserve the reference
+   dashboard and clearly describe which part of full setup remains incomplete.
 
-7. Use an available browser or Playwright. Open the read-only reference,
-   falling back to the offline dashboard. Record untested interactions.
-   - Journey. At step 8 compare Prior and Posterior. At the first home step
-     and at the last observation compare belief in the actual home cell.
-   - Model. Follow the same step into Matrices. Inspect A through E. At
-     step 0 check that Belief update gives evidence 57/128 and posterior
-     18/19 for cell 0. At steps 26 and 32 compare the lowest expected free
-     energy in Policy scores with the chosen action. Check Next move against
-     the following prior. If downloads work, save a matrix CSV and a
-     calculation JSON under LAB. Verify the selected entries and step.
-   - In Model open Try a cue. On the reference check #whatif/0/4.
-     Expect evidence 28.125% and a tie between cells 0 and 1. Try cue 9.
-     Expect zero evidence and no posterior. At #whatif/26/6 the leading
-     action changes from upstream to downstream. Save preview JSON under
-     LAB if possible. Treat this as a hypothetical single update only.
-     If Node.js is available, also run this from the checkout root.
-     node "$C/check_homeward_math.cjs" --all-cues cascadia_outputs/dashboard.html
-     Require ok=true, 48 frames and 576 supported plus zero-evidence cues
-     in total. Report skipped checks and any disagreement.
-   - Compare and Evidence. Check the available cases, seeds, verdict and
-     file digests. In Experiment preview the 32-seed study (192 journeys,
-     9,216 observations) and sensitivity study (40 journeys). Save a design
-     offline. Do not submit the previews or launch any additional runs.
-   - Full setup. Open the app's Experiment view. Confirm custom controls
-     are available and the two-journey result opens. Choose the blocked
-     trajectory (trace=1). Compare agent and environment B at step 0 for
-     upstream movement from cell 0. Check whether remaining there has
-     probability 1/2 for the agent and 1 for the environment.
-   Return to the reference Journey at arrival. Save and inspect a screenshot
-   under LAB if possible. Report any unavailable browser or optional MP4.
+6. Give me the verified dashboard URL, the app URL if ready, and the absolute
+   path to the offline dashboard. Report the checked-out SHA, stage result,
+   exporter and smoke status, and whether the browser actually showed the
+   updated dashboard. Include restart commands with the actual paths.
+   Keep both verified services running. Stop only your own processes when
+   replacing a failed launch, using the live session or the verified PID.
 
-8. Report the difference between reaching home and recognizing home first.
-   Separate browser observations, saved numbers and expected values. Give
-   the source SHA and changes, commands and exit statuses, seven-stage table,
-   any skipped checks, absolute file paths, verified URLs, screenshot and
-   restart commands with the actual paths. Leave verified services running.
-   Stop each with Ctrl-C in its own terminal. Stop only your own launches.
-
-   Use local_check.json, the dashboard's homeward-data, and the homing
-   files summary.json, diagnostics.json, closed_loop.json, domain.json and
-   run_manifest.json. Keep the following evidence concise.
-   - Verdict and Checks. Distinguish the page tally from the seven CLI stages.
-     Give natal entry (expected 23, or 138 hours), home (expected 26), the
-     prior-support bound (13) and distance from the actual start. Include
-     final home and natal probabilities, maximum pymdp identity gap (limit
-     1e-5), light-cone violations, gnn_export tag and SHA and gnn_pin match.
-   - The journey and Typed H3 network map. Explain how water type, cue,
-     location and belief change and what the slider controls.
-   - The model. Give dimensions and explain A, B, C, D and E. Show one
-     numerical belief update. Explain how the fish decides, including the
-     habit weights. Summarize belief, free energy and expected free energy
-     over time and the action counts.
-   - The retained seed study. Report the archived grid and its censoring
-     caveat. Distinguish archive checks from fresh replay. Summarize the
-     custom experiment, replay and exporter status separately in full setup.
-   - Files in the run directory. Identify missing files or digest mismatches.
-   - What this does and does not establish. This finite simulation cannot
-     establish real salmon behavior, float32 portability or a Lean proof.
-
-   Point to docs/examples/homeward/README.md for the full walkthrough.
+   For optional arithmetic verification, see Belief update at step 0 for
+   evidence 57/128 and posterior 18/19 at cell 0. In Try a cue on step 0,
+   cue 4 has evidence 28.125% and ties cells 0 and 1. Cue 9 has zero
+   evidence and no posterior. The preview changes one calculation and leaves
+   the saved journey intact. If Node.js is available, this audits all 48
+   reference frames and their 576 cue possibilities:
+   node "$C/check_homeward_math.cjs" --all-cues "$LAB/reference/dashboard.html"
+   The full walkthrough is in docs/examples/homeward/README.md.
 ````
 
 ## Runbook notes
 
+- The [agent guide](../../../docs/examples/homeward/13-agent-runbook.md) covers
+  verification, recovery and restarting the services.
 - The [manual quickstart](../../../docs/examples/homeward/02-quickstart.md)
-  covers the reference alone. The [agent guide](../../../docs/examples/homeward/13-agent-runbook.md)
-  explains how to check the results and restart the services.
+  builds the reference from your checkout.
 - The [experiment guide](../../../docs/examples/homeward/11-extending-and-experiments.md)
-  covers new designs and resumable studies. The 32-seed and sensitivity
-  presets are previews during setup. The small custom experiment exercises
-  the real exporter, runner and replay.
-- Keep the entire reference directory for verified serving. Keep the complete
-  custom result including its ZIP and checksum for app inclusion. Only the
-  local app can execute a design from the browser.
+  covers configurable seeds, custom models and larger studies.

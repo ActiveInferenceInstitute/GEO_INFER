@@ -340,7 +340,11 @@ The test checks structure and numbers. It does not judge prose.
 
 ### 6. Write a one-prompt runbook
 
-Place an `AGENT_PROMPT.md` next to the example. Mirror Homeward's: prerequisites with a pinned tool version, a clone, the install command, the check command with `--json`, serving on a loopback address, a verification by `curl` with a content marker, an optional screenshot only if a browser tool already exists, and a report that follows the results page's headings and states what the run does not establish. Add guardrails (do not modify tracked files, do not push, never claim a step passed without its output) and a table of failures. Then add a test, in the style of `test_agent_prompt_commands_match_the_repository`, that fails when the prompt names an option, path, heading or version the example does not have. See [The one-prompt agent runbook](13-agent-runbook.md).
+Place an `AGENT_PROMPT.md` next to the example. Include a clone of the edition
+you want readers to use, the pinned install, the verification commands and
+how the agent should open the dashboard. Have the agent check the loopback
+response against the saved page. Use a CLI test to parse the prompt's command
+arguments. See [the agent runbook](13-agent-runbook.md).
 
 ### 7. Add a dashboard if the results deserve one
 

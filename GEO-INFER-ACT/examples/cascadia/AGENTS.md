@@ -93,10 +93,9 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
 - `gnn_pin` in `run_manifest.json` and the `gnn_provenance` stage compare the
   export record's revision and clean flag with the pin; they do not
   authenticate the GNN source. A tag difference alone is not a failure.
-- Keep `AGENT_PROMPT.md` aligned with the `local_check.py` parser, the
-  dashboard's `h2` headings and the install extras in
-  `GEO-INFER-ACT/pyproject.toml`; `test_cascadia_local_check.py` fails when the
-  prompt names an option, path or heading that does not exist.
+- Keep `AGENT_PROMPT.md` aligned with the reference and app CLIs, the public
+  topic URL, and the locked install. The prompt tests parse the commands and
+  exercise the reference run and loopback server.
 - `local_check.py` imports the example only after `preflight` passes; add any
   new third-party import to `REQUIRED_IMPORTS`. Exit statuses are 0 (all stages
   passed), 1 (a stage failed) and 2 (not ready, or unusable arguments). The

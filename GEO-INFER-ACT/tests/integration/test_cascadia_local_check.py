@@ -717,94 +717,76 @@ def _prompt_block() -> str:
     return text[start : text.index("\n````", start)]
 
 
-def test_agent_prompt_short_form_names_the_real_file():
+def _prompt_commands(prefix: str) -> list[list[str]]:
+    return [
+        shlex.split(line)
+        for line in _prompt_block().replace("\\\n", " ").splitlines()
+        if line.strip().startswith(prefix)
+    ]
+
+
+def _reference_prompt_commands() -> tuple[list[str], list[str]]:
+    [run] = _prompt_commands('uv run --no-sync python "$C/local_check.py"')
+    [serve] = _prompt_commands('"$PYTHON" -u "$C/local_check.py"')
+    return run[5:], serve[3:]
+
+
+def test_agent_prompt_short_form_clones_the_topic_that_hosts_the_prompt():
     text = PROMPT.read_text(encoding="utf-8")
-    url = re.search(r"https://raw\.githubusercontent\.com/\S+AGENT_PROMPT\.md", text)
-    assert url is not None
-    path = url.group(0).split("/GEO_INFER/main/", 1)[1]
-    assert (ROOT / path) == PROMPT
+    branch = "codex/homeward-research-20261212"
+    path = PROMPT.relative_to(ROOT).as_posix()
+    assert (
+        f"https://raw.githubusercontent.com/ActiveInferenceInstitute/GEO_INFER/refs/heads/{branch}/{path}"
+        in text.split("````text", 1)[0]
+    )
+    [clone] = _prompt_commands("git clone ")
+    assert clone == [
+        "git",
+        "clone",
+        "--depth",
+        "1",
+        "--branch",
+        branch,
+        "https://github.com/ActiveInferenceInstitute/GEO_INFER.git",
+        "$HOMEWARD_WORK/geo_infer",
+    ]
 
 
 def test_agent_prompt_commands_match_the_repository(local_check):
-    """Every path, flag, extra and expected number in the prompt is real and current."""
+    """Check the locked install, pinned tool and reference CLI from the prompt."""
     import tomllib
 
     prompt = _prompt_block()
     project = tomllib.loads((ROOT / "GEO-INFER-ACT/pyproject.toml").read_text("utf-8"))
     extras = set(project["project"]["optional-dependencies"])
-    syncs = re.findall(r"^\s+uv sync .*$", prompt, re.MULTILINE)
-    assert len(syncs) == 1
-    for command in syncs:
-        assert "--package geo-infer-act" in command
-        assert set(re.findall(r"--extra (\w+)", command)) <= extras
+    [sync] = _prompt_commands("uv sync ")
+    assert sync == shlex.split(local_check.INSTALL_COMMAND)
+    assert {sync[i + 1] for i, token in enumerate(sync) if token == "--extra"} <= extras
     for path in re.findall(r"\bGEO-INFER-ACT/[\w./-]+", prompt):
         assert (ROOT / path.rstrip(".,")).exists(), path
-    assert (
-        "git clone --depth 1 https://github.com/ActiveInferenceInstitute/geo_infer"
-        in prompt
-    )
-    assert local_check.INSTALL_COMMAND in prompt
     pinned_uv = tomllib.loads((ROOT / "uv.toml").read_text("utf-8"))["required-version"]
     assert pinned_uv.startswith("==")
-    assert f"https://astral.sh/uv/{pinned_uv[2:]}/install.sh" in prompt
     assert set(re.findall(r"astral\.sh/uv/([\d.]+)/install", prompt)) == {pinned_uv[2:]}
     assert f"uv {pinned_uv[2:]}" in prompt
-    assert 'UV_UNMANAGED_INSTALL="$PWD/outputs/homeward-uv"' in prompt
+    assert 'UV_UNMANAGED_INSTALL="$LAB/bin"' in prompt
     assert "astral.sh/uv/install.sh" not in prompt
-    extras_in_install = set(re.findall(r"--extra (\w+)", local_check.INSTALL_COMMAND))
-    assert extras_in_install <= extras
-    expected = local_check.EXPECTED_EVENTS
-    assert f"(expected {expected['entered_natal_step']}," in prompt
-    assert f"(expected {expected['reached_home_step']})" in prompt
-    assert f"({expected['home_lower_bound_steps']})" in prompt
-    assert (ROOT / "GEO-INFER-ACT/docs/cascadia_river_homing.md").is_file()
 
     parser = local_check.build_parser()
-    known = {option for action in parser._actions for option in action.option_strings}
-    invocations = re.findall(
-        r'^\s+(?:uv run --no-sync python|nohup "\$PYTHON") '
-        r"\S+/local_check\.py (.*)$",
-        prompt.replace("\\\n", " "),
-        re.MULTILINE,
-    )
-    assert len(invocations) == 2
-    used = set(re.findall(r"(?<![\w-])--[a-z][a-z-]*", " ".join(invocations)))
-    assert used <= known, used - known
-    assert {"--output", "--json", "--serve-only", "--port"} <= used
-    for stage in STAGES_WITHOUT_FIGURES + ["figures"]:
-        assert stage in prompt
-    assert str(local_check.DEFAULT_PORT) in prompt
-    assert local_check.READY_PREFIX in prompt
-    assert local_check.DASHBOARD_MARKER in prompt
-    assert local_check.PID_FILE_NAME in prompt
-    template = (EXAMPLE / "homeward_dashboard.html").read_text(encoding="utf-8")
-    assert local_check.DASHBOARD_MARKER in template
-    for heading in re.findall(r"<h2 id=\"h-[a-z]+\">([^<]+)</h2>", template):
-        first_words = heading.split(":")[0].split(",")[0]
-        assert first_words.lower() in prompt.lower(), heading
+    run, serve = (parser.parse_args(args) for args in _reference_prompt_commands())
+    assert run.output == serve.output == Path("$LAB/reference")
+    assert run.json and serve.json and not run.no_figures
+    assert not (run.serve or run.serve_only or run.open)
+    assert serve.serve_only and serve.port == 0
 
 
 def test_fenced_reference_and_serve_commands_end_to_end(tmp_path):
     """Execute the real prompt arguments under the already synced interpreter."""
-    commands = []
-    for line in _prompt_block().replace("\\\n", " ").splitlines():
-        if (
-            line.strip().startswith("uv run --no-sync python ")
-            and "local_check.py" in line
-        ):
-            tokens = shlex.split(line)
-            assert tokens[:5] == [
-                "uv",
-                "run",
-                "--no-sync",
-                "python",
-                "GEO-INFER-ACT/examples/cascadia/local_check.py",
-            ]
-            commands.append(tokens[5:])
-    run, serve_args = commands
-    assert run[run.index("--output") + 1] == "cascadia_outputs"
-    assert serve_args[serve_args.index("--output") + 1] == "cascadia_outputs"
-    assert "--no-figures" not in run
+    lab = tmp_path / "fresh lab"
+    lab.mkdir()
+    run, serve_args = (
+        [argument.replace("$LAB", str(lab)) for argument in command]
+        for command in _reference_prompt_commands()
+    )
     result = subprocess.run(
         [sys.executable, str(EXAMPLE / "local_check.py"), *run],
         cwd=tmp_path,
@@ -815,8 +797,12 @@ def test_fenced_reference_and_serve_commands_end_to_end(tmp_path):
     assert result.returncode == 0, (result.stderr[-1000:], result.stdout[-1500:])
     payload = json.loads(result.stdout.splitlines()[-1])
     assert payload["passed"] and payload["report_written"]
-    assert len(payload["stages"]) == 7
-    page = (tmp_path / "cascadia_outputs/dashboard.html").read_bytes()
+    assert {stage["stage"] for stage in payload["stages"]} == {
+        *STAGES_WITHOUT_FIGURES,
+        "figures",
+    }
+    assert all(stage["passed"] for stage in payload["stages"])
+    page = (lab / "reference" / DASHBOARD_FILE).read_bytes()
     assert page.count(b"homeward-dashboard-schema") == 1
     with script(*serve_args, cwd=tmp_path) as child:
         child.wait_for("^READY ", timeout=30)

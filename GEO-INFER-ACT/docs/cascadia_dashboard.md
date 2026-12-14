@@ -229,13 +229,11 @@ Test the assembled page on disk and over loopback. Exercise keyboard,
 touch and pointer controls, short runs, missing events, and the actual
 prior maxima and action rankings. Test the opt-in app separately.
 
-Change these together when a section heading or a reference number changes:
-
-- the `h2` headings of `homeward_dashboard.html`, which the agent prompt
-  `AGENT_PROMPT.md` walks through (`test_cascadia_local_check.py` fails on an
-  uncovered heading);
-- `REFERENCE_RUN` in `homeward_dashboard.py`, which `test_cascadia_dashboard.py`
-  ties to `EXPECTED_EVENTS` in `local_check.py`.
+Keep the cue preview links in `AGENT_PROMPT.md` current when dashboard
+routes change. The CLI runs the seven reference stages and checks the served
+page against its saved bytes. The browser check exercises the routes.
+`test_cascadia_dashboard.py` ties `REFERENCE_RUN` in
+`homeward_dashboard.py` to `EXPECTED_EVENTS` in `local_check.py`.
 
 ## Browser qualification
 
