@@ -282,6 +282,13 @@ function heatColor(v) {
 /* ---------- Matrices tab: every array of the generative model at once ---------- */
 // Read-only. Drawn once, on first visit, from the same embedded values as the Model inspector.
 let allMatricesDrawn = false;
+// Point each Inspect link at the current replay step. routeView sets the step from the hash
+// before it calls renderAllMatrices, and the step keys belong to the hidden map, so every
+// visit leaves the links current for hovering, copying or opening in a new tab.
+function refreshMatrixLinks() {
+  for (const a of $('matrices').querySelectorAll('a[data-inspect]'))
+    a.setAttribute('href', viewLink('calculations', state.step, a.dataset.inspect));
+}
 function columnSums(rows) {
   return rows[0].map((_, j) => rows.reduce((sum, r) => sum + r[j], 0));
 }
@@ -358,10 +365,7 @@ function matrixBlock(ownerId, owner, values, key, agentValues) {
     );
   const tools = [csv];
   if (ownerId === 'agent') {
-    const inspect = h('a', { href: viewLink('calculations', state.step, key) }, 'Inspect one entry in Model');
-    // The tab is drawn once, so take the replay step at click time.
-    inspect.onclick = () => inspect.setAttribute('href', viewLink('calculations', state.step, key));
-    tools.push(inspect);
+    tools.push(h('a', { 'data-inspect': key }, 'Inspect one entry in Model'));
   }
   const notes = [h('p', { class: 'hint' }, axes[key])];
   if (agentValues) {
@@ -443,7 +447,7 @@ function matrixBlock(ownerId, owner, values, key, agentValues) {
   );
 }
 function renderAllMatrices() {
-  if (allMatricesDrawn) return;
+  if (allMatricesDrawn) return refreshMatrixLinks();
   const owners = [['agent', 'Agent', D.model.values, Object.keys(matrixNames)]];
   if (D.environment) owners.push(['process', 'Environment', D.environment.values, ['A', 'B']]);
   const jump = h('div', { class: 'all-index', role: 'group', 'aria-label': 'Jump to a matrix' });
@@ -486,6 +490,7 @@ function renderAllMatrices() {
   ];
   $('matrices').replaceChildren(...parts.flat().filter(Boolean));
   allMatricesDrawn = true;
+  refreshMatrixLinks();
 }
 function renderMatrix(f) {
   const key = modelState.key,

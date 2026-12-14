@@ -519,6 +519,21 @@
     padding-inline: 3px;
   }
 }
+/* Six view links stop fitting beside the brand and the Verified badge near 1200px in
+   Chromium. Below 1240px they take their own row, leaving room for other engines' fonts. */
+@media (max-width: 1240px) {
+  .masthead .wrap {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .masthead nav {
+    order: 3;
+    width: 100%;
+  }
+  .masthead nav a {
+    padding-block: 10px;
+  }
+}
 @media (max-width: 920px) {
   .matrix-body,
   .worked {
@@ -753,6 +768,17 @@
   #calc-action {
     font-size: 12px;
     padding: 0;
+  }
+}
+/* One row of six view links clips on phones, so set them as two rows of three. */
+@media (max-width: 520px) {
+  .masthead nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .masthead nav a,
+  .masthead nav a[aria-current] {
+    font-size: 15px;
   }
 }
 /* Matrices tab: every model array at once, read-only. */

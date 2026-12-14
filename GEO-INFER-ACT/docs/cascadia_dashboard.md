@@ -257,8 +257,10 @@ opt-in app on macOS and Linux. The tests check both belief distributions
 and the lowest expected free energy across every frame of the reference.
 They also check matrix navigation and CSV, every array in Matrices, the
 JSON calculation export, all 48 reconstructions, alternative actions and
-the terminal forecast.
-Pass `--pairs` with the two-seed, six-case page to test the blocked process.
+the terminal forecast. Every view, with all six view links visible, must
+fit from 320 to 1440 pixels wide.
+Pass `--pairs` with the two-seed, six-case page to test the blocked process
+and the count of environment entries that differ from the agent's.
 The smaller two-trajectory setup example has its own checks in the prompt.
 
 ## Research results and delivery
