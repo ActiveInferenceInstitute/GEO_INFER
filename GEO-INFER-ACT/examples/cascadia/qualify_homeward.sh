@@ -14,6 +14,7 @@ out=$(mktemp -d "${TMPDIR:-/tmp}/homeward-qualification.XXXXXXXX")
 out=$(cd "$out" && pwd -P)
 echo "Qualifying $revision. Evidence directory is $out"
 printf '%s\n' "$revision" > "$out/revision.txt"
+unset VIRTUAL_ENV UV_PROJECT UV_WORKING_DIRECTORY
 export UV_PROJECT_ENVIRONMENT="$out/venv"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 

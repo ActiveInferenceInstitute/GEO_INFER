@@ -129,8 +129,11 @@ edition. Add `--replay` to execute the recorded pairs with compatible code.
 
 Run this on the clean candidate commit from the repository root after installing
 the uv version pinned in `uv.toml`. The gate uses Git, Bash, curl and Node.js.
-On Linux, install the browser system libraries required by the three Playwright
-engines if they are missing.
+On Linux, provision missing Playwright system libraries once on the runner.
+
+```bash
+uv run --no-project --with playwright==1.62.0 python -m playwright install-deps chromium firefox webkit
+```
 
 ```bash
 bash GEO-INFER-ACT/examples/cascadia/qualify_homeward.sh

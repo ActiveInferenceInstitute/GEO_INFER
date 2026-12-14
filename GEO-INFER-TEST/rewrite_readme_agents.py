@@ -962,7 +962,10 @@ services separately before using the optional streaming tools.
     "GEO-INFER-ACT/examples/cascadia": """
 ## Reference Run Custody
 
-- `local_check.py` is the acceptance check for this example; run it after any
+- Run `bash GEO-INFER-ACT/examples/cascadia/qualify_homeward.sh` on the exact
+  clean candidate before merging. The manually triggered GitHub workflow
+  runs the same local gate.
+- `local_check.py` is the reference check for this example; run it after any
   change here. Its expected events (entry step 23, home step 26, lower bound 13)
   live in four places: `local_check.EXPECTED_EVENTS`,
   `homeward_dashboard.REFERENCE_RUN` (`test_cascadia_dashboard.py` ties the
