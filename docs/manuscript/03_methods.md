@@ -302,11 +302,11 @@ section, and the published verification record. The in-repository render lane
 uses its own Pandoc and XeLaTeX path; configuring a template cover slot alone
 does not establish that this lane renders a cover.
 
-![{{MODULE_INVENTORY_CAPTION}}](../output/figures/module_inventory.png){#fig:module_inventory width=100%}
+![{{MODULE_INVENTORY_CAPTION}}](../../output/figures/module_inventory.png){#fig:module_inventory width=100%}
 
-![{{RESEARCH_SPINE_CAPTION}}](../output/figures/research_spine.png){#fig:research_spine width=100%}
+![{{RESEARCH_SPINE_CAPTION}}](../../output/figures/research_spine.png){#fig:research_spine width=100%}
 
-![{{VALIDATION_SURFACE_CAPTION}}](../output/figures/validation_surface.png){#fig:validation_surface width=100%}
+![{{VALIDATION_SURFACE_CAPTION}}](../../output/figures/validation_surface.png){#fig:validation_surface width=100%}
 
 ## Module Catalog Method
 
