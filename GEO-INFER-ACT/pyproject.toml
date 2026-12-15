@@ -66,6 +66,22 @@ backends = [
     "imageio>=2.9.0",
     "plotly>=5.0.0",
 ]
+# For a separate wheel environment. Keep the common dependency ranges in
+# sync with backends, using the direct sampler instead of Bayeux's JAX cap.
+direct-backends = [
+    "torch>=1.9.0",
+    "pyro-ppl>=1.7.0",
+    "pymc>=4.0.0",
+    "arviz>=0.11.0",
+    "flowmc>=0.3.0,<0.4",
+    "jax>=0.4.38",
+    "numpyro>=0.19.0",
+    "optax>=0.1.7,<0.2.6",
+    "networkx>=2.6.0",
+    "shapely>=2.0.0",
+    "imageio>=2.9.0",
+    "plotly>=5.0.0",
+]
 space = ["geo-infer-space>=0.4.0"]
 gnn = ["geo-infer-time>=0.4.0"]
 dev = [

@@ -83,11 +83,30 @@ and sample axes first. Direct NumPyro returns `(n_samples, *S)`. Keep the
 event axes when comparing draws. Flattening can hide a spurious dimension.
 Earlier Bayeux runs used random initialization and can differ at the same seed.
 
-The direct sampler does not import Bayeux. It can run in an independent ACT
-wheel environment with current JAX. The shared workspace lock and the
-`backends` extra retain the JAX ceiling required by `backend="bayeux"`.
-Only that route accepts `transform_fn`. Errors propagate from the selected
-sampler without substitution.
+The direct sampler does not import Bayeux. Select `numpyro` for direct
+NUTS or `direct-backends` for the same sampler with the broader PyMC,
+Pyro, flowMC, optimization and visualization dependencies. Both allow
+current JAX in a separate wheel environment. Neither changes the default
+sampler. Explicitly request `backend="numpyro"` on the mapping interfaces.
+Only Bayeux accepts `transform_fn`. Sampler errors propagate.
+
+For an independent CPU environment, start outside the workspace with
+one ACT wheel and one matching BAYES wheel from the same build in
+`$WHEELS`. The additional JAX requirement selects the modern path.
+A compatible JAX wheel must be available for the chosen platform.
+
+```bash
+uv venv --python 3.12
+set -- "$WHEELS"/geo_infer_act-*.whl "$WHEELS"/geo_infer_bayes-*.whl
+uv pip install "${1}[direct-backends]" "$2" 'jax>=0.7'
+uv pip check
+```
+
+The workspace resolves every extra together. Its shared lock and the
+legacy `backends` extra retain the JAX ceiling required by Bayeux.
+Combining `backends` with `direct-backends` keeps that ceiling. Use a
+separate environment for a newer JAX, and keep the existing release
+checks for Bayeux.
 
 Check the direct path against a two-dimensional Gaussian with correlation
 0.6 using `uv run --frozen python -m pytest GEO-INFER-ACT/tests/integration/test_bayeux_backend.py -k direct_numpyro`.

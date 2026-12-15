@@ -3,6 +3,8 @@
 import json
 import os
 import sys
+import tomllib
+from pathlib import Path
 from textwrap import dedent
 
 import numpy as np
@@ -11,6 +13,20 @@ import pytest
 from geo_infer_act.core.generative_model import GenerativeModel
 from geo_infer_act.utils.integration import ModernToolsIntegration, integrate_bayeux
 from geo_infer_test.process import run_process
+
+
+def test_direct_backends_keeps_shared_tools_and_direct_sampler_requirements():
+    """A wheel consumer can require current JAX without selecting Bayeux."""
+    manifest = Path(__file__).resolve().parents[2] / "pyproject.toml"
+    extras = tomllib.loads(manifest.read_text(encoding="utf-8"))["project"][
+        "optional-dependencies"
+    ]
+    legacy = set(extras["backends"])
+    direct = set(extras["direct-backends"])
+    sampler = set(extras["numpyro"])
+    assert legacy - direct == {"bayeux-ml>=0.0.1", "jax>=0.4.38,<0.5"}
+    assert direct - legacy == sampler
+    assert len(direct) == len(extras["direct-backends"])
 
 
 @pytest.mark.parametrize("surface", ["generative", "integration_hub"])
