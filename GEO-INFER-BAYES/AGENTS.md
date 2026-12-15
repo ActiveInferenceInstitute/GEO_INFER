@@ -54,6 +54,13 @@ Avoid a generic concatenation rule for temporal or preprocessed data.
 - Normalize single-axis layouts before indexing axes so optional uncertainty
   panels work for one and many spatial predictions.
 
+## Dynamic trajectory checks
+
+Run `python -m pytest GEO-INFER-BAYES/tests/unit/test_hmc.py` at the root.
+Compare a one-leaf extension, a stopped tree, an invalid initial leaf and
+known Gaussian moments. Separate the acceptance statistic used for adapting
+the step size from the fraction of draws that changed position.
+
 ## Integration Notes
 
 - Update this AGENTS.md and the sibling README.md when commands, exports, dependencies, or generated outputs change.
