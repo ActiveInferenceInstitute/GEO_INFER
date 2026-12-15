@@ -203,12 +203,18 @@ def test_bayeux_preserves_scalar_and_vector_coordinates_in_one_chain():
         return -0.5 * (x**2 + jnp.sum((offsets - jnp.array([1.0, -1.0])) ** 2))
 
     model = GenerativeModel("categorical", {"state_dim": 2, "random_seed": 41})
-    result = model.integrate_bayeux(density, point, backend="bayeux", n_samples=500, warmup=250)
+    result = model.integrate_bayeux(
+        density, point, backend="bayeux", n_samples=500, warmup=250
+    )
     assert result["backend"] == "bayeux"
     for key, expected in before.items():
         samples = result["posterior_samples"][key]
         assert samples.shape == (1, 500, *expected.shape)
         assert np.isfinite(samples).all()
-        np.testing.assert_allclose(samples.mean(axis=(0, 1)), expected, atol=0.22, rtol=0)
-        np.testing.assert_allclose(samples.var(axis=(0, 1)), np.ones_like(expected), atol=0.3, rtol=0)
+        np.testing.assert_allclose(
+            samples.mean(axis=(0, 1)), expected, atol=0.22, rtol=0
+        )
+        np.testing.assert_allclose(
+            samples.var(axis=(0, 1)), np.ones_like(expected), atol=0.3, rtol=0
+        )
         np.testing.assert_array_equal(point[key], expected)
