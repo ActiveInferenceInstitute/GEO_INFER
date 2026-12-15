@@ -480,7 +480,7 @@ def test_release_attaches_the_manuscript_pdf_from_the_gate_validated_run():
     assert '[ -z "$CI_RUN_ID" ]' in script
     assert script.count("::warning::") == 2
     assert '[ ! -s "$pdf" ]' in script
-    assert 'grep -Fxq "$asset"' in script
+    assert 'grep -Fxq "$asset" <<< "$assets"' in script
 
     # The artifact name and PDF path are the ones ci.yml actually uploads.
     uploads = [
