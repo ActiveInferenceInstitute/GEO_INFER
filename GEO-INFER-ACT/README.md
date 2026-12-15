@@ -76,6 +76,13 @@ or set `model_params["backend"] = "numpyro"` in the `integrate_bayeux`
 utility. Both mapping interfaces default to Bayeux. Their `tool` and
 `backend` fields identify the sampler route that actually ran.
 
+Bayeux uses one chain initialized at the supplied test point. The density
+receives each coordinate in its original shape, including scalar `()` inputs.
+For an event of shape `S`, Bayeux returns `(1, n_samples, *S)`, with chain
+and sample axes first. Direct NumPyro returns `(n_samples, *S)`. Keep the
+event axes when comparing draws. Flattening can hide a spurious dimension.
+Earlier Bayeux runs used random initialization and can differ at the same seed.
+
 The direct sampler does not import Bayeux. It can run in an independent ACT
 wheel environment with current JAX. The shared workspace lock and the
 `backends` extra retain the JAX ceiling required by `backend="bayeux"`.

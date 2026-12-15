@@ -32,8 +32,8 @@ def test_real_numpyro_nuts_matches_scalar_gaussian_target(surface):
             n_samples=100,
             warmup=100,
         )
-    samples = np.asarray(result["posterior_samples"]["x"]).reshape(-1)
-    assert samples.size == 100
+    samples = np.asarray(result["posterior_samples"]["x"])
+    assert samples.shape == (1, 100, 1)
     assert np.all(np.isfinite(samples))
     assert samples.mean() == pytest.approx(1.5, abs=0.35)
     assert samples.var() == pytest.approx(0.49, abs=0.30)
@@ -188,3 +188,27 @@ def test_direct_numpyro_mapping_rejects_incompatible_requests_before_source():
         integrate_bayeux({}, {**params, "backend": "numpyro", "transform_fn": "unused"})
     with pytest.raises(RuntimeError, match="allow_dynamic_code"):
         integrate_bayeux({}, {**params, "backend": "numpyro"})
+
+
+def test_bayeux_preserves_scalar_and_vector_coordinates_in_one_chain():
+    """A chain axis belongs in the results, never in the caller's log density."""
+    import jax.numpy as jnp
+
+    point = {"x": np.array(0.0), "offsets": np.array([1.0, -1.0])}
+    before = {k: v.copy() for k, v in point.items()}
+
+    def density(x, offsets):
+        assert x.shape == ()
+        assert offsets.shape == (2,)
+        return -0.5 * (x**2 + jnp.sum((offsets - jnp.array([1.0, -1.0])) ** 2))
+
+    model = GenerativeModel("categorical", {"state_dim": 2, "random_seed": 41})
+    result = model.integrate_bayeux(density, point, backend="bayeux", n_samples=500, warmup=250)
+    assert result["backend"] == "bayeux"
+    for key, expected in before.items():
+        samples = result["posterior_samples"][key]
+        assert samples.shape == (1, 500, *expected.shape)
+        assert np.isfinite(samples).all()
+        np.testing.assert_allclose(samples.mean(axis=(0, 1)), expected, atol=0.22, rtol=0)
+        np.testing.assert_allclose(samples.var(axis=(0, 1)), np.ones_like(expected), atol=0.3, rtol=0)
+        np.testing.assert_array_equal(point[key], expected)
