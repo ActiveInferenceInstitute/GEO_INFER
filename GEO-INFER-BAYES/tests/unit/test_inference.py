@@ -158,7 +158,7 @@ def test_chain_updates_require_owned_target_but_can_warm_start(method: str) -> N
     old = engine.run(
         np.array([-2.0]), n_samples=10, n_warmup=2, progress_bar=False, **extra
     )
-    with pytest.raises(NotImplementedError, match="combine_prepared_data"):
+    with pytest.raises(ValueError, match="combine_prepared_data"):
         engine.update(np.array([2.0]), old, n_samples=10, progress_bar=False, **extra)
     new = engine.warm_start(
         np.array([2.0]), old, n_samples=10, progress_bar=False, **extra
