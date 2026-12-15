@@ -57,6 +57,83 @@ class _VectorGaussianHMCModel(BayesianModel):
         return np.zeros((samples, 1))
 
 
+def test_nuts_stopping_does_not_veto_earlier_draws() -> None:
+    """A depth-five trajectory turns often on this narrow Gaussian."""
+    sampler = HMC(
+        _GaussianHMCModel(name="turn"),
+        n_chains=2,
+        random_seed=17,
+        step_size=0.07,
+        adapt_step_size=False,
+        max_tree_depth=5,
+    )
+    samples = sampler.run(
+        np.full(16, -2.0),
+        n_samples=300,
+        n_warmup=100,
+        init_strategy="custom",
+        custom_init=[{"mu": -0.25}, {"mu": 0.25}],
+        use_nuts=True,
+        progress_bar=False,
+    )["mu"].reshape(2, 300)
+    assert all(len(np.unique(chain)) > 50 for chain in samples)
+    np.testing.assert_allclose(samples.mean(axis=1), -32 / 16.04, atol=0.1)
+    np.testing.assert_allclose(samples.var(axis=1), 1 / 16.04, atol=0.025)
+    assert np.all(sampler.sampling_u_turns > 0)
+    assert np.all(sampler.sampling_divergences == 0)
+    assert np.all(sampler.sampling_acceptance_rates > 0.95)
+    np.testing.assert_allclose(
+        sampler.sampling_move_rates,
+        np.mean(np.diff(samples, axis=1) != 0, axis=1),
+        atol=1 / samples.shape[1],
+    )
+
+
+def test_nuts_divergent_first_leaf_preserves_the_initial_state() -> None:
+    sampler = HMC(
+        _GaussianHMCModel(name="divergent"),
+        n_chains=1,
+        random_seed=11,
+        step_size=100,
+        adapt_step_size=False,
+    )
+    draws = sampler.run(
+        np.array([0.0]),
+        n_samples=4,
+        n_warmup=0,
+        init_strategy="custom",
+        custom_init=[{"mu": 2.0}],
+        progress_bar=False,
+    )
+    np.testing.assert_array_equal(draws["mu"], np.full(4, 2.0))
+    assert sampler.sampling_move_rates[0] == 0
+    assert sampler.sampling_divergences[0] == 4
+    assert sampler.sampling_u_turns[0] == 0
+    assert sampler.sampling_acceptance_rates[0] == 0
+
+
+def test_nuts_outer_selection_uses_the_existing_tree_count() -> None:
+    """A valid one-leaf extension replaces the singleton with probability one."""
+    sampler = HMC(
+        _GaussianHMCModel(name="one_leaf"),
+        n_chains=1,
+        random_seed=18,
+        step_size=0.02,
+        adapt_step_size=False,
+        max_tree_depth=1,
+    )
+    result = sampler.run(
+        np.array([0.0]),
+        n_samples=40,
+        n_warmup=0,
+        init_strategy="custom",
+        custom_init=[{"mu": 0.0}],
+        progress_bar=False,
+    )
+    assert len(np.unique(result["mu"])) == 40
+    assert sampler.sampling_move_rates[0] == 1
+
+
 @pytest.mark.parametrize("n_steps", [1, 5])
 @pytest.mark.parametrize("vector", [False, True], ids=["scalar", "vector"])
 def test_fixed_hmc_matches_quadratic_flow_and_retraces(

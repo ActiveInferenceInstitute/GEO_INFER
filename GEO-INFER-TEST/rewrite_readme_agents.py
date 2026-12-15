@@ -1431,6 +1431,16 @@ uv run python GEO-INFER-TEST/validate_h3_active_inference_contract.py
   validate finite aligned numeric inputs and confidence levels.
 - Spatial prediction handles the single-panel case when uncertainty is omitted
   and returns a valid figure for both single- and multi-panel layouts.
+
+## Dynamic HMC trajectories
+
+In `HMC.run(use_nuts=True)`, a turn ends tree growth. A previously selected
+draw survives a later invalid subtree. After warmup, `sampling_move_rates`
+counts position changes as a fraction of transitions. The separate
+`sampling_acceptance_rates` averages the final extension's mean Metropolis
+probability. Inspect `sampling_u_turns` and `sampling_divergences` per chain.
+Both are counts before thinning. For fixed trajectories these two counts are
+unavailable and acceptance tracks the Metropolis decision.
 """,
         "GEO-INFER-BIO": """
 ## Visualization Contracts
@@ -1833,6 +1843,13 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
 - Validate finite aligned spatial arrays and confidence levels before plotting.
 - Normalize single-axis layouts before indexing axes so optional uncertainty
   panels work for one and many spatial predictions.
+
+## Dynamic trajectory checks
+
+Run `python -m pytest GEO-INFER-BAYES/tests/unit/test_hmc.py` at the root.
+Compare a one-leaf extension, a stopped tree, an invalid initial leaf and
+known Gaussian moments. Separate the acceptance statistic used for adapting
+the step size from the fraction of draws that changed position.
 """,
         "GEO-INFER-BIO": """
 ## Visualization Guidance

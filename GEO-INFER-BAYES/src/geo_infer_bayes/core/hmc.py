@@ -6,11 +6,39 @@ from collections import deque
 import logging
 import numpy as np
 import xarray as xr
-from typing import Any
+from typing import Any, NamedTuple
 from tqdm import tqdm
 from ..utils.rng import SeedLike, resolve_rng
 
 logger = logging.getLogger(__name__)
+
+
+class _State(NamedTuple):
+    theta: dict[str, Any]
+    momentum: np.ndarray
+    log_prob: float
+    grad: np.ndarray
+
+
+class _Tree(NamedTuple):
+    left: _State
+    right: _State
+    candidate: _State
+    count: int
+    valid: bool
+    divergent: bool
+    alpha: float
+    leaves: int
+
+
+class _Transition(NamedTuple):
+    theta: dict[str, Any]
+    log_prob: float
+    grad: np.ndarray
+    acceptance: float
+    divergent: bool
+    turned: bool
+    moved: bool
 
 
 class HMC:
@@ -83,7 +111,11 @@ class HMC:
         self.acceptance_rates: np.ndarray | None = None
         self.final_step_sizes: list[float] | None = None
         self.total_iterations: int | None = None
-        # Post-warmup (sampling-phase) acceptance per chain.
+        # Post-warmup per chain, before thinning. NUTS acceptance measures
+        # integration quality in the last subtree, separately from movement.
+        self.sampling_move_rates: np.ndarray | None = None
+        self.sampling_divergences: np.ndarray | None = None
+        self.sampling_u_turns: np.ndarray | None = None
         self.sampling_acceptance_rates: np.ndarray | None = None
 
     def run(
@@ -174,6 +206,9 @@ class HMC:
         # Sampling-phase acceptance tracking (post-warmup only).
         sampling_accepts = np.zeros(self.n_chains)
         sampling_iters = np.zeros(self.n_chains)
+        moves = np.zeros(self.n_chains)
+        divergences = np.zeros(self.n_chains, dtype=int)
+        turns = np.zeros(self.n_chains, dtype=int)
 
         # Run sampling
         total_iterations = n_warmup + n_samples * thin
@@ -208,12 +243,19 @@ class HMC:
                 momentum = momentum_dist(n_params)
                 # Leapfrog integration
                 if use_nuts:
-                    # No-U-Turn Sampler (NUTS)
-                    new_theta, new_momentum, new_log_prob, new_grad, accepted = (
-                        self._nuts_step(
-                            theta, momentum, log_prob, grad, step_sizes[c], data
-                        )
+                    draw = self._nuts_step(
+                        theta, momentum, log_prob, grad, step_sizes[c], data
                     )
+                    new_theta, new_log_prob, new_grad = (
+                        draw.theta,
+                        draw.log_prob,
+                        draw.grad,
+                    )
+                    acceptance = draw.acceptance
+                    if i >= n_warmup:
+                        turns[c] += int(draw.turned)
+                        divergences[c] += int(draw.divergent)
+                        moves[c] += float(draw.moved)
                 else:
                     # Standard HMC with fixed trajectory
                     new_theta, new_momentum, new_log_prob, new_grad, accepted = (
@@ -228,17 +270,24 @@ class HMC:
                         )
                     )
 
-                # Update state if accepted
-                if accepted:
-                    current_params[c] = new_theta
-                    current_log_prob[c] = new_log_prob
-                    current_grad[c] = new_grad
-                    acceptance_rate[c] += 1
-                accepted_window[c].append(1.0 if accepted else 0.0)
+                    acceptance = float(accepted)
+                    if i >= n_warmup and accepted:
+                        moves[c] += float(
+                            not np.array_equal(
+                                self._flatten_theta(theta),
+                                self._flatten_theta(new_theta),
+                            )
+                        )
+
+                # Each kernel returns the retained state, including on rejection.
+                current_params[c] = new_theta
+                current_log_prob[c] = new_log_prob
+                current_grad[c] = new_grad
+                acceptance_rate[c] += acceptance
+                accepted_window[c].append(acceptance)
                 if i >= n_warmup:
                     sampling_iters[c] += 1
-                    if accepted:
-                        sampling_accepts[c] += 1
+                    sampling_accepts[c] += acceptance
             # Store samples after warmup, respecting thinning
             if i >= n_warmup and (i - n_warmup) % thin == 0:
                 sample_idx = (i - n_warmup) // thin
@@ -255,10 +304,10 @@ class HMC:
         self.acceptance_rates = np.asarray(acceptance_rate, dtype=float)
         self.final_step_sizes = list(step_sizes)
         self.total_iterations = total_iterations
-        if sampling_iters.any():
-            self.sampling_acceptance_rates = sampling_accepts / sampling_iters
-        else:
-            self.sampling_acceptance_rates = np.zeros(self.n_chains)
+        self.sampling_acceptance_rates = sampling_accepts / sampling_iters
+        self.sampling_move_rates = moves / sampling_iters
+        self.sampling_divergences = divergences if use_nuts else None
+        self.sampling_u_turns = turns if use_nuts else None
 
         # Report diagnostics
         if progress_bar:
@@ -320,159 +369,93 @@ class HMC:
         grad: np.ndarray,
         step_size: float,
         data: Any,
-    ) -> tuple[dict[str, Any], np.ndarray, float, np.ndarray, bool]:
-        """Perform one slice-sampled No-U-Turn transition.
+    ) -> _Transition:
+        """Select a draw before applying the global U-turn stopping rule.
 
-        This follows the recursive tree construction from Algorithm 3 of
-        Hoffman and Gelman (2014). Scalar and array-valued model parameters
-        are flattened into the position and momentum vectors and restored
-        before model evaluations.
+        Hoffman & Gelman (2014), Algorithms 3 and 6. The outer transition
+        uses the ratio of the new and previous counts. Each subtree samples
+        uniformly among its own eligible leaves. Step size uses the mean
+        Metropolis probability in the last attempted subtree.
         """
         initial_joint = float(log_prob - 0.5 * np.sum(momentum**2))
+        if not np.isfinite(initial_joint) or not np.all(np.isfinite(grad)):
+            raise ValueError("NUTS requires finite initial joint density and gradient")
         log_slice = initial_joint - self.rng.exponential()
-        left_theta = theta.copy()
-        right_theta = theta.copy()
-        left_momentum = momentum.copy()
-        right_momentum = momentum.copy()
-        left_grad = grad.copy()
-        right_grad = grad.copy()
-        proposal = theta.copy()
-        proposal_log_prob = log_prob
-        proposal_grad = grad.copy()
-        proposal_count = 1
-        tree_valid = True
-
+        left = right = selected = _State(theta, momentum, log_prob, grad)
+        count = 1
+        turned = False
         for depth in range(self.max_tree_depth):
             direction = -1 if self.rng.random() < 0.5 else 1
-            if direction == -1:
-                (
-                    left_theta,
-                    left_momentum,
-                    left_grad,
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    candidate_theta,
-                    candidate_log_prob,
-                    candidate_grad,
-                    candidate_count,
-                    candidate_valid,
-                ) = self._build_tree(
-                    left_theta,
-                    left_momentum,
-                    left_grad,
-                    log_slice,
-                    direction,
-                    depth,
-                    step_size,
-                    initial_joint,
-                    data,
-                )
-            else:
-                (
-                    _,
-                    _,
-                    _,
-                    _,
-                    right_theta,
-                    right_momentum,
-                    right_grad,
-                    _,
-                    candidate_theta,
-                    candidate_log_prob,
-                    candidate_grad,
-                    candidate_count,
-                    candidate_valid,
-                ) = self._build_tree(
-                    right_theta,
-                    right_momentum,
-                    right_grad,
-                    log_slice,
-                    direction,
-                    depth,
-                    step_size,
-                    initial_joint,
-                    data,
-                )
-
-            if candidate_valid and candidate_count > 0:
-                total_count = proposal_count + candidate_count
-                if self.rng.random() < candidate_count / total_count:
-                    proposal = candidate_theta
-                    proposal_log_prob = candidate_log_prob
-                    proposal_grad = candidate_grad
-                proposal_count = total_count
-
-            tree_valid = candidate_valid and self._no_u_turn(
-                left_theta, right_theta, left_momentum, right_momentum
+            tree = self._build_tree(
+                left if direction < 0 else right,
+                log_slice,
+                direction,
+                depth,
+                step_size,
+                initial_joint,
+                data,
             )
-            if not tree_valid:
+            if not tree.valid:
+                # Discard this subtree only. An earlier draw is still valid.
+                turned = not tree.divergent
+                break
+            if direction < 0:
+                left = tree.left
+            else:
+                right = tree.right
+            if tree.count and self.rng.random() < min(1.0, tree.count / count):
+                selected = tree.candidate
+            count += tree.count
+            turned = not self._no_u_turn(
+                left.theta, right.theta, left.momentum, right.momentum
+            )
+            if turned:
                 break
 
-        return (
-            proposal,
-            momentum,
-            proposal_log_prob,
-            proposal_grad,
-            tree_valid,
+        moved = not np.array_equal(
+            self._flatten_theta(theta), self._flatten_theta(selected.theta)
+        )
+        return _Transition(
+            selected.theta,
+            selected.log_prob,
+            selected.grad,
+            tree.alpha / tree.leaves,
+            tree.divergent,
+            turned,
+            moved,
         )
 
     def _build_tree(
         self,
-        theta: dict[str, Any],
-        momentum: np.ndarray,
-        grad: np.ndarray,
+        start: _State,
         log_slice: float,
         direction: int,
         depth: int,
         step_size: float,
         initial_joint: float,
         data: Any,
-    ) -> tuple[Any, ...]:
-        """Build one NUTS subtree and return its valid proposal count."""
+    ) -> _Tree:
+        """Integrate one balanced subtree and aggregate its leaf diagnostics."""
         if depth == 0:
-            new_theta, new_momentum, new_log_prob, new_grad = self._leapfrog(
-                theta, momentum, grad, direction * step_size, data
+            state = _State(
+                *self._leapfrog(
+                    start.theta, start.momentum, start.grad, direction * step_size, data
+                )
             )
-            joint = float(new_log_prob - 0.5 * np.sum(new_momentum**2))
-            valid = np.isfinite(joint) and joint > initial_joint - 1000.0
+            joint = float(state.log_prob - 0.5 * np.sum(state.momentum**2))
+            finite = bool(np.isfinite(joint) and np.all(np.isfinite(state.grad)))
+            valid = finite and joint > log_slice - 1000.0
             count = int(valid and log_slice <= joint)
-            return (
-                new_theta,
-                new_momentum,
-                new_grad,
-                new_log_prob,
-                new_theta,
-                new_momentum,
-                new_grad,
-                new_log_prob,
-                new_theta,
-                new_log_prob,
-                new_grad,
-                count,
-                valid,
-            )
+            alpha = float(np.exp(min(0.0, joint - initial_joint))) if finite else 0.0
+            return _Tree(state, state, state, count, valid, not valid, alpha, 1)
 
-        (
-            left_theta,
-            left_momentum,
-            left_grad,
-            left_log_prob,
-            right_theta,
-            right_momentum,
-            right_grad,
-            right_log_prob,
-            candidate_theta,
-            candidate_log_prob,
-            candidate_grad,
-            count,
-            valid,
-        ) = self._build_tree(
-            theta,
-            momentum,
-            grad,
+        first = self._build_tree(
+            start, log_slice, direction, depth - 1, step_size, initial_joint, data
+        )
+        if not first.valid:
+            return first
+        second = self._build_tree(
+            first.left if direction < 0 else first.right,
             log_slice,
             direction,
             depth - 1,
@@ -480,95 +463,25 @@ class HMC:
             initial_joint,
             data,
         )
-
-        if valid:
-            if direction == -1:
-                (
-                    left_theta,
-                    left_momentum,
-                    left_grad,
-                    left_log_prob,
-                    _,
-                    _,
-                    _,
-                    _,
-                    second_candidate,
-                    second_log_prob,
-                    second_grad,
-                    second_count,
-                    second_valid,
-                ) = self._build_tree(
-                    left_theta,
-                    left_momentum,
-                    left_grad,
-                    log_slice,
-                    direction,
-                    depth - 1,
-                    step_size,
-                    initial_joint,
-                    data,
-                )
-                right_theta, right_momentum, right_grad, right_log_prob = (
-                    right_theta,
-                    right_momentum,
-                    right_grad,
-                    right_log_prob,
-                )
-            else:
-                (
-                    _,
-                    _,
-                    _,
-                    _,
-                    right_theta,
-                    right_momentum,
-                    right_grad,
-                    right_log_prob,
-                    second_candidate,
-                    second_log_prob,
-                    second_grad,
-                    second_count,
-                    second_valid,
-                ) = self._build_tree(
-                    right_theta,
-                    right_momentum,
-                    right_grad,
-                    log_slice,
-                    direction,
-                    depth - 1,
-                    step_size,
-                    initial_joint,
-                    data,
-                )
-
-            combined_count = count + second_count
-            if (
-                second_valid
-                and second_count > 0
-                and self.rng.random() < second_count / max(combined_count, 1)
-            ):
-                candidate_theta = second_candidate
-                candidate_log_prob = second_log_prob
-                candidate_grad = second_grad
-            valid = second_valid and self._no_u_turn(
-                left_theta, right_theta, left_momentum, right_momentum
-            )
-            count = combined_count
-
-        return (
-            left_theta,
-            left_momentum,
-            left_grad,
-            left_log_prob,
-            right_theta,
-            right_momentum,
-            right_grad,
-            right_log_prob,
-            candidate_theta,
-            candidate_log_prob,
-            candidate_grad,
+        left, right = (
+            (second.left, first.right) if direction < 0 else (first.left, second.right)
+        )
+        count = first.count + second.count
+        candidate = first.candidate
+        if second.valid and second.count and self.rng.random() < second.count / count:
+            candidate = second.candidate
+        valid = second.valid and self._no_u_turn(
+            left.theta, right.theta, left.momentum, right.momentum
+        )
+        return _Tree(
+            left,
+            right,
+            candidate,
             count,
             valid,
+            second.divergent,
+            first.alpha + second.alpha,
+            first.leaves + second.leaves,
         )
 
     def _leapfrog(
