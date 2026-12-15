@@ -54,6 +54,16 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module BAYES
 - Spatial prediction handles the single-panel case when uncertainty is omitted
   and returns a valid figure for both single- and multi-panel layouts.
 
+## Dynamic HMC trajectories
+
+In `HMC.run(use_nuts=True)`, a turn ends tree growth. A previously selected
+draw survives a later invalid subtree. After warmup, `sampling_move_rates`
+counts position changes as a fraction of transitions. The separate
+`sampling_acceptance_rates` averages the final extension's mean Metropolis
+probability. Inspect `sampling_u_turns` and `sampling_divergences` per chain.
+Both are counts before thinning. For fixed trajectories these two counts are
+unavailable and acceptance tracks the Metropolis decision.
+
 ## Documentation Notes
 
 This README describes current repository state only. Keep examples and claims tied to importable code, tracked files, or validation commands.
