@@ -70,6 +70,12 @@ arguments and returns one scalar. Draws have a leading sample axis. Inspect
 the measured divergence count before interpreting posterior moments.
 A zero count alone cannot establish convergence.
 
+For a density accepting one parameter mapping, use
+`ModernToolsIntegration.create_bayeux_model(density, point, backend="numpyro")`
+or set `model_params["backend"] = "numpyro"` in the `integrate_bayeux`
+utility. Both mapping interfaces default to Bayeux. Their `tool` and
+`backend` fields identify the sampler route that actually ran.
+
 The direct sampler does not import Bayeux. It can run in an independent ACT
 wheel environment with current JAX. The shared workspace lock and the
 `backends` extra retain the JAX ceiling required by `backend="bayeux"`.
