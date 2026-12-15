@@ -1388,7 +1388,9 @@ class GenerativeModel:
 
         The CPU default is an explicit symmetric random-walk Metropolis chain.
         ``backend="bayeux"`` calls Bayeux's real NumPyro NUTS implementation;
-        only that path accepts a transform. Use ``backend="numpyro"`` to run
+        its single chain starts at the supplied test point in constrained
+        coordinates. Results have shape ``(1, n_samples, *event_shape)``.
+        Only that path accepts a transform. Use ``backend="numpyro"`` to run
         NUTS directly on unconstrained real parameters. Both NUTS paths
         require a JAX-traceable scalar log density with keyword parameters.
         No sampler claims a marginal likelihood or unmeasured effective sample
@@ -1475,6 +1477,10 @@ class GenerativeModel:
             model = bx.Model(
                 log_density=lambda point: log_density_fn(**point),
                 test_point=test_point,
+                # Bayeux's default initializer batches even a single chain.
+                # NumPyro treats that extra axis as part of each coordinate
+                # when num_chains=1. Supply the caller's unbatched start.
+                initial_state=test_point,
                 **model_kwargs,
             )
             inference = model.mcmc.numpyro_nuts(
