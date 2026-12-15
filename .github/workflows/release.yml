@@ -250,7 +250,7 @@ jobs:
           # `grep -q` can SIGPIPE the producer and fake a failed attach.
           assets="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --json assets --jq '.assets[].name')"
-          if ! printf '%s\n' "$assets" | grep -Fxq "$asset"; then
+          if ! grep -Fxq "$asset" <<< "$assets"; then
             echo "FAIL: release $GITHUB_REF_NAME does not carry $asset after the upload" >&2
             exit 1
           fi
