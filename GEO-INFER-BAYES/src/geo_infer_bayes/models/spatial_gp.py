@@ -260,6 +260,36 @@ class SpatialGP(BayesianModel):
                 setattr(self, name, value)
             self.L, self.kernel_fn = saved_L, saved_kernel
 
+    def combine_prepared_data(
+        self, previous: Any, incoming: Any
+    ) -> dict[str, np.ndarray]:
+        """Rebuild one joint covariance over aligned location and response rows."""
+        batches = []
+        for batch in (previous, incoming):
+            if not isinstance(batch, dict) or set(batch) != {"X", "y"}:
+                raise ValueError("SpatialGP updates require exactly X and y")
+            X, y = (
+                np.asarray(batch["X"], dtype=float),
+                np.asarray(batch["y"], dtype=float),
+            )
+            if (
+                X.ndim != 2
+                or y.ndim != 1
+                or len(X) != len(y)
+                or not len(y)
+                or X.shape[1] == 0
+                or not np.isfinite(X).all()
+                or not np.isfinite(y).all()
+            ):
+                raise ValueError(
+                    "SpatialGP requires finite aligned X rows and y values"
+                )
+            batches.append((X, y))
+        (X1, y1), (X2, y2) = batches
+        if X1.shape[1] != X2.shape[1]:
+            raise ValueError("SpatialGP updates require identical feature dimensions")
+        return {"X": np.vstack((X1, X2)), "y": np.concatenate((y1, y2))}
+
     def bind_training_data(self, data: Any) -> None:
         """Fit the GP to the data inference conditioned on.
 

@@ -2,6 +2,8 @@
 Main inference engine for Bayesian analysis of geospatial data.
 """
 
+from copy import copy, deepcopy
+
 import numpy as np
 import xarray as xr
 from typing import Any
@@ -124,23 +126,15 @@ class BayesianInference:
         previous_posterior: PosteriorAnalysis,
         **kwargs: Any,
     ) -> PosteriorAnalysis:
-        """
-        Update a previous posterior with new data (sequential inference).
+        """Condition on another batch using the selected backend's contract.
 
-        Parameters
-        ----------
-        new_data : array-like or Dataset
-            New data to update the posterior
-        previous_posterior : PosteriorAnalysis
-            Previous posterior analysis result
-        **kwargs : dict
-            Additional arguments for the update process
-
-        Returns
-        -------
-        PosteriorAnalysis
-            Updated posterior analysis
+        MCMC and HMC refit the joint data returned by the model's
+        ``combine_prepared_data`` method. Earlier draws only initialize chains.
+        Use :meth:`warm_start` to replace observations instead. Other backends
+        delegate to their own update algorithms without a generic pooling rule.
         """
+        if self.method in {"mcmc", "hmc"}:
+            return self._refit_chains(new_data, previous_posterior, True, **kwargs)
         if not hasattr(self.backend, "update"):
             raise RuntimeError(
                 f"The {self.method} backend does not support sequential updates"
@@ -159,3 +153,43 @@ class BayesianInference:
             method=self.method,
             n_chains=self._backend_chain_count(),
         )
+
+    def warm_start(
+        self,
+        new_data: np.ndarray | xr.Dataset | dict[str, Any],
+        previous_posterior: PosteriorAnalysis,
+        **kwargs: Any,
+    ) -> PosteriorAnalysis:
+        """Replace observations, using earlier chain draws as initial states."""
+        if self.method not in {"mcmc", "hmc"}:
+            raise ValueError("warm_start requires the mcmc or hmc backend")
+        return self._refit_chains(new_data, previous_posterior, False, **kwargs)
+
+    def _refit_chains(
+        self, new_data: Any, previous: PosteriorAnalysis, combine: bool, **kwargs: Any
+    ) -> PosteriorAnalysis:
+        """Fit on a separate model to keep the previous predictive state intact."""
+        if previous.method != self.method or previous.model is not self.model:
+            raise ValueError("Expected a posterior from the current model and method")
+        if combine and previous.data is None:
+            raise ValueError("Sequential inference requires previous observations")
+
+        # Rebinding a conditional model in place would silently change the
+        # predictions of the earlier posterior. Preserve the backend RNG stream.
+        model = deepcopy(self.model)
+        target = model.prepare_data(new_data)
+        if combine:
+            target = model.combine_prepared_data(previous.data, target)
+        backend = copy(self.backend)
+        backend.model = model
+        samples = backend.update(target, previous.samples, **kwargs)
+        model.bind_training_data(target)
+        result = PosteriorAnalysis(
+            model=model,
+            samples=samples,
+            data=target,
+            method=self.method,
+            n_chains=self._backend_chain_count(),
+        )
+        self.model, self.backend = model, backend
+        return result
