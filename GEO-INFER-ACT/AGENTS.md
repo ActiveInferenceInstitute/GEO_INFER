@@ -44,6 +44,9 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
 - Keep `backend="numpyro"` independent of Bayeux. Exercise its correlated
   Gaussian test with and without Bayeux present and preserve the rejection
   of nonfinite starting gradients and unsupported transforms.
+- Verify the integration hub and mapping utility select the requested NUTS
+  backend. Both mapping interfaces default to Bayeux. Reject unsupported
+  routes and transforms before evaluating caller-provided source.
 - Keep the all-extras lock compatible with the Bayeux cold import and its
   real NumPyro NUTS tests. Direct sampling cannot qualify Bayeux on new JAX.
 
