@@ -126,12 +126,12 @@ def tracked_directories(repo_root: Path = REPO_ROOT) -> list[Path]:
     return sorted({path.parent for path in paths})
 
 
-# Source-bound export from aii-active-inference-skills at bf2042e70430b9ec5787559c7fca26b87d3c15aa.
+# Source-bound export from aii-active-inference-skills at 472c77a40b751349e09583bae328e5879249ee55.
 _PORTABLE_INDEX = {
-    ".aii-skills-install.json": "60accc398ab736c3b0705e406f1e3d114638b996fe877f5b6d90730175428693",
-    "repository-selection.json": "ad1a6adc73c51e202a0ee1986093196c31338aeb88be82ef793ba8b47674873c",
+    ".aii-skills-install.json": "760f22d4a2a84103f10835f9f4bd05c6df38a968191d6127d4e2d8810546f09f",
+    "repository-selection.json": "f550ff7ac81f1aea9c6f4cbf79760112d8e6cf11fb9642e30a070e748a438e05",
     "NOTICE": "385b8b8f63a3e7ab157ef4b85ef55d1ce0683fd7dfe6ffab97e059f7cb6bfdeb",
-    "README.md": "c86523d44d90df1c2ddb69c651ce8e6746d141de23ba6b50dba8f55724a8a412",
+    "README.md": "3320f197132e47d87bbaa16842dbd5effc14305c2e645ee2905e564808990ac9",
     "AGENTS.md": "70f453be6c4973f613f9cd0ce476a54136793d2caf3d5e70133166db45fc696d",
 }
 

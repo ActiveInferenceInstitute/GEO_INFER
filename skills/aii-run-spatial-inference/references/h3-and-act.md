@@ -25,3 +25,7 @@ The evidence record `geo-public-quickstart` records this profile's observed H3 c
 ## Check cell identity before comparing free energy
 
 Freeze the coordinate convention, H3 resolution, time index, and no-data policy. Compare the native H3 cell identifier before reading the active-inference trace. Check an intentionally different resolution against its declared expected cell. An unexpected parent or child cell means the downstream free-energy rows refer to different inputs, even if their values are finite.
+
+## Identify a resolution change before joining results
+
+Record the example point and its resolution-9 index, then obtain its parent at resolution 8 with the installed H3 API. Because the parent covers multiple children, its label alone cannot identify which finer cell was used for a given observation. For a joined result, retain the original cell and resolution for each row and state the aggregation rule, if any. Keep the separately simulated action detached from measurements it was never evaluated against.

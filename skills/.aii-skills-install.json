@@ -3,18 +3,18 @@
   "skills": {
     "aii-discrete-perception": {
       "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-      "SKILL.md": "d50dd8d9209479f116a1d7292b8031c463913de94291093ec7337e4c085d90af",
-      "references/shaded-disc.md": "d4609003409759a414e4840681c8b8e24e27ab6e6128445a5f511b29603c055c"
+      "SKILL.md": "b4c8765023253c043cde05770b63ac293c10657d4fc0fca7fc4d65b9df7f3de8",
+      "references/shaded-disc.md": "bd12e9195beb9228a3be0e330ece5c28205edfc51c548dcf063f9e626af18714"
     },
     "aii-run-spatial-inference": {
       "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-      "SKILL.md": "d175b6430023636bc6d7d866c2373eef30a3057326b1b9fcda17ba2388132fbe",
-      "references/h3-and-act.md": "6946230ee4c56c8707960d439ac526fd9416406983700136dade638d7aafe935"
+      "SKILL.md": "4e6aaf76bcd542b57e1fb8205264040535da00c8cc2252fc4b79f89d2b697004",
+      "references/h3-and-act.md": "6c15b2904a7712db9f8a1c56f9088a771530789421d8c19473008211f0b1b8e2"
     },
     "aii-validate-gnn": {
       "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-      "SKILL.md": "ab4cbaf6dc80c89816df496d029748ee17c0994b79b445438e17b18af6e2f55d",
-      "references/standalone-validation.md": "16bcd0d832c9b9dd824cde0ace0d253c564e1b35ddd865c9bd378e4f71eaf88b"
+      "SKILL.md": "a42d52d955a46c034d47f1260768f06e2e76358669ca701dde90ba4a8d85e12a",
+      "references/standalone-validation.md": "c9d55ce5382c6748446a97ea867304efae1d798aad744e072ed69d4121ef3390"
     }
   },
   "target": "portable"
