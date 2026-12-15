@@ -125,7 +125,7 @@ class BayesianModel(ABC):
         semantics. Handle preprocessing and time or feature alignment here.
         This method receives prepared data and must not mutate either input.
         """
-        raise NotImplementedError(
+        raise ValueError(
             f"{type(self).__name__} must implement combine_prepared_data "
             "for sequential MCMC/HMC. Use warm_start for a replacement fit."
         )
