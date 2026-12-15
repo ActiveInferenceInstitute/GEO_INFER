@@ -1,5 +1,53 @@
+import os
+import sys
 import unittest
+from textwrap import dedent
+
 from geo_infer_act.utils.integration import ModernToolsIntegration
+from geo_infer_test.process import run_process
+
+
+def test_pyro_cold_import_and_normal_score(tmp_path):
+    """Cold Pyro must support a real Normal log density and its point derivative."""
+    code = dedent(
+        """
+        import math
+
+        import pyro.distributions as dist
+        import torch
+
+        mu, sigma = 1.5, 0.7
+        points = [-0.5, 1.0, 1.5, 2.0]
+        x = torch.tensor(points, dtype=torch.float64, requires_grad=True)
+        normal = dist.Normal(x.new_tensor(mu), x.new_tensor(sigma))
+        logp = normal.log_prob(x)
+        logp.sum().backward()
+        for point, value, derivative in zip(
+            points, logp.detach().tolist(), x.grad.tolist(), strict=True
+        ):
+            expected = -math.log(sigma * math.sqrt(2 * math.pi)) - 0.5 * ((point - mu) / sigma) ** 2
+            assert math.isclose(value, expected, rel_tol=0, abs_tol=1e-12)
+            assert math.isclose(derivative, (mu - point) / sigma**2, rel_tol=0, abs_tol=1e-12)
+        """
+    )
+    # A precompiled Pyro module can hide syntax warnings in a dependency.
+    # Keep the isolated interpreter off existing bytecode without writing any.
+    result = run_process(
+        [
+            sys.executable,
+            "-IB",
+            "-X",
+            f"pycache_prefix={tmp_path / 'cold'}",
+            "-W",
+            "error",
+            "-c",
+            code,
+        ],
+        cwd=tmp_path,
+        env=os.environ.copy(),
+        timeout=180,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 class TestModernToolsIntegration(unittest.TestCase):
