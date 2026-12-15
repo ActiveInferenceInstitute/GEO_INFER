@@ -345,7 +345,9 @@ def test_github_overview_preserves_navigation_and_executable_snippets():
             if target.fragment:
                 # Local overview anchors point to simple, unique ATX headings.
                 headings = re.findall(
-                    r"^#{1,6}[ \t]+(.+)$", path.read_text(encoding="utf-8"), re.MULTILINE
+                    r"^#{1,6}[ \t]+(.+)$",
+                    path.read_text(encoding="utf-8"),
+                    re.MULTILINE,
                 )
                 assert unquote(target.fragment) in {
                     re.sub(r"[^\w -]", "", heading.strip().lower()).replace(" ", "-")
