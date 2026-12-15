@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from urllib.parse import unquote, urlsplit
 
 import pytest
 
@@ -336,10 +337,20 @@ def test_github_overview_preserves_navigation_and_executable_snippets():
         if root_link.startswith(("https://", "http://", "#")):
             assert github_link == root_link
         else:
-            assert (REPO_ROOT / root_link).resolve() == (
-                REPO_ROOT / ".github" / github_link
-            ).resolve()
-            assert (REPO_ROOT / root_link).exists()
+            target, mirror = urlsplit(root_link), urlsplit(github_link)
+            assert (target.query, target.fragment) == (mirror.query, mirror.fragment)
+            path = (REPO_ROOT / unquote(target.path)).resolve()
+            assert path == (REPO_ROOT / ".github" / unquote(mirror.path)).resolve()
+            assert path.exists()
+            if target.fragment:
+                # Local overview anchors point to simple, unique ATX headings.
+                headings = re.findall(
+                    r"^#{1,6}[ \t]+(.+)$", path.read_text(encoding="utf-8"), re.MULTILINE
+                )
+                assert unquote(target.fragment) in {
+                    re.sub(r"[^\w -]", "", heading.strip().lower()).replace(" ", "-")
+                    for heading in headings
+                }
     assert re.findall(r"```.*?```", root_text, re.DOTALL) == re.findall(
         r"```.*?```", github_text, re.DOTALL
     )
