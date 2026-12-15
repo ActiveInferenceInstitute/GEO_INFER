@@ -282,30 +282,15 @@ class HMC:
         data: Any,
     ) -> tuple[dict[str, Any], np.ndarray, float, np.ndarray, bool]:
         """Perform a single HMC step with leapfrog integration."""
-        # Make a copy of the initial state
-        current_theta = theta.copy()
-        current_momentum = momentum.copy()
-        current_log_prob = log_prob
-        current_grad = grad.copy()
-
-        # Half step for momentum
-        current_momentum += step_size * current_grad / 2
-
-        # Full steps for position and momentum
+        # Adjacent half steps combine only at interior positions.
+        current_theta, current_momentum = theta, momentum
+        current_log_prob, current_grad = log_prob, grad
         for _ in range(n_steps):
-            # Full step for position
-            self._update_position(current_theta, current_momentum, step_size)
-
-            # Recompute gradient at new position
-            current_log_prob, current_grad = self._compute_log_posterior_grad(
-                current_theta, data
+            current_theta, current_momentum, current_log_prob, current_grad = (
+                self._leapfrog(
+                    current_theta, current_momentum, current_grad, step_size, data
+                )
             )
-
-            # Full step for momentum
-            current_momentum += step_size * current_grad
-
-        # Half step for momentum
-        current_momentum += step_size * current_grad / 2
 
         # Negate momentum for reversibility
         current_momentum = -current_momentum
