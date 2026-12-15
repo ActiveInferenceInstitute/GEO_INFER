@@ -1425,6 +1425,18 @@ uv run python GEO-INFER-TEST/validate_h3_active_inference_contract.py
 - See [communication and entropy conventions](docs/channel_capacity.md).
 """,
         "GEO-INFER-BAYES": """
+## Updating a chain posterior
+
+For MCMC and HMC, `BayesianInference.update(new_data, previous)` samples
+the joint target using the model's `combine_prepared_data` rule. SpatialGP
+accepts aligned matrices `X` and response vectors `y` and recomputes the
+joint covariance. Other models must define how their prepared batches combine.
+Call `warm_start(new_data, previous)` to fit only the new data with old draws
+as initial states. Both paths require the current model and method. They
+copy the model to preserve the previous posterior's predictions. Continue
+from the returned analysis. Direct sampler update methods still initialize
+chains and fit only the data supplied. VI, ABC and SMC retain their own rules.
+
 ## Visualization Contracts
 
 - Spatial prediction, uncertainty, posterior, and model-comparison plots
@@ -1838,6 +1850,13 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
 - Read `docs/channel_capacity.md` before changing communication conventions.
 """,
         "GEO-INFER-BAYES": """
+## Conditioning checks
+
+Run `python -m pytest GEO-INFER-BAYES/tests/unit/test_inference.py` at the
+root. Verify the likelihood receives both batches, reverse the order for
+exchangeable observations and check that earlier predictions remain stable.
+Avoid a generic concatenation rule for temporal or preprocessed data.
+
 ## Visualization Guidance
 
 - Validate finite aligned spatial arrays and confidence levels before plotting.

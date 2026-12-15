@@ -47,6 +47,18 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module BAYES
 ```
 
 
+## Updating a chain posterior
+
+For MCMC and HMC, `BayesianInference.update(new_data, previous)` samples
+the joint target using the model's `combine_prepared_data` rule. SpatialGP
+accepts aligned matrices `X` and response vectors `y` and recomputes the
+joint covariance. Other models must define how their prepared batches combine.
+Call `warm_start(new_data, previous)` to fit only the new data with old draws
+as initial states. Both paths require the current model and method. They
+copy the model to preserve the previous posterior's predictions. Continue
+from the returned analysis. Direct sampler update methods still initialize
+chains and fit only the data supplied. VI, ABC and SMC retain their own rules.
+
 ## Visualization Contracts
 
 - Spatial prediction, uncertainty, posterior, and model-comparison plots

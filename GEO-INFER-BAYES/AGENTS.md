@@ -41,6 +41,13 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module BAYES
 ```
 
 
+## Conditioning checks
+
+Run `python -m pytest GEO-INFER-BAYES/tests/unit/test_inference.py` at the
+root. Verify the likelihood receives both batches, reverse the order for
+exchangeable observations and check that earlier predictions remain stable.
+Avoid a generic concatenation rule for temporal or preprocessed data.
+
 ## Visualization Guidance
 
 - Validate finite aligned spatial arrays and confidence levels before plotting.
