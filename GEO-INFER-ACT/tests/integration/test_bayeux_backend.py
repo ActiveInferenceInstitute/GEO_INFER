@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from geo_infer_act.core.generative_model import GenerativeModel
-from geo_infer_act.utils.integration import ModernToolsIntegration
+from geo_infer_act.utils.integration import ModernToolsIntegration, integrate_bayeux
 from geo_infer_test.process import run_process
 
 
@@ -38,6 +38,8 @@ def test_real_numpyro_nuts_matches_scalar_gaussian_target(surface):
     assert samples.mean() == pytest.approx(1.5, abs=0.35)
     assert samples.var() == pytest.approx(0.49, abs=0.30)
     assert result["backend"] == "bayeux"
+    if surface == "integration_hub":
+        assert result["tool"] == "bayeux"
     assert result["diagnostics"] == {"sampler": "numpyro_nuts", "chains": 1}
     assert result["log_marginal_likelihood"] is None
     assert "effective_sample_size" not in result["diagnostics"]
@@ -141,3 +143,48 @@ def test_direct_numpyro_nuts_matches_correlated_gaussian_target():
             model.integrate_bayeux(
                 lambda x: -jnp.sum(x**2), {"x": invalid}, backend="numpyro"
             )
+
+
+@pytest.mark.parametrize("surface", ["integration_hub", "mapping"])
+def test_direct_numpyro_mapping_preserves_parameters_and_diagnostics(surface):
+    """Both mapping APIs must select direct NUTS and keep the caller's point."""
+    import jax.numpy as jnp
+
+    config = {"random_seed": 7}
+    point = {"x": np.array([1.5])}
+
+    def density(parameters):
+        return -0.5 * jnp.sum(((parameters["x"] - 1.5) / 0.7) ** 2)
+
+    options = {"backend": "numpyro", "n_samples": 200, "warmup": 100}
+    if surface == "integration_hub":
+        hub = ModernToolsIntegration(config)
+        result = hub.create_bayeux_model(density, point, **options)
+        assert hub.available_tools["numpyro"]
+    else:
+        result = integrate_bayeux(
+            config, {"log_density": density, "test_point": point, **options}
+        )
+    assert result["backend"] == result["tool"] == "numpyro"
+    assert result["diagnostics"] == {
+        "sampler": "numpyro_nuts",
+        "chains": 1,
+        "divergences": 0,
+    }
+    assert result["log_marginal_likelihood"] is None
+    samples = result["posterior_samples"]["x"]
+    assert samples.shape == (200, 1)
+    assert samples.mean() == pytest.approx(1.5, abs=0.25)
+    assert samples.var() == pytest.approx(0.49, abs=0.20)
+    np.testing.assert_array_equal(point["x"], [1.5])
+
+
+def test_direct_numpyro_mapping_rejects_incompatible_requests_before_source():
+    """No route may execute a density or transform for an invalid backend."""
+    params = {"log_density": "unused", "test_point": {"x": [0]}}
+    with pytest.raises(ValueError, match="backend must be"):
+        integrate_bayeux({}, {**params, "backend": "unknown"})
+    with pytest.raises(ValueError, match="transform_fn requires"):
+        integrate_bayeux({}, {**params, "backend": "numpyro", "transform_fn": "unused"})
+    with pytest.raises(RuntimeError, match="allow_dynamic_code"):
+        integrate_bayeux({}, {**params, "backend": "numpyro"})

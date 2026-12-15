@@ -1149,6 +1149,12 @@ arguments and returns one scalar. Draws have a leading sample axis. Inspect
 the measured divergence count before interpreting posterior moments.
 A zero count alone cannot establish convergence.
 
+For a density accepting one parameter mapping, use
+`ModernToolsIntegration.create_bayeux_model(density, point, backend="numpyro")`
+or set `model_params["backend"] = "numpyro"` in the `integrate_bayeux`
+utility. Both mapping interfaces default to Bayeux. Their `tool` and
+`backend` fields identify the sampler route that actually ran.
+
 The direct sampler does not import Bayeux. It can run in an independent ACT
 wheel environment with current JAX. The shared workspace lock and the
 `backends` extra retain the JAX ceiling required by `backend="bayeux"`.
@@ -1606,6 +1612,9 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
 - Keep `backend="numpyro"` independent of Bayeux. Exercise its correlated
   Gaussian test with and without Bayeux present and preserve the rejection
   of nonfinite starting gradients and unsupported transforms.
+- Verify the integration hub and mapping utility select the requested NUTS
+  backend. Both mapping interfaces default to Bayeux. Reject unsupported
+  routes and transforms before evaluating caller-provided source.
 - Keep the all-extras lock compatible with the Bayeux cold import and its
   real NumPyro NUTS tests. Direct sampling cannot qualify Bayeux on new JAX.
 

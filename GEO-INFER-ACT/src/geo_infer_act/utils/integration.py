@@ -83,6 +83,7 @@ class ModernToolsIntegration:
             tools["rxinfer"] = False
             logger.debug("RxInfer.jl not available")
 
+        tools["numpyro"] = importlib.util.find_spec("numpyro") is not None
         tools["bayeux"] = importlib.util.find_spec("bayeux") is not None
         logger.debug("Bayeux available" if tools["bayeux"] else "Bayeux not available")
 
@@ -130,15 +131,23 @@ class ModernToolsIntegration:
         test_point: dict[str, Any],
         transform_fn: str | Callable | None = None,
         *,
+        backend: str = "bayeux",
         n_samples: int = 1000,
         warmup: int = 100,
     ) -> dict[str, Any]:
-        """Run real Bayeux NumPyro NUTS for a mapping-valued parameter point.
+        """Run NUTS through Bayeux or directly with NumPyro.
+
+        The default Bayeux path supports transforms. For unconstrained real
+        coordinates, choose ``backend="numpyro"`` to avoid importing Bayeux.
 
         Density and transform callables receive the parameter mapping. Python
         source strings require ``allow_dynamic_code=True`` and are evaluated
         in a fresh namespace. No optimizer or other sampler is substituted.
         """
+        if backend not in {"bayeux", "numpyro"}:
+            raise ValueError("backend must be bayeux or numpyro")
+        if backend != "bayeux" and transform_fn is not None:
+            raise ValueError("transform_fn requires backend='bayeux'")
         namespace = {"__name__": "geo_infer_act.dynamic.bayeux"}
         if isinstance(log_density_fn, str):
             namespace = self._execute_dynamic_source(
@@ -166,12 +175,12 @@ class ModernToolsIntegration:
         ).integrate_bayeux(
             lambda **point: density(point),
             test_point,
-            backend="bayeux",
+            backend=backend,
             n_samples=n_samples,
             warmup=warmup,
             transform_fn=transform,
         )
-        return {**result, "tool": "bayeux"}
+        return {**result, "tool": result["backend"]}
 
     def create_pymdp_agent(
         self,
@@ -418,7 +427,7 @@ def integrate_rxinfer(
 def integrate_bayeux(
     config: dict[str, Any], model_params: dict[str, Any]
 ) -> dict[str, Any]:
-    """Run Bayeux NUTS on the caller's explicit density and parameter point."""
+    """Run NUTS with model_params["backend"] set to bayeux (default) or numpyro."""
     if not {"log_density", "test_point"} <= model_params.keys():
         raise ValueError(
             "Bayeux integration requires explicit log_density and test_point"
@@ -428,6 +437,7 @@ def integrate_bayeux(
         model_params["log_density"],
         model_params["test_point"],
         model_params.get("transform_fn"),
+        backend=model_params.get("backend", "bayeux"),
         n_samples=model_params.get("n_samples", 1000),
         warmup=model_params.get("warmup", 100),
     )
