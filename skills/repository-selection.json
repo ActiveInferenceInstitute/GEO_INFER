@@ -1,5 +1,5 @@
 {
-  "host_baseline": "03037df956b9600fe63195fd0fc279a04577dca3",
+  "host_baseline": "48f6cf35889cad0e53f3f356a4bcb56d83f2a0a1",
   "host_repository": "ActiveInferenceInstitute/GEO_INFER",
   "schema": "aii-host-skill-bundle/v1",
   "selected_ids": [
@@ -59,7 +59,7 @@
     "url": "https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/c105c88f22e72c63eaaf9d9a08befb03a2064151/docs/guides/gnn-interoperability.md"
   },
   "skills_source": {
-    "commit": "bf2042e70430b9ec5787559c7fca26b87d3c15aa",
+    "commit": "472c77a40b751349e09583bae328e5879249ee55",
     "repository": "ActiveInferenceInstitute/aii-active-inference-skills"
   }
 }

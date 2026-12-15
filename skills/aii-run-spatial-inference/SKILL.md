@@ -26,7 +26,7 @@ Report the input coordinates, CRS, cell and resolution alongside the ACT fixture
 
 ## First check
 
-Start with one published example coordinate and record its H3 resolution and cell. Confirm the typed beliefs and finite free-energy components within their respective fixtures. If the coordinate order or resolution changes, stop the comparison and rederive the cell under the declared convention.
+Use the published point and return both the coordinate order and resolution with its H3 index. If another record uses the parent resolution, identify the parent relation before comparing labels or measurements. The separate ACT fixture provides a typed belief and action result. Retain it without assigning it to a changed cell or attaching a measured environmental outcome.
 
 ## Choose a reference
 
