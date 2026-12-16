@@ -127,9 +127,16 @@ def test_release_attaches_wheels_to_the_release_object_after_verification():
     assert '[ "$GITHUB_REF_TYPE" != "tag" ]' in script
     assert "::notice::" in script
     assert "::warning::" in script
-    # The attach is verified against the build: a green step that uploaded
-    # nothing is exactly the REL-02 failure mode.
-    assert '"$attached" -lt "$built"' in script
+    # Count equality cannot detect a stale or substituted wheel.
+    assert "set -euo pipefail" in script
+    assert script.index("gh release upload") < script.index("gh api --paginate --slurp")
+    assert "releases/tags/$GITHUB_REF_NAME" in script
+    assert "releases/$release_id/assets" in script
+    assert "validate_wheel_receipt.py" in script
+    assert (
+        '--directory dist --revision "$GITHUB_SHA" --require-clean --release-assets'
+        in script
+    )
 
 
 def test_validate_job_delegates_gates_to_the_shared_arms():

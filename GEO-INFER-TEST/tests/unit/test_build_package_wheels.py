@@ -9,6 +9,7 @@ import subprocess
 import time
 import json
 import hashlib
+from io import StringIO
 
 import pytest
 
@@ -373,6 +374,31 @@ def test_cli_seals_actual_installed_wheel_receipt(tmp_path, monkeypatch):
     assert receipt["source"]["revision"] == receipt["final_source"]["revision"]
     assert not list(path.parent.glob("*.pending.json"))
     artifact = tmp_path / "dist" / receipt["wheels"][0]["artifact"]
+    # Exercise the exact release CLI against the real build and its digest.
+    import validate_wheel_receipt as cli
+
+    monkeypatch.setattr(cli, "module_dirs", lambda: [module])
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "validate_wheel_receipt.py",
+            "--directory",
+            str(tmp_path / "dist"),
+            "--revision",
+            receipt["source"]["revision"],
+            "--require-clean",
+            "--release-assets",
+        ],
+    )
+    digest = "sha256:" + hashlib.sha256(artifact.read_bytes()).hexdigest()
+    asset = {"name": artifact.name, "digest": digest, "state": "uploaded"}
+    monkeypatch.setattr(sys, "stdin", StringIO(json.dumps([[asset]])))
+    assert cli.main() == 0
+    monkeypatch.setattr(
+        sys, "stdin", StringIO(json.dumps([[dict(asset, digest=None)]]))
+    )
+    assert cli.main() == 1
     artifact.write_bytes(artifact.read_bytes() + b"tampered")
     with pytest.raises(ValueError, match="hash mismatch"):
         validate_wheel_receipt(
@@ -782,3 +808,29 @@ def test_uv_constraint_does_not_install_unrequested_package(tmp_path):
         check=True,
         timeout=30,
     )
+
+
+def test_release_wheels_match_verified_filenames_and_digests(tmp_path):
+    """Reject equal-count substitutions, changed bytes and partial asset lists."""
+    from geo_infer_test.wheel_evidence import validate_release_wheels
+
+    wheel = _wheel(tmp_path, '__version__ = "0.0.1"\n')
+    digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
+    receipt = {"wheels": [{"artifact": f"wheels/{wheel.name}", "sha256": digest}]}
+    asset = {"name": wheel.name, "digest": f"sha256:{digest}", "state": "uploaded"}
+    other = {"name": "CHECKSUMS.txt"}
+    validate_release_wheels(receipt, [[other], [asset]])
+    for pages in (
+        [],
+        [[other]],
+        [[dict(asset, name="unrelated.whl")]],
+        [[dict(asset, digest="sha256:" + "0" * 64)]],
+        [[dict(asset, digest=None)]],
+        [[dict(asset, state="starter")]],
+        [[asset], [asset]],
+        [[asset], [dict(asset, name="leftover.whl")]],
+        [[asset], [None]],
+        [asset],
+    ):
+        with pytest.raises(ValueError):
+            validate_release_wheels(receipt, pages)
