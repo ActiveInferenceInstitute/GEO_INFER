@@ -1,6 +1,7 @@
 """Exact joint filtering and finite-horizon policy contract regressions."""
 
 import copy
+from fractions import Fraction
 import hashlib
 import itertools
 import json
@@ -12,12 +13,17 @@ import pytest
 from geo_infer_act.core.gnn_factored_contract import (
     CONTRACT_VERSION,
     FactoredGNNArtifact,
+    first_action_marginal,
     infer_factored_step,
 )
 
 
-def _data():
-    text = Path(__file__).with_name("factored_example.json").read_text()
+def _data(source=None):
+    text = (
+        Path(__file__).with_name("factored_example.json").read_text()
+        if source is None
+        else json.dumps(source, sort_keys=True)
+    )
     return {
         **json.loads(text),
         "schema_version": CONTRACT_VERSION,
@@ -161,7 +167,10 @@ def test_zero_evidence_and_invalid_observations_are_rejected():
 def test_zero_policy_prior_preserves_excluded_policies():
     data = _data()
     data["policy_prior"] = [0, 0, 1, 0]
-    result = infer_factored_step(FactoredGNNArtifact.from_dict(data), [0, 0])
+    model = FactoredGNNArtifact.from_dict(data)
+    with pytest.raises(ValueError, match="zero prior"):
+        first_action_marginal(model, [0.25] * 4)
+    result = infer_factored_step(model, [0, 0])
     assert result["policy_posterior"] == [0, 0, 1, 0]
     assert result["selected_policy"] == 2
 
@@ -204,3 +213,84 @@ def test_excluded_low_cost_policy_cannot_destroy_supported_policy_mass():
     )
     assert result["policy_posterior"] == [1, 0, 0, 0]
     assert result["selected_policy"] == 0
+
+
+@pytest.mark.parametrize(
+    "prior, expected, mode, winner",
+    [
+        ([0.1, 0.2, 0.3, 0.4], 0.308187695936426, (1, 0), 3),
+        ([0.27, 0.26, 0.12, 0.35], 0.5397086997032488, (0, 0), 3),
+        ([0.0, 0.6, 0.4, 0.0], 0.612366668687573, (0, 0), 1),
+        ([0.0, 0.0, 1.0, 0.0], 0.0, (1, 0), 2),
+    ],
+)
+def test_first_action_marginal_across_policy_orders(prior, expected, mode, winner):
+    source = json.loads(Path(__file__).with_name("factored_example.json").read_text())
+    for order in itertools.permutations(range(4)):
+        policies = [source["policies"][i] for i in order]
+        data = _data(
+            dict(source, policies=policies, policy_prior=[prior[i] for i in order])
+        )
+        model = FactoredGNNArtifact.from_dict(data)
+        step = infer_factored_step(model, [0, 2])
+        before = copy.deepcopy(step)
+        q = step["policy_posterior"]
+        result = first_action_marginal(model, q)
+        assert step == before
+        assert order[int(np.argmin(step["expected_free_energy"]))] == 0
+        assert result.policy_modes == (step["selected_policy"],)
+        assert order[step["selected_policy"]] == winner
+        assert step["selected_action"] == source["policies"][winner][0]
+        # The clock advances, and only a switch flips location.
+        joint = np.reshape(step["posterior"], (2, 3))
+        if step["selected_action"][0]:
+            joint = joint[::-1]
+        np.testing.assert_array_equal(
+            step["next_prior"], np.roll(joint, 1, axis=1).ravel()
+        )
+        assert result.action_modes == (mode,)
+        assert float(result.mass[(0, 0)]) == pytest.approx(expected, abs=1e-14)
+        assert sum(result.mass.values()) == sum(map(Fraction, q))
+        for action in ((0, 0), (1, 0)):
+            indices = [i for i, p in enumerate(policies) if tuple(p[0]) == action]
+            assert result.mass[action] == sum(Fraction(q[i]) for i in indices)
+        assert all(q[i] == 0 for i, k in enumerate(order) if prior[k] == 0)
+
+
+def test_first_action_marginal_uses_every_coordinate_and_exact_ties():
+    source = json.loads(Path(__file__).with_name("factored_example.json").read_text())
+    source["control_factors"][1]["actions"].append("also_advance")
+    transition = source["transitions"][1]
+    transition["probabilities"] = np.repeat(
+        transition["probabilities"], 2, axis=-1
+    ).tolist()
+    source["policies"] = [[[0, j], [i, 0]] for i in range(2) for j in range(2)]
+    model = FactoredGNNArtifact.from_dict(_data(source))
+    q = [0.25] * 4
+    tied = first_action_marginal(model, q)
+    assert tied.policy_modes == (0, 1, 2, 3)
+    assert tied.action_modes == ((0, 0), (0, 1))
+    q[1] = np.nextafter(0.25, 1)
+    near = first_action_marginal(model, q)
+    assert near.policy_modes == (1,)
+    assert near.action_modes == ((0, 1),)
+    assert near.mass[(0, 1)] - near.mass[(0, 0)] == Fraction(1, 2**54)
+    assert float(near.mass[(0, 0)]) == float(near.mass[(0, 1)]) == 0.5
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        [0.5, 0.5],
+        bytes([1, 0, 0, 0]),
+        [0] * 4,
+        [True, 0, 0, 0],
+        [-1, 1, 1, 0],
+        [np.nan, 1, 0, 0],
+        [np.inf, 0, 0, 0],
+        np.ones((4, 1)),
+    ],
+)
+def test_first_action_marginal_rejects_invalid_rows(row):
+    with pytest.raises(ValueError):
+        first_action_marginal(FactoredGNNArtifact.from_dict(_data()), row)

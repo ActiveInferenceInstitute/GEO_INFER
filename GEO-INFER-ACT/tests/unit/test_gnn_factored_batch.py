@@ -10,6 +10,7 @@ import pytest
 from geo_infer_act.core.gnn_factored_batch import FactoredPolicyEvaluator
 from geo_infer_act.core.gnn_factored_contract import (
     FactoredGNNArtifact,
+    first_action_marginal,
     infer_factored_step,
 )
 
@@ -29,6 +30,7 @@ def artifact(*, horizon: int = 1, policies: int = 2) -> FactoredGNNArtifact:
         [[index, 0] for _ in range(horizon)] for index in range(policies)
     ]
     source["policy_prior"] = [1 / policies] * policies
+    raw = json.dumps(source, sort_keys=True)
     return FactoredGNNArtifact.from_dict(
         {
             **source,
@@ -67,6 +69,16 @@ def test_batch_matches_exact_observation_tree_and_preserves_inputs() -> None:
         )
         assert result.selected_policy[index] == reference["selected_policy"]
         assert result.selected_action[index] == tuple(reference["selected_action"])
+        # Every unique one-step policy has its own first action.
+        batch = first_action_marginal(model, result.policy_posterior[index])
+        scalar = first_action_marginal(model, reference["policy_posterior"])
+        assert (
+            batch.action_modes
+            == scalar.action_modes
+            == (result.selected_action[index],)
+        )
+        for i, probability in enumerate(result.policy_posterior[index]):
+            assert float(batch.mass[(i, 0)]) == probability
     np.testing.assert_array_equal(posteriors, original)
     np.testing.assert_allclose(
         result.expected_free_energy,
