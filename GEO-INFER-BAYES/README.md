@@ -32,7 +32,9 @@ Comprehensive Bayesian inference framework with probabilistic modeling, uncertai
 ## Dependencies
 
 - `arviz>=0.23`
-- `matplotlib>=3.5.0`
+- `arviz-plots>=0.8; python_version < '3.12'`
+- `matplotlib>=3.5.0,<3.11; python_version < '3.12'`
+- `matplotlib>=3.5.0; python_version >= '3.12'`
 - `numpy>=1.24`
 - `pandas>=1.3.0`
 - `scipy>=1.7.0`
@@ -46,6 +48,16 @@ Comprehensive Bayesian inference framework with probabilistic modeling, uncertai
 uv run python GEO-INFER-TEST/run_unified_tests.py --module BAYES
 ```
 
+
+## Posterior containers and plotting dependencies
+
+The workspace uses ArviZ 0.23 and InferenceData on Python 3.11. Install
+the declared plotting dependencies together. The 0.8 series of
+`arviz-plots` supplies the companion packages for a clean first import
+and uses the style API available before Matplotlib 3.11. On Python 3.12
+and later, the workspace selects ArviZ 1.x and xarray DataTree. Use
+`geo_infer_bayes.utils.arviz_compat` to preserve chain, draw and event
+axes across both container types.
 
 ## Updating a chain posterior
 

@@ -1457,6 +1457,16 @@ uv run python GEO-INFER-TEST/validate_h3_active_inference_contract.py
 - See [communication and entropy conventions](docs/channel_capacity.md).
 """,
         "GEO-INFER-BAYES": """
+## Posterior containers and plotting dependencies
+
+The workspace uses ArviZ 0.23 and InferenceData on Python 3.11. Install
+the declared plotting dependencies together. The 0.8 series of
+`arviz-plots` supplies the companion packages for a clean first import
+and uses the style API available before Matplotlib 3.11. On Python 3.12
+and later, the workspace selects ArviZ 1.x and xarray DataTree. Use
+`geo_infer_bayes.utils.arviz_compat` to preserve chain, draw and event
+axes across both container types.
+
 ## Updating a chain posterior
 
 For MCMC and HMC, `BayesianInference.update(new_data, previous)` samples
@@ -1891,6 +1901,15 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
 - Read `docs/channel_capacity.md` before changing communication conventions.
 """,
         "GEO-INFER-BAYES": """
+## ArviZ compatibility checks
+
+Run `python -m pytest GEO-INFER-BAYES/tests/unit/test_arviz_compat.py`
+on both Python 3.11 and 3.12. In the full workspace, also run
+`python -m pytest GEO-INFER-ACT/tests/integration/test_bayeux_backend.py`.
+The cold subprocess isolates both bytecode and the ArviZ daily warning
+cache. Keep the strict warning policy and verify the native posterior
+container and numerical summaries on each interpreter.
+
 ## Conditioning checks
 
 Run `python -m pytest GEO-INFER-BAYES/tests/unit/test_inference.py` at the
