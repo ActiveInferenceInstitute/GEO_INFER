@@ -41,6 +41,15 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module BAYES
 ```
 
 
+## ArviZ compatibility checks
+
+Run `python -m pytest GEO-INFER-BAYES/tests/unit/test_arviz_compat.py`
+on both Python 3.11 and 3.12. In the full workspace, also run
+`python -m pytest GEO-INFER-ACT/tests/integration/test_bayeux_backend.py`.
+The cold subprocess isolates both bytecode and the ArviZ daily warning
+cache. Keep the strict warning policy and verify the native posterior
+container and numerical summaries on each interpreter.
+
 ## Conditioning checks
 
 Run `python -m pytest GEO-INFER-BAYES/tests/unit/test_inference.py` at the
