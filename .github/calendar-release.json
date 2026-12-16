@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "repository": "ActiveInferenceInstitute/GEO_INFER",
+  "tag": "v2026.12.16",
+  "mode": "snapshot",
+  "anchors": [
+    "README.md",
+    "pyproject.toml",
+    "CITATION.cff",
+    ".github/workflows/release.yml",
+    ".github/workflows/companion-releases.yml",
+    "scripts/gate.py"
+  ],
+  "rationale": "The geospatial modules and companion distributions follow a coordinated wheel compatibility policy."
+}

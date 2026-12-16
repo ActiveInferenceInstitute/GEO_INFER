@@ -25,6 +25,7 @@
 - `workflows/`
 - `GNN.md`
 - `PULL_REQUEST_TEMPLATE.md`
+- `calendar-release.json`
 - `companion-releases.json`
 - `dependabot.yml`
 - `gnn-pair.json`
