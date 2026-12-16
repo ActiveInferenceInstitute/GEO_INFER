@@ -514,6 +514,7 @@ DiscreteTime=t
         )
         from geo_infer_act.core.gnn_factored_contract import (
             FactoredGNNArtifact,
+            first_action_marginal,
             infer_factored_step,
         )
 
@@ -526,28 +527,34 @@ DiscreteTime=t
             ).read_bytes()
         )
         factored_path = Path(temp) / "factored.json"
-        run_export(
-            [
-                str(interpreter),
-                "-m",
-                f"{export_module_prefix}.geo_infer_factored",
-                str(factored_source),
-                str(factored_path),
-                "--step-seconds",
-                "60",
-            ],
-            cwd=root,
-            env=environment,
-            check=True,
-            timeout=120,
-            artifact_dir=Path(temp),
-        )
-        factored = FactoredGNNArtifact.load(factored_path)
+
+        def export_factored(source_path, output_path):
+            run_export(
+                [
+                    str(interpreter),
+                    "-m",
+                    f"{export_module_prefix}.geo_infer_factored",
+                    str(source_path),
+                    str(output_path),
+                    "--step-seconds",
+                    "60",
+                ],
+                cwd=root,
+                env=environment,
+                check=True,
+                timeout=120,
+                artifact_dir=Path(temp),
+            )
+            factored = FactoredGNNArtifact.load(output_path)
+            factored_data = factored.to_dict()
+            assert (
+                factored_data["provenance"]["source_sha256"]
+                == hashlib.sha256(source_path.read_bytes()).hexdigest()
+            )
+            return factored
+
+        factored = export_factored(factored_source, factored_path)
         factored_data = factored.to_dict()
-        assert (
-            factored_data["provenance"]["source_sha256"]
-            == hashlib.sha256(factored_source.read_bytes()).hexdigest()
-        )
         factored_trace = infer_factored_step(factored, [0, 2])
         a0, a1 = (np.asarray(m["likelihood"]) for m in factored_data["modalities"])
         likelihood = np.array(
@@ -558,6 +565,23 @@ DiscreteTime=t
         np.testing.assert_allclose(factored_trace["posterior"], expected)
         assert len(factored_trace["policy_posterior"]) == len(factored_data["policies"])
         assert factored_trace == infer_factored_step(factored, [0, 2])
+
+        # Change only the prior at the producer, never a digest-bound artifact.
+        variant = json.loads(factored_source.read_bytes())
+        variant["policy_prior"] = [0.27, 0.26, 0.12, 0.35]
+        variant_source = Path(temp) / "changed-prior-source.json"
+        variant_source.write_bytes(json.dumps(variant, sort_keys=True).encode())
+        changed = export_factored(variant_source, Path(temp) / "changed-prior.json")
+        other = infer_factored_step(changed, [0, 2])
+        for model, step, mode in (
+            (factored, factored_trace, (1, 0)),
+            (changed, other, (0, 0)),
+        ):
+            report = first_action_marginal(model, step["policy_posterior"])
+            assert report.action_modes == (mode,)
+            assert step["selected_policy"] == 3 and step["selected_action"] == [1, 0]
+        assert other["expected_free_energy"] == factored_trace["expected_free_energy"]
+        assert other["next_prior"] == factored_trace["next_prior"]
         retained = {}
         if artifact_dir is not None:
             for name, path in {

@@ -75,6 +75,53 @@ information is therefore conditioned on earlier observations rather than counted
 again from an unchanged open-loop uncertainty. This is a bounded exact reference,
 not a scalable approximation or a claim of mean-field equivalence.
 
+## Which first action has the most posterior mass?
+
+For a policy posterior $q$, the first-action marginal is
+$m(a) = \sum_{i:\,\pi_i[0]=a} q_i$. Compare the entire control tuple in
+artifact order. Two policies can agree now and diverge on the next step.
+
+| Question | Answer in ACT |
+| --- | --- |
+| Which complete policy is most probable? | `selected_policy` takes the first maximizer in artifact order. `policy_modes` lists all maximizing indices. |
+| What action advances the state? | `selected_action` is the first control of that selected policy. Only this action determines `next_prior`. |
+| Which first actions have the most support? | `action_modes` lists all maximizers of $m$ in lexicographic order. Every listed first action has a mass, including zero. |
+| Which policies minimize cost? | Minimize `expected_free_energy` over the listed policies. This ignores the prior. A policy with zero prior can minimize cost but has zero posterior. |
+
+The diagnostic is a separate, read-only call. Supply a posterior row from
+the same artifact in its original policy order. For a one-step batch pass
+`batch.policy_posterior[i]` for one row. Unique one-step policies give one
+policy per first action.
+
+```python
+from geo_infer_act.core.gnn_factored_contract import first_action_marginal
+
+report = first_action_marginal(artifact, step["policy_posterior"])
+print(report.policy_modes, report.action_modes)
+print({action: float(mass) for action, mass in report.mass.items()})
+```
+
+Each mass is a Python `Fraction` summing the represented binary64 probabilities
+exactly. Convert to float only for display. Distinct sums can round to the same
+float. Inputs must total one within $10^{-12}$ and respect zero prior support.
+The diagnostic preserves the supplied total without rescaling. Its Python
+objects stay outside the v1 result.
+
+At observation `[0, 2]` the paired example gives the following results.
+
+| Policy prior | Cost minimum | Policy mode | Selected action | Mass of (0, 0) | Mass of (1, 0) |
+| --- | ---: | ---: | --- | ---: | ---: |
+| [0.1, 0.2, 0.3, 0.4] | 0 | 3 | (1, 0) | 0.308188 | 0.691812 |
+| [0.27, 0.26, 0.12, 0.35] | 0 | 3 | (1, 0) | 0.539709 | 0.460291 |
+
+The [paired check](../../GEO-INFER-TEST/validate_gnn_interchange.py) exports
+both source variants with the pinned GNN producer at 60 seconds and checks
+the SHA-256 of each input. In the second row two policies share the majority
+action while policy 3 remains the most probable complete sequence. Neither
+the policy costs nor the state transition changes. Precision stays at one.
+Scaling the full policy cost would also scale information gain, whereas
+scaling preferences alone changes only the preference contribution.
+
 ## Bounds and conformance
 
 The implementation permits at most 256 joint states, 8 state/control factors,
