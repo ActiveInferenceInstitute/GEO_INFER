@@ -51,6 +51,10 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
   Keep chain, sample and event dimensions separate in returned draws.
 - Keep the all-extras lock compatible with the Bayeux cold import and its
   real NumPyro NUTS tests. Direct sampling cannot qualify Bayeux on new JAX.
+- Compare `direct-backends` with the shared tools in `backends` and the
+  sampler requirements in `numpyro`. Check a separate modern JAX wheel
+  installation without Bayeux. Keep the release profiles and workspace
+  all-extras sync intact.
 
 ## Current H3 Contracts
 

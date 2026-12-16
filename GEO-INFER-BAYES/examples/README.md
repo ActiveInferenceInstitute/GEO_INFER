@@ -27,7 +27,9 @@ Examples workspace within `GEO-INFER-BAYES`.
 ## Dependencies
 
 - `arviz>=0.23`
-- `matplotlib>=3.5.0`
+- `arviz-plots>=0.8; python_version < '3.12'`
+- `matplotlib>=3.5.0,<3.11; python_version < '3.12'`
+- `matplotlib>=3.5.0; python_version >= '3.12'`
 - `numpy>=1.24`
 - `pandas>=1.3.0`
 - `scipy>=1.7.0`
