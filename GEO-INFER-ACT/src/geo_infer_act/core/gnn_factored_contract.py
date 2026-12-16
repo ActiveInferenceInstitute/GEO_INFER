@@ -6,12 +6,15 @@ correlated joint beliefs with products of marginals.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 import hashlib
 import itertools
 import json
 import math
 from pathlib import Path
+from types import MappingProxyType
 
 import numpy as np
 
@@ -406,3 +409,61 @@ def infer_factored_step(artifact, observation, *, prior=None, posterior=None):
             )
     except (FloatingPointError, OverflowError) as exc:
         raise ValueError("Factored inference exceeds finite numeric range") from exc
+
+
+@dataclass(frozen=True, slots=True)
+class FirstActionMarginal:
+    """Read-only sums of the supplied policy probabilities and all their modes."""
+
+    mass: Mapping[tuple[int, ...], Fraction]
+    policy_modes: tuple[int, ...]
+    action_modes: tuple[tuple[int, ...], ...]
+
+
+def first_action_marginal(
+    artifact: FactoredGNNArtifact, policy_posterior: Sequence[float] | np.ndarray
+) -> FirstActionMarginal:
+    """Group a scalar or batch posterior row in the artifact's policy order.
+
+    Sum the represented probabilities exactly, without renormalizing. A total
+    within 1e-12 of one admits roundoff. No tolerance is used to identify modes.
+    This diagnostic neither selects an action nor changes the next state.
+    """
+    if not isinstance(artifact, FactoredGNNArtifact):
+        raise TypeError("artifact must be a FactoredGNNArtifact")
+    data = artifact.to_dict()
+    policies = data["policies"]
+    if (
+        not isinstance(policy_posterior, (Sequence, np.ndarray))
+        or isinstance(policy_posterior, (str, bytes, bytearray))
+        or (isinstance(policy_posterior, np.ndarray) and policy_posterior.ndim != 1)
+        or len(policy_posterior) != len(policies)
+    ):
+        raise ValueError("Expected one posterior probability per policy")
+    probabilities = []
+    groups = {}
+    for policy, prior, value in zip(
+        policies, data["policy_prior"], policy_posterior, strict=True
+    ):
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float, np.integer, np.floating))
+            or not 0 <= value <= 1
+            or float(value) != value
+        ):
+            raise ValueError("Expected finite binary64 policy probabilities in [0, 1]")
+        if prior == 0 and value != 0:
+            raise ValueError("A policy with zero prior must have zero posterior")
+        probability = Fraction.from_float(float(value))
+        probabilities.append(probability)
+        action = tuple(policy[0])
+        groups[action] = groups.get(action, Fraction()) + probability
+    if abs(sum(probabilities) - 1) > Fraction(1, 10**12):
+        raise ValueError("Expected a normalized policy posterior")
+    top_policy = max(probabilities)
+    top_action = max(groups.values())
+    return FirstActionMarginal(
+        mass=MappingProxyType(dict(sorted(groups.items()))),
+        policy_modes=tuple(i for i, p in enumerate(probabilities) if p == top_policy),
+        action_modes=tuple(sorted(a for a, p in groups.items() if p == top_action)),
+    )
