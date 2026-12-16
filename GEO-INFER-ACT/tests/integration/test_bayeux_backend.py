@@ -3,6 +3,8 @@
 import json
 import os
 import sys
+import tomllib
+from pathlib import Path
 from textwrap import dedent
 
 import numpy as np
@@ -11,6 +13,20 @@ import pytest
 from geo_infer_act.core.generative_model import GenerativeModel
 from geo_infer_act.utils.integration import ModernToolsIntegration, integrate_bayeux
 from geo_infer_test.process import run_process
+
+
+def test_direct_backends_keeps_shared_tools_and_direct_sampler_requirements():
+    """A wheel consumer can require current JAX without selecting Bayeux."""
+    manifest = Path(__file__).resolve().parents[2] / "pyproject.toml"
+    extras = tomllib.loads(manifest.read_text(encoding="utf-8"))["project"][
+        "optional-dependencies"
+    ]
+    legacy = set(extras["backends"])
+    direct = set(extras["direct-backends"])
+    sampler = set(extras["numpyro"])
+    assert legacy - direct == {"bayeux-ml>=0.0.1", "jax>=0.4.38,<0.5"}
+    assert direct - legacy == sampler
+    assert len(direct) == len(extras["direct-backends"])
 
 
 @pytest.mark.parametrize("surface", ["generative", "integration_hub"])
@@ -81,8 +97,14 @@ def test_cold_numpyro_backend_through_both_public_surfaces(tmp_path):
     environment = os.environ.copy()
     for name in ("PYTHONPATH", "PYTHONHOME"):
         environment.pop(name, None)
-    # A unique empty prefix prevents an accepted old .pyc from hiding compile
-    # warnings. No dependency source/cache is modified and no new cache is saved.
+    # ArviZ 0.23 records its migration advisory in the user's cache once
+    # per day. A fresh bytecode prefix alone cannot reproduce a first import.
+    environment["HOME"] = environment["USERPROFILE"] = str(tmp_path)
+    environment["XDG_CACHE_HOME"] = environment["LOCALAPPDATA"] = str(
+        tmp_path / "cache"
+    )
+    environment["MPLCONFIGDIR"] = str(tmp_path / "mpl")
+    # Also recompile the dependency sources without saving bytecode.
     environment["PYTHONPYCACHEPREFIX"] = str(tmp_path / "fresh-bytecode-prefix")
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
     result = run_process(

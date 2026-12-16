@@ -37,8 +37,13 @@ classifiers = [
 dependencies = [
     # arviz 1.x (DataTree) needs Python 3.12; 3.11 keeps 0.23 (InferenceData).
     # geo_infer_bayes.utils.arviz_compat supports both.
+    # On 3.11, ArviZ emits a daily FutureWarning without its preview packages.
+    # arviz-plots pulls in arviz-base and arviz-stats. Its 0.8 series still
+    # accesses matplotlib.style.core, removed in Matplotlib 3.11.
     "arviz>=0.23",
-    "matplotlib>=3.5.0",
+    "arviz-plots>=0.8; python_version < '3.12'",
+    "matplotlib>=3.5.0,<3.11; python_version < '3.12'",
+    "matplotlib>=3.5.0; python_version >= '3.12'",
     "numpy>=1.24",
     "pandas>=1.3.0",
     "scipy>=1.7.0",
