@@ -81,8 +81,14 @@ def test_cold_numpyro_backend_through_both_public_surfaces(tmp_path):
     environment = os.environ.copy()
     for name in ("PYTHONPATH", "PYTHONHOME"):
         environment.pop(name, None)
-    # A unique empty prefix prevents an accepted old .pyc from hiding compile
-    # warnings. No dependency source/cache is modified and no new cache is saved.
+    # ArviZ 0.23 records its migration advisory in the user's cache once
+    # per day. A fresh bytecode prefix alone cannot reproduce a first import.
+    environment["HOME"] = environment["USERPROFILE"] = str(tmp_path)
+    environment["XDG_CACHE_HOME"] = environment["LOCALAPPDATA"] = str(
+        tmp_path / "cache"
+    )
+    environment["MPLCONFIGDIR"] = str(tmp_path / "mpl")
+    # Also recompile the dependency sources without saving bytecode.
     environment["PYTHONPYCACHEPREFIX"] = str(tmp_path / "fresh-bytecode-prefix")
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
     result = run_process(
