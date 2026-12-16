@@ -1190,6 +1190,13 @@ checks for Bayeux.
 Check the direct path against a two-dimensional Gaussian with correlation
 0.6 using `uv run --frozen python -m pytest GEO-INFER-ACT/tests/integration/test_bayeux_backend.py -k direct_numpyro`.
 
+## Factored policy decisions
+
+Use `core.gnn_factored_contract.first_action_marginal` to compare total support
+for first controls with the action of the most probable complete policy.
+See the [worked comparison](docs/gnn_factored_interchange.md) for tied modes,
+prior support and the unchanged transition rule.
+
 ## Implemented H3 Active Inference Contracts
 
 - `core.gnn_factored_batch.FactoredPolicyEvaluator` evaluates bounded batches
@@ -1643,6 +1650,13 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
 """
     if module.name == "GEO-INFER-ACT":
         return """
+## Factored policy decisions
+
+- Keep `first_action_marginal` separate from `infer_factored_step`. Group full
+  first control tuples and test exact ties, zero support, policy order and
+  scalar versus one-step batch rows. Re-export each changed source in the
+  [paired check](../GEO-INFER-TEST/validate_gnn_interchange.py).
+
 ## Posterior sampling contracts
 
 - Keep `backend="numpyro"` independent of Bayeux. Exercise its correlated

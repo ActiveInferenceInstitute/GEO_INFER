@@ -39,6 +39,13 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
 ```
 
 
+## Factored policy decisions
+
+- Keep `first_action_marginal` separate from `infer_factored_step`. Group full
+  first control tuples and test exact ties, zero support, policy order and
+  scalar versus one-step batch rows. Re-export each changed source in the
+  [paired check](../GEO-INFER-TEST/validate_gnn_interchange.py).
+
 ## Posterior sampling contracts
 
 - Keep `backend="numpyro"` independent of Bayeux. Exercise its correlated
