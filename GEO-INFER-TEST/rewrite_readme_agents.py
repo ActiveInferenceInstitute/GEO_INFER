@@ -1134,6 +1134,10 @@ def module_readme_notes(path: Path, module: ModuleInfo | None) -> str:
   docstring.
 - `validate_documentation.py --strict` validates the maintained documentation
   hub's relative links and rejects known stale current-state claims.
+- After a wheel upload, `validate_wheel_receipt.py --release-assets` reads the
+  selected release's asset pages from `gh api --paginate --slurp` on stdin.
+  Every wheel name and uploaded SHA-256 digest must match the verified local
+  receipt. This metadata check does not download or install release assets.
 - `validate_model_contracts.py` checks representative ACT model contracts;
   `run_model_audit.py` emits finite statistics, a PNG visualization, SHA-256
   sidecars, and a deterministic manifest.
@@ -1642,6 +1646,9 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
 - Missing dependencies, unavailable backends, warnings, skips, xfails, and
   empty selections are failures; do not hide them with warning filters or
   conditional pytest controls.
+- Preserve the release asset check in `validate_wheel_receipt.py`. Verify
+  pagination, wrong names, wrong digests and incomplete uploads offline with
+  `tests/unit/test_build_package_wheels.py` before changing the workflow.
 - Keep `validate_test_contracts.py`, `validate_model_contracts.py`, and
   `run_model_audit.py` synchronized with the documented commands and output
   schemas.

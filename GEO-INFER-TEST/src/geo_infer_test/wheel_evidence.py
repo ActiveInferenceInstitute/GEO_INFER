@@ -283,3 +283,34 @@ def validate_wheel_receipt(
     if require_profiles and sorted(operations) != sorted(profile_hashes):
         raise ValueError("Operation profiles do not match the registered inventory")
     return record
+
+
+def validate_release_wheels(receipt: dict, pages: list) -> None:
+    """Match GitHub's paginated asset metadata to a verified wheel receipt."""
+    expected = {
+        Path(row["artifact"]).name: "sha256:" + row["sha256"]
+        for row in receipt["wheels"]
+    }
+    if not expected or len(expected) != len(receipt["wheels"]):
+        raise ValueError("Expected distinct wheel filenames in the receipt")
+    if not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):
+        raise ValueError("Expected release asset pages from gh api --paginate --slurp")
+    attached = set()
+    for page in pages:
+        for asset in page:
+            if not isinstance(asset, dict) or not isinstance(asset.get("name"), str):
+                raise ValueError("Invalid release asset metadata")
+            name = asset["name"]
+            if not name.endswith(".whl"):
+                continue
+            if name in attached or name not in expected:
+                raise ValueError(f"Duplicate or unexpected release wheel: {name}")
+            if (
+                asset.get("state") != "uploaded"
+                or asset.get("digest") != expected[name]
+            ):
+                raise ValueError(f"Release wheel upload or SHA-256 mismatch: {name}")
+            attached.add(name)
+    missing = expected.keys() - attached
+    if missing:
+        raise ValueError(f"Missing release wheels: {sorted(missing)}")
