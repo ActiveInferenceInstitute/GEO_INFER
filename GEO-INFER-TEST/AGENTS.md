@@ -88,6 +88,9 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module TEST
 - Missing dependencies, unavailable backends, warnings, skips, xfails, and
   empty selections are failures; do not hide them with warning filters or
   conditional pytest controls.
+- Preserve the release asset check in `validate_wheel_receipt.py`. Verify
+  pagination, wrong names, wrong digests and incomplete uploads offline with
+  `tests/unit/test_build_package_wheels.py` before changing the workflow.
 - Keep `validate_test_contracts.py`, `validate_model_contracts.py`, and
   `run_model_audit.py` synchronized with the documented commands and output
   schemas.

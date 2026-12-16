@@ -3,11 +3,15 @@
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).parent / "src"))
-from geo_infer_test.wheel_evidence import validate_wheel_receipt
+from geo_infer_test.wheel_evidence import (
+    validate_release_wheels,
+    validate_wheel_receipt,
+)
 from build_package_wheels import module_dirs, REQUIRED_PROFILES
 
 
@@ -22,6 +26,11 @@ def main() -> int:
     parser.add_argument("--require-clean", action="store_true")
     parser.add_argument("--require-imports", action="store_true")
     parser.add_argument("--require-profiles", action="store_true")
+    parser.add_argument(
+        "--release-assets",
+        action="store_true",
+        help="Compare the verified wheel set with gh api --paginate --slurp JSON on stdin",
+    )
     args = parser.parse_args()
     paths = (
         [args.receipt]
@@ -33,7 +42,7 @@ def main() -> int:
             raise ValueError(
                 "Select an output directory containing exactly one wheel attempt"
             )
-        validate_wheel_receipt(
+        receipt = validate_wheel_receipt(
             paths[0],
             modules=[module.name for module in module_dirs()],
             profiles=[
@@ -49,6 +58,9 @@ def main() -> int:
             require_imports=args.require_imports,
             require_profiles=args.require_profiles,
         )
+        if args.release_assets:
+            validate_release_wheels(receipt, json.load(sys.stdin))
+            print("Release wheel names and SHA-256 digests: PASS")
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"Invalid wheel evidence: {exc}", file=sys.stderr)
         return 1

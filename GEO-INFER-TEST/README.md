@@ -125,6 +125,10 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module TEST
   docstring.
 - `validate_documentation.py --strict` validates the maintained documentation
   hub's relative links and rejects known stale current-state claims.
+- After a wheel upload, `validate_wheel_receipt.py --release-assets` reads the
+  selected release's asset pages from `gh api --paginate --slurp` on stdin.
+  Every wheel name and uploaded SHA-256 digest must match the verified local
+  receipt. This metadata check does not download or install release assets.
 - `validate_model_contracts.py` checks representative ACT model contracts;
   `run_model_audit.py` emits finite statistics, a PNG visualization, SHA-256
   sidecars, and a deterministic manifest.
