@@ -199,14 +199,12 @@ jobs:
             exit 0
           fi
           gh release upload "$GITHUB_REF_NAME" dist/*.whl --clobber --repo "$GITHUB_REPOSITORY"
-          built="$(find dist -maxdepth 1 -name '*.whl' | wc -l | tr -d ' ')"
-          attached="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --json assets --jq '[.assets[] | select(.name | endswith(".whl"))] | length')"
-          echo "Release $GITHUB_REF_NAME now carries $attached .whl assets ($built built)"
-          if [ "$attached" -lt "$built" ]; then
-            echo "FAIL: release $GITHUB_REF_NAME carries $attached .whl assets but $built wheels were built" >&2
-            exit 1
-          fi
+          # Compare every uploaded wheel with the retained build, including
+          # later pages. A matching count alone can hide a stale asset.
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq '.id')"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" | \
+            uv run --no-sync python GEO-INFER-TEST/validate_wheel_receipt.py \
+              --directory dist --revision "$GITHUB_SHA" --require-clean --release-assets
 
       # REL-03: v0.3.0 carries the manuscript PDF on its release object, but
       # no workflow put it there (it was a manual attach). The PDF is
