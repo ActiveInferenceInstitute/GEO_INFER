@@ -58,8 +58,8 @@ different requirements. Keep every sealed edition unchanged.
 
 ## Declare and execute a design
 
-Work from the mounted GitVault checkout. Bind `TMPDIR` and `UV_CACHE_DIR`
-to task directories on that volume outside the repository, and set
+Work from a clean checkout. Bind `TMPDIR` and `UV_CACHE_DIR`
+to task directories outside the repository, and set
 `UV_LINK_MODE=copy`; subprocess checks inherit those bindings. Repository scans
 include example directories, so placing temporary test fixtures there can make
 them appear to be production source. Keep earlier attempts and receipts intact.

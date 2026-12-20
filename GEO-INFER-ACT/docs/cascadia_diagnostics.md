@@ -36,7 +36,7 @@ floating-point evaluation implements that Lean definition exactly.
 
 ## Export and inspect
 
-Use GitVault scratch and cache directories outside the source checkout, as
+Use task-specific scratch and cache directories outside the source checkout, as
 described in the workflow guide. Select a named, retained edition:
 
 ```bash
