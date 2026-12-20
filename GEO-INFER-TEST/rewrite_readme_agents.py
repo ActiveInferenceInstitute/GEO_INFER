@@ -2425,6 +2425,8 @@ module and directory instructions before editing.
 | Python behavior | The module's `src/` and `tests/` | Run its focused test file, then the corresponding [gate arms](GEO-INFER-TEST/docs/gate.md). |
 | Manuscript evidence | [Research artifact producer](docs/manuscript/generate_research_artifacts.py) | Inspect `--check` against an existing build. Follow the source commit and config sequence below for new evidence. |
 
+Start with the closest directory guide. For cross-module work, identify which package owns the input and output contracts. Record the exact check and revision before reporting the result.
+
 ## Required Workflow
 
 For public API automation, start with the [worked discovery sequence](docs/guides/README.md).
