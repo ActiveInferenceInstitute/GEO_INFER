@@ -2422,10 +2422,10 @@ module and directory instructions before editing.
 | --- | --- | --- |
 | Root or GitHub overview | `render_root_readme` in the [generator](GEO-INFER-TEST/rewrite_readme_agents.py) | Regenerate both views and check links from each location. |
 | Repository instructions or guide hub | `render_root_agents`, `REPOSITORY_DOC_HUBS` or `module_agent_notes` in the same generator | Run `uv run --frozen python scripts/gate.py docs` after regeneration. |
-
-Start with the closest directory guide. For cross-module work, identify which package owns the input and output contracts. Record the exact check and revision before reporting the result.
 | Python behavior | The module's `src/` and `tests/` | Run its focused test file, then the corresponding [gate arms](GEO-INFER-TEST/docs/gate.md). |
 | Manuscript evidence | [Research artifact producer](docs/manuscript/generate_research_artifacts.py) | Inspect `--check` against an existing build. Follow the source commit and config sequence below for new evidence. |
+
+Start with the closest directory guide. For cross-module work, identify which package owns the input and output contracts. Record the exact check and revision before reporting the result.
 
 ## Required Workflow
 
