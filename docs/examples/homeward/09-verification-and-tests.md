@@ -201,7 +201,7 @@ A check that has never been seen to fail proves little. Several tests corrupt a 
 
 - **Runnable examples.** The pages that carry a Python example are listed in `GEO-INFER-TEST/doc_examples.json` and executed by `GEO-INFER-TEST/validate_doc_examples.py`. Each runs in a fresh temporary directory with `python -I`, needs at least one `assert`, and fails the gate if it breaks. The fenced Python blocks of a page are joined in order into one program.
 - **Docs tests.** `test_homeward_docs.py` reads the pages and the example's own constants. It fails if the set is not the thirteen numbered pages plus indexes, if an index misses a page, if a relative link or anchor does not resolve, if a page lacks "Where this lives" or "Related", if a path listed under "Where this lives" does not exist, if a banned marketing word appears, if a page other than the three registered ones carries a Python fence, if the overview's reference events differ from `EXPECTED_EVENTS`, if the model page's sizes differ from the fixtures, if a `local_check.py` flag in the quickstart does not exist in the parser, and if the install command differs from the one the example prints. It does not judge prose.
-- **Repository validators.** The repository's own commands, listed in its `CLAUDE.md`, include `GEO-INFER-TEST/validate_documentation.py --strict`, `validate_repo_contracts.py` and a README signpost check (`rewrite_readme_agents.py --check`).
+- **Repository validators.** The repository's own commands, listed in its `AGENTS.md`, include `GEO-INFER-TEST/validate_documentation.py --strict`, `validate_repo_contracts.py` and a README signpost check (`rewrite_readme_agents.py --check`).
 
 ## Reference constants and where to change them
 
