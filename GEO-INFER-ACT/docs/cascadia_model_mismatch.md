@@ -128,11 +128,11 @@ bytes and never repairs the output. A stale file, duplicate score key, nonfinite
 score or misaligned recorded clock fails. The template ships in the ACT wheel;
 the same API works in an installed package without a source checkout.
 
-## GitVault environments
+## Isolated environments
 
 Before source work, check resolved `sys.prefix` and `sys.base_prefix` using
-`uv run --no-sync python`; both must be on the mounted volume. Bind
+`uv run --no-sync python`; confirm the expected interpreter. Bind
 `UV_PROJECT_ENVIRONMENT` to the selected repository environment and keep
-`TMPDIR`, `UV_CACHE_DIR`, `XDG_CACHE_HOME` and `MPLCONFIGDIR` on GitVault.
+`TMPDIR`, `UV_CACHE_DIR`, `XDG_CACHE_HOME` and `MPLCONFIGDIR` outside the source tree.
 Export GNN artifacts with its separate supported interpreter. Preserve original
 environments and Python versions when creating a new task environment.
