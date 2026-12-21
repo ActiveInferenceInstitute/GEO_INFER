@@ -174,6 +174,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Local gate commands honor the workspace selected by
+  `UV_PROJECT_ENVIRONMENT`. Paired GNN verification now checks which
+  GEO consumer interpreter actually ran.
 - The manuscript workflow now uses the cross-reference filter built for
   Pandoc 3.11 and checks the build pairing before rendering.
 - ACT's `backends` and `direct-backends` extras now select PyTorch below

@@ -10,8 +10,12 @@ stops describing the pin file and the conformance job it names.
 from __future__ import annotations
 
 import importlib.util
+import os
 import re
+import shutil
+import subprocess
 import sys
+import venv
 from functools import cache
 from pathlib import Path
 
@@ -67,6 +71,58 @@ def _gate():
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
+
+
+def test_bare_python_uses_the_selected_uv_workspace(tmp_path, monkeypatch):
+    """A second matrix environment must not run the default consumer again."""
+    gate = _gate()
+    monkeypatch.setattr(gate, "REPO_ROOT", tmp_path)
+    default = tmp_path / ".venv"
+    selected = tmp_path / "separate consumer"
+    for directory in (default, selected):
+        venv.create(directory, symlinks=os.name != "nt", with_pip=False)
+    monkeypatch.setenv("VIRTUAL_ENV", str(default))
+    monkeypatch.chdir(tmp_path.parent)
+    for override, expected in (
+        (None, default),
+        (selected.name, selected),
+        (str(selected), selected),
+    ):
+        if override is None:
+            monkeypatch.delenv("UV_PROJECT_ENVIRONMENT", raising=False)
+        else:
+            monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", override)
+        environment = gate._shell_env()
+        assert "VIRTUAL_ENV" not in environment
+        executable = shutil.which("python", path=environment["PATH"])
+        assert executable is not None
+        prefix = subprocess.check_output(
+            [executable, "-I", "-c", "import sys;print(sys.prefix)"],
+            cwd=tmp_path,
+            env=environment,
+            text=True,
+            timeout=15,
+        )
+        assert Path(prefix.strip()).samefile(expected)
+        assert Path(executable).parent.samefile(
+            expected / ("Scripts" if os.name == "nt" else "bin")
+        )
+        assert Path(executable) == gate._workspace_python()
+
+
+def test_gnn_checks_the_consumer_path_and_custody_separately(tmp_path):
+    """Two environments can link to the same interpreter and have different packages."""
+    gate = _gate()
+    expected = tmp_path / "one" / "bin" / "python"
+    other = tmp_path / "two" / "bin" / "python"
+    execution = {"custody_complete": True, "executable": str(expected)}
+    assert gate._geo_execution_problems(execution, expected) == []
+    mismatch = gate._geo_execution_problems(execution, other)
+    assert len(mismatch) == 1 and "executable" in mismatch[0]
+    missing = gate._geo_execution_problems({"custody_complete": True}, expected)
+    assert len(missing) == 1 and "executable" in missing[0]
+    incomplete = gate._geo_execution_problems({"executable": str(expected)}, expected)
+    assert len(incomplete) == 1 and "custody_complete" in incomplete[0]
 
 
 def _all_commands() -> list[tuple[str, str]]:

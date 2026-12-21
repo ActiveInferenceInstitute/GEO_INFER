@@ -1137,6 +1137,8 @@ def module_readme_notes(path: Path, module: ModuleInfo | None) -> str:
 - On Linux, `run_process` checks descendants of an unreaped launcher even
   when `ps` cannot see their environment. An unreadable live descendant
   fails the [ownership check](TESTING.md#process-ownership).
+- The [gate](docs/gate.md) uses `UV_PROJECT_ENVIRONMENT` when set. The
+  paired GNN check verifies the GEO interpreter path in its receipt.
 - `validate_test_contracts.py --strict` validates every module inventory,
   primary marker, forbidden pytest control, syntax tree, and behavior-test
   docstring.
@@ -1659,6 +1661,8 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
 - Preserve exact launch-token checks for retained processes. Exercise Linux
   ancestry, process identity, redaction and the original inspection deadline
   in `tests/unit/test_process_ownership_contracts.py`.
+- Keep `UV_PROJECT_ENVIRONMENT` consistent across sync and validation. Check
+  `geo_execution.executable` for each [GNN consumer](docs/gate.md#gnn-companion-conformance).
 - Missing dependencies, unavailable backends, warnings, skips, xfails, and
   empty selections are failures; do not hide them with warning filters or
   conditional pytest controls.
