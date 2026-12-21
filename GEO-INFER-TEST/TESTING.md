@@ -64,10 +64,12 @@ detached from the tree and hidden its token.
 
 If the environment is unreadable, the census needs positive evidence of exit
 or a changed identity to dismiss the candidate. A live or unknown identity
-fails the attempt. Inspection shares the original deadline. Keep the failure
-phase and initial numeric kernel observations in the saved diagnostics even
-if a subsequent identity or status check also fails. Omit command
-lines, process names, environment contents and raw process listings.
+fails the attempt. Inspection shares the original deadline. An environment
+denial at the deadline remains fatal without further probes. If an identity
+or status check also raises `AccessDenied`, saved diagnostics retain that
+phase and any initial numeric kernel facts already observed. Other inspection
+errors propagate with their original exception context. Omit command lines,
+process names, environment contents and raw process listings.
 `core_dumping` reports whether a dump was in progress. It cannot establish
 whether the kernel would permit one or explain the denial on its own.
 
