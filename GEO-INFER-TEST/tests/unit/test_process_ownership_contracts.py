@@ -705,3 +705,249 @@ def test_denial_gid_without_platform_credentials_is_unavailable(tmp_path, monkey
         status="Gid: 7 7 7 7\n",
     )
     assert "gid_match=unavailable" in module._kernel_denial_facts(4321, uid=7)
+
+
+@pytest.mark.parametrize(
+    ("uids", "expected"),
+    [
+        ("7 7 7 7", "True"),
+        ("7 7 8 7", "False"),
+        ("7 7 7", "unavailable"),
+        ("7 7 invalid 7", "unavailable"),
+        ("", "unavailable"),
+    ],
+)
+def test_denial_uid_equality_requires_all_four_kernel_credentials(
+    tmp_path, monkeypatch, uids, expected
+):
+    monkeypatch.undo()
+    monkeypatch.setattr(module, "_PROCFS", tmp_path)
+    _fake_task(
+        tmp_path,
+        4321,
+        stat=_stat_line(comm="private", flags=0),
+        status=f"Uid: {uids}\nCoreDumping: 0\n",
+    )
+    facts = module._kernel_denial_facts(4321, uid=7, gid=7)
+    assert f"uid_match={expected}" in facts
+    assert "core_dumping=0" in facts
+    assert "invalid" not in facts
+
+
+@pytest.mark.parametrize(
+    "stat",
+    [
+        "4321 (private)S 1 1 1 0 -1 4",
+        "9876 (private) S 1 1 1 0 -1 4",
+        "4321 (private) PRIVATE_STATE 1 1 1 0 -1 4",
+        "PRIVATE_NAME R 1 1 1 0 4",
+        _stat_line(comm="private", flags=-1),
+        _stat_line(comm="private", flags=(1 << 32) + 4),
+    ],
+)
+def test_malformed_stat_never_supplies_an_exit_or_discloses_content(
+    tmp_path, monkeypatch, stat
+):
+    monkeypatch.undo()
+    monkeypatch.setattr(module, "_PROCFS", tmp_path)
+    _fake_task(tmp_path, 4321, stat=stat, status="")
+    assert module._kernel_exiting(4321) is None
+    assert module._kernel_denial_facts(4321, uid=7, gid=7) is None
+
+
+def test_secondary_status_denial_keeps_the_initial_kernel_observation(monkeypatch):
+    initial = psutil.AccessDenied(4321, name="PRIVATE_NAME")
+    secondary = psutil.AccessDenied(4321, name="PRIVATE_STATUS")
+    child = BoundaryProcess(environment=initial, status=secondary)
+    monkeypatch.setattr(module, "_kernel_denial_facts", lambda pid: "state=S flags=0x0")
+    with pytest.raises(psutil.AccessDenied) as caught:
+        census()._owned(child, deadline=1)
+    assert caught.value is secondary
+    assert secondary.__context__ is initial
+    assert initial.msg.endswith("(state=S flags=0x0)")
+    assert "PRIVATE" not in "".join(traceback.format_exception(secondary))
+    assert child.calls.count("environ") == 1
+
+
+def linux_census(monkeypatch, child, *, listed=False):
+    """Provide a live launcher and a Linux child independently of ps output."""
+    owned = posix_boundary(monkeypatch, child)
+    owned.primary = SimpleNamespace(pid=owned.pid, returncode=None)
+    monkeypatch.setattr(module, "sys", SimpleNamespace(platform="linux"))
+    if not listed:
+        monkeypatch.setattr(
+            module.subprocess,
+            "run",
+            lambda *a, **kw: subprocess.CompletedProcess(
+                ["ps"], 0, f"{child.pid} child without visible environment\n", ""
+            ),
+        )
+    launcher = SimpleNamespace(
+        children=lambda *, recursive: [child] if recursive else []
+    )
+    monkeypatch.setattr(
+        owned.psutil, "Process", lambda pid: launcher if pid == owned.pid else child
+    )
+    return owned, launcher
+
+
+def test_unlisted_live_linux_descendant_cannot_hide_an_environment_denial(monkeypatch):
+    error = psutil.AccessDenied(4321, name="PRIVATE_NAME", msg="PRIVATE_MESSAGE")
+    child = BoundaryProcess(environment=error)
+    owned, _ = linux_census(monkeypatch, child)
+    now, _ = observation_clock(monkeypatch)
+    with pytest.raises(psutil.AccessDenied) as caught:
+        owned.refresh(timeout=1)
+    assert caught.value is error
+    assert "Descendant PID 4321: environment inspection denied" in str(error)
+    assert "PRIVATE" not in str(error)
+    assert now[0] == pytest.approx(module._EXIT_OBSERVATION_SECONDS)
+    assert child.calls.count("environ") == 1
+    assert owned.processes == {}
+
+
+@pytest.mark.parametrize(
+    "field,expected", [(TOKEN, True), ("", False), (TOKEN + "0", False)]
+)
+def test_linux_ancestry_only_nominates_an_identity_for_token_verification(
+    monkeypatch, field, expected
+):
+    child = BoundaryProcess(environment={module._OWNERSHIP_ENV: field})
+    owned, _ = linux_census(monkeypatch, child)
+    owned.refresh(timeout=1)
+    assert child.calls == ["is_running", "create_time", "environ"]
+    assert owned.processes == ({4321: child} if expected else {})
+
+
+def test_linux_ancestry_does_not_retry_a_listed_environment(monkeypatch):
+    child = BoundaryProcess(environment={module._OWNERSHIP_ENV: TOKEN})
+    owned, _ = linux_census(monkeypatch, child, listed=True)
+    owned.refresh(timeout=1)
+    assert child.calls.count("environ") == 1
+    assert owned.processes == {4321: child}
+
+
+@pytest.mark.parametrize("when", ["before", "during"])
+def test_linux_ancestry_never_follows_a_reaped_launcher(monkeypatch, when):
+    child = BoundaryProcess(environment=AssertionError("foreign identity"))
+    owned, launcher = linux_census(monkeypatch, child)
+    inspected = []
+
+    def lookup(pid):
+        inspected.append(pid)
+        owned.primary.returncode = 0
+        return launcher
+
+    if when == "before":
+        owned.primary.returncode = 0
+    monkeypatch.setattr(owned.psutil, "Process", lookup)
+    owned.refresh(timeout=1)
+    assert inspected == ([] if when == "before" else [owned.pid])
+    assert child.calls == []
+    assert owned.processes == {}
+
+
+def test_linux_ancestry_ignores_exited_or_reused_child_identity(monkeypatch):
+    child = BoundaryProcess(
+        environment=AssertionError("foreign identity"), running=False
+    )
+    owned, _ = linux_census(monkeypatch, child)
+    owned.refresh(timeout=1)
+    assert child.calls == ["is_running"]
+    assert owned.processes == {}
+
+
+def test_linux_ancestry_cannot_extend_the_census_deadline(monkeypatch):
+    child = BoundaryProcess(environment=AssertionError("too late"))
+    owned, launcher = linux_census(monkeypatch, child)
+    now, _ = observation_clock(monkeypatch)
+
+    def late_children(*, recursive):
+        now[0] += 2
+        return [child]
+
+    launcher.children = late_children
+    with pytest.raises(subprocess.TimeoutExpired) as caught:
+        owned.refresh(timeout=1)
+    assert caught.value.timeout == 1
+    assert child.calls == []
+    assert owned.processes == {}
+
+
+def test_linux_ancestry_inspection_error_stays_fatal_and_private(monkeypatch):
+    child = BoundaryProcess()
+    owned, launcher = linux_census(monkeypatch, child)
+    error = psutil.AccessDenied(owned.pid, name="PRIVATE_NAME", msg="PRIVATE_MESSAGE")
+
+    def denied_children(*, recursive):
+        raise error
+
+    launcher.children = denied_children
+    with pytest.raises(psutil.AccessDenied) as caught:
+        owned.refresh(timeout=1)
+    assert caught.value is error
+    assert "ancestry inspection denied" in str(error)
+    assert "PRIVATE" not in str(error)
+    assert owned.processes == {}
+
+
+def test_linux_ancestry_checks_budget_after_identity_lookup(monkeypatch):
+    child = BoundaryProcess(environment=AssertionError("too late"))
+    owned, _ = linux_census(monkeypatch, child)
+    now, _ = observation_clock(monkeypatch)
+
+    def slow_identity():
+        now[0] += 2
+        return 100
+
+    child.create_time = slow_identity
+    with pytest.raises(subprocess.TimeoutExpired) as caught:
+        owned.refresh(timeout=1)
+    assert caught.value.timeout == 1
+    assert "environ" not in child.calls
+    assert owned.processes == {}
+
+
+@pytest.mark.parametrize("phase", ["launcher", "child"])
+def test_linux_ancestry_ignores_a_gone_identity(monkeypatch, phase):
+    child = BoundaryProcess(environment=AssertionError("gone"))
+    owned, launcher = linux_census(monkeypatch, child)
+
+    def gone(**kwargs):
+        raise psutil.NoSuchProcess(owned.pid if phase == "launcher" else child.pid)
+
+    if phase == "launcher":
+        launcher.children = gone
+    else:
+        child.create_time = gone
+    owned.refresh(timeout=1)
+    assert "environ" not in child.calls
+    assert owned.processes == {}
+
+
+def test_linux_ancestry_child_identity_denial_is_fatal_and_private(monkeypatch):
+    error = psutil.AccessDenied(4321, name="PRIVATE_NAME", msg="PRIVATE_MESSAGE")
+    child = BoundaryProcess(running=error)
+    owned, _ = linux_census(monkeypatch, child)
+    with pytest.raises(psutil.AccessDenied) as caught:
+        owned.refresh(timeout=1)
+    assert caught.value is error
+    assert "Descendant PID 4321: identity inspection denied" in str(error)
+    assert "PRIVATE" not in str(error)
+    assert owned.processes == {}
+
+
+def test_linux_ancestry_reports_the_actual_denied_child(monkeypatch):
+    error = psutil.AccessDenied(4321, name="PRIVATE_NAME", msg="PRIVATE_MESSAGE")
+    owned, launcher = linux_census(monkeypatch, BoundaryProcess())
+
+    def denied_children(*, recursive):
+        raise error
+
+    launcher.children = denied_children
+    with pytest.raises(psutil.AccessDenied) as caught:
+        owned.refresh(timeout=1)
+    assert caught.value is error
+    assert "Descendant PID 4321: ancestry inspection denied" in str(error)
+    assert "PRIVATE" not in str(error)
+    assert owned.processes == {}
