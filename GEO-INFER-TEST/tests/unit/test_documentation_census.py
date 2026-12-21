@@ -65,6 +65,14 @@ def test_public_links_require_tracked_destinations(tmp_path, monkeypatch, docs_g
     docs_git("add", "draft (v1).md")
     assert validator.validate_links((root,)) == []
 
+    root.write_text(
+        "[Guides](docs/)\n![Preview](docs/)\n![Plate][img]\n\n[img]: docs/\n"
+    )
+    assert validator.validate_links((root,)) == [
+        "README.md:2: expected an image file at docs/",
+        "README.md:5: expected an image file at docs/",
+    ]
+
 
 def seed_catalog(root, text):
     """Create a two-file owning module with independently known inventory."""

@@ -33,6 +33,8 @@ REWRITE_RESULT = "../figures/"
 IMAGE_TARGET = re.compile(r"!\[[^\]]*\]\(([^)]*)\)")
 STAGED_IMAGE = re.compile(r"!\[.*?\]\(([^)\n]+)\)(?:\{#([\w:-]+)[^}\n]*\})?")
 TEX_IMAGE = re.compile(r"\\includegraphics(?:\[[^\n]*?\])?\{([^{}\n]+)\}")
+TEX_FIGURE = re.compile(r"\\begin\{figure\}(.*?)\\end\{figure\}", re.DOTALL)
+TEX_LABEL = re.compile(r"\\label\{(fig:[\w:-]+)\}")
 PUBLISHED = ("[0-9][0-9]_*.md", "S[0-9][0-9]_*.md")
 
 
@@ -57,6 +59,23 @@ def _outside_image_targets(text: str, needle: str) -> list[str]:
     return offenders
 
 
+def _tex_figure_links(text: str) -> list[tuple[str, str]]:
+    """Pair each active Pandoc inclusion with its own figure label."""
+    active = re.sub(r"(?<!\\)(?:\\\\)*%[^\n]*", "", text)
+    links = []
+    for block in TEX_FIGURE.findall(active):
+        targets = TEX_IMAGE.findall(block)
+        labels = TEX_LABEL.findall(block)
+        assert len(targets) == len(labels) == 1, (
+            "expected one active image and label per figure",
+            targets,
+            labels,
+        )
+        links.append((targets[0], labels[0]))
+    assert [path for path, _ in links] == TEX_IMAGE.findall(active)
+    return links
+
+
 def _check_staged_figures(
     root: Path, pages: list[Path], expected: dict[str, tuple[str, str]]
 ) -> None:
@@ -66,15 +85,14 @@ def _check_staged_figures(
         page = root / relative
         text = page.read_text(encoding="utf-8")
         if page.suffix == ".tex":
-            links = [(target, None) for target in TEX_IMAGE.findall(text)]
+            links = _tex_figure_links(text)
         else:
             links = STAGED_IMAGE.findall(text)
         for target, label in links:
             name = Path(target).name
             assert name in expected and target == f"../figures/{name}", (page, target)
             figure_label, digest = expected[name]
-            if label is not None:
-                assert label == figure_label, (page, target, label)
+            assert label == figure_label, ("wrong figure label", page, target, label)
             image = page.parent / target
             assert image.resolve() == root / "output/figures" / name, (page, target)
             if not image.is_file():
@@ -104,10 +122,11 @@ def _check_rendered_targets(repo_root: Path, tmp_path: Path) -> None:
             for target, label in resolved
         ], source
         sections.append(relative)
+    tex = Path("output/pdf/_combined_manuscript.tex")
     groups = [
         sections,
         [Path("output/pdf/_combined_manuscript.md")],
-        [Path("output/pdf/_combined_manuscript.tex")],
+        [tex],
     ]
     for group in groups:
         _check_staged_figures(repo_root, group, expected)
@@ -122,6 +141,23 @@ def _check_rendered_targets(repo_root: Path, tmp_path: Path) -> None:
         shutil.copyfile(figures / name, staged / name)
     for group in groups:
         _check_staged_figures(tmp_path, group, expected)
+
+    original = (tmp_path / tex).read_text(encoding="utf-8")
+    first, second, *_ = (target for target, _ in _tex_figure_links(original))
+    before, rest = original.split(first, 1)
+    between, after = rest.split(second, 1)
+    swapped = before + second + between + first + after
+    commented = original.replace(r"\includegraphics", r"%\includegraphics", 1)
+    for broken, reason in (
+        (swapped, "wrong figure label"),
+        (commented, "one active image"),
+    ):
+        (tmp_path / tex).write_text(broken, encoding="utf-8")
+        with pytest.raises(AssertionError, match=reason):
+            _check_staged_figures(tmp_path, [tex], expected)
+        (tmp_path / tex).write_text(original, encoding="utf-8")
+        _check_staged_figures(tmp_path, [tex], expected)
+
     for name in expected:
         (staged / name).unlink()
         for group in groups:
