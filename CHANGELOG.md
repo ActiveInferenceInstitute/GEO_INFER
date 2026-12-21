@@ -174,6 +174,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- ACT's `backends` and `direct-backends` extras now select PyTorch below
+  2.16. Pyro 1.9.2 needs `torch.jit.script` at import time, and PyTorch
+  2.16 removed it. The standalone `numpyro` extra is unchanged.
 - The Linux test runner checks descendants of an unreaped launcher when
   `ps` omits their launch token. A live descendant with an unreadable
   environment now fails the census. Cleanup still requires proof of

@@ -50,15 +50,17 @@ dependencies = [
 examples = ["pydantic>=2.0,<3"]
 # Direct NUTS has no Bayeux or TensorFlow Probability import requirement.
 numpyro = ["jax>=0.4.38", "numpyro>=0.19.0"]
+# Both backend extras include Pyro 1.9.2, which imports torch.jit.script.
+# Recheck the cold score and gradient before allowing PyTorch 2.16 or later.
 backends = [
-    "torch>=1.9.0",
+    "torch>=1.9.0,<2.16",
     "pyro-ppl>=1.7.0",
     "pymc>=4.0.0",
     "arviz>=0.11.0",
     "bayeux-ml>=0.0.1",
     "flowmc>=0.3.0,<0.4",
-    # bayeux-ml 0.1.15 imports tensorflow-probability 0.25.0 (both latest), whose JAX
-    # substrate uses jax.interpreters.xla.pytype_aval_mappings, removed after 0.4.
+    # Bayeux 0.1.15 imports TFP 0.25.0. Its XLA mapping lookup warns on
+    # JAX 0.5 under the strict import policy and fails on JAX 0.7 onward.
     "jax>=0.4.38,<0.5",
     "optax>=0.1.7,<0.2.6",
     "networkx>=2.6.0",
@@ -69,7 +71,7 @@ backends = [
 # For a separate wheel environment. Keep the common dependency ranges in
 # sync with backends, using the direct sampler instead of Bayeux's JAX cap.
 direct-backends = [
-    "torch>=1.9.0",
+    "torch>=1.9.0,<2.16",
     "pyro-ppl>=1.7.0",
     "pymc>=4.0.0",
     "arviz>=0.11.0",
