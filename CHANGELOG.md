@@ -174,6 +174,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Linux test runner checks descendants of an unreaped launcher when
+  `ps` omits their launch token. A live descendant with an unreadable
+  environment now fails the census. Cleanup still requires proof of
+  ownership. Denial diagnostics retain the initial kernel observations
+  if a subsequent identity or status check also fails.
 - Homeward documentation: `mathematical_framework.md` now gives the policy
   posterior with the habit prior, `q(π) = σ(ln E(π) − γ × G(π))`;
   `fep_lean_notation_bridge.md` says `fep-008` (argmin) and the softmax rows do

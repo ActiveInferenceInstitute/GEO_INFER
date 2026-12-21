@@ -120,6 +120,9 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module TEST
 - `src/geo_infer_test/testing.py` exports deterministic RNG, local filesystem,
   HTTP, SQLite, and service fixtures plus finite/probability/matrix/model and
   visualization-manifest assertions.
+- On Linux, `run_process` checks descendants of an unreaped launcher even
+  when `ps` cannot see their environment. An unreadable live descendant
+  fails the [ownership check](TESTING.md#process-ownership).
 - `validate_test_contracts.py --strict` validates every module inventory,
   primary marker, forbidden pytest control, syntax tree, and behavior-test
   docstring.
