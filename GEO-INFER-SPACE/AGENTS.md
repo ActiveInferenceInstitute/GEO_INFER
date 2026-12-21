@@ -49,6 +49,12 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module SPACE
 - Default GeoJSON `VectorReader` uses standard-library parsing and accepts
   GeoDataFrame construction options; explicit engine requests use GeoPandas.
 
+## Distance checks
+
+- Run `tests/unit/test_gpu_acceleration.py` after changing the distance
+  kernels. Check meridian and equator arcs near antipodes and grouped joins
+  across tile boundaries. Record CPU and physical GPU results separately.
+
 ## Current Nested H3 Contracts
 
 - Reproduce the [cell and center check](../README.md#quick-start) after

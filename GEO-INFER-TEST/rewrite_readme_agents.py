@@ -1384,6 +1384,13 @@ alone cannot establish a posterior over hidden states. Continue to
 [SPACE and ACT](../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
 to specify a model and update beliefs.
 
+## Great-circle distances
+
+Use `geo_infer_space.backends.gpu.pairwise_haversine_kernel` with
+`backend="cpu"` for float64 distances in kilometres without device discovery.
+It preserves small offsets near opposite points on the globe. See the
+[distance and join contracts](docs/GPU_ACCELERATION.md#numerical-and-memory-contracts).
+
 ## Vector I/O Engines
 
 - Standalone SPACE delegates native vector I/O to GeoPandas and its installed
@@ -1805,6 +1812,12 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
   by one backend. Run `tests/unit/test_vector_engine_roundtrips.py` after edits.
 - Default GeoJSON `VectorReader` uses standard-library parsing and accepts
   GeoDataFrame construction options; explicit engine requests use GeoPandas.
+
+## Distance checks
+
+- Run `tests/unit/test_gpu_acceleration.py` after changing the distance
+  kernels. Check meridian and equator arcs near antipodes and grouped joins
+  across tile boundaries. Record CPU and physical GPU results separately.
 
 ## Current Nested H3 Contracts
 
