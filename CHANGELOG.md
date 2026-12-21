@@ -174,6 +174,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- ACT's missing-package test now restores the original SPACE modules so
+  later tests in the same Python process can import and reload them.
 - Local gate commands honor the workspace selected by
   `UV_PROJECT_ENVIRONMENT`. Paired GNN verification now checks which
   GEO consumer interpreter actually ran.
