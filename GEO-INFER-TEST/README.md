@@ -130,8 +130,10 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module TEST
 - `validate_test_contracts.py --strict` validates every module inventory,
   primary marker, forbidden pytest control, syntax tree, and behavior-test
   docstring.
-- `validate_documentation.py --strict` validates the maintained documentation
-  hub's relative links and rejects known stale current-state claims.
+- `validate_documentation.py --strict` checks the documentation hub and public
+  guides against the Git index and rejects stale current-state claims.
+  The [manuscript-render gate](docs/gate.md) follows figure links from the
+  resolved sections, combined Markdown and TeX to the registered PNG bytes.
 - After a wheel upload, `validate_wheel_receipt.py --release-assets` reads the
   selected release's asset pages from `gh api --paginate --slurp` on stdin.
   Every wheel name and uploaded SHA-256 digest must match the verified local

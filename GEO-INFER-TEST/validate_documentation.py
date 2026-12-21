@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """Validate the repository's authoritative documentation paths.
 
-The repository contains historical and module-specific Markdown in addition to
-the maintained documentation hub. This validator intentionally checks the
-authoritative navigation and workflow pages rather than treating every
-historical assessment link as a release contract.
+Public navigation and authoring pages must link to tracked destinations.
+Scientific manuscript sections use the renderer's staging layout and are
+checked against the produced files in the ROOT manuscript-render profile.
 """
 
 from __future__ import annotations
 
 import argparse
+import posixpath
 import re
+import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -131,7 +133,14 @@ AUTHORITATIVE_DOCS = (
     "GEO-INFER-TEST/docs/examples/basic_example.md",
     "GEO-INFER-TEST/docs/examples/advanced_example.md",
 )
-LINK_PATTERN = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+# Start at the end of the label to include the outer target of linked badges.
+LINK_PATTERN = re.compile(
+    r"\]\(\s*(<[^>]+>|(?:[^\s()]|\([^()]*\))+)"
+    r"""(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)"""
+)
+REFERENCE_TARGET = re.compile(r"^ {0,3}\[(?!\^)[^]\n]+\]:\s*(<[^>]+>|\S+)")
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+INLINE_CODE = re.compile(r"(`+).*?\1")
 FORBIDDEN_CURRENT_STATE_PATTERNS = (
     re.compile(r"python\s+3\.(?:7|8|9|10)\+", re.IGNORECASE),
     re.compile(r"geo-infer-intra\.git", re.IGNORECASE),
@@ -142,33 +151,76 @@ FORBIDDEN_CURRENT_STATE_PATTERNS = (
 
 
 def _iter_links(path: Path):
-    """Yield relative Markdown targets outside fenced code blocks."""
-    in_fence = False
+    """Yield inline and reference-style local targets outside code examples."""
+    fence = ""
     for line_number, line in enumerate(
         path.read_text(encoding="utf-8", errors="replace").splitlines(), 1
     ):
-        if line.strip().startswith("```"):
-            in_fence = not in_fence
+        if fence:
+            if line.strip().startswith(fence) and not line.strip().strip(fence[0]):
+                fence = ""
             continue
-        if in_fence:
+        if opening := FENCE.match(line):
+            fence = opening.group(1)
             continue
-        for match in LINK_PATTERN.finditer(line):
+        line = INLINE_CODE.sub("", line)
+        matches = list(LINK_PATTERN.finditer(line))
+        if definition := REFERENCE_TARGET.match(line):
+            matches.append(definition)
+        for match in matches:
             target = match.group(1).strip().strip("<>")
             target = target.split("#", 1)[0].split("?", 1)[0]
-            if not target or target.startswith(("http://", "https://", "mailto:")):
+            if not target or target.lower().startswith(
+                ("http://", "https://", "mailto:")
+            ):
                 continue
             yield line_number, target
 
 
+def _public_guide(path: PurePosixPath) -> bool:
+    """Include public entry points, leaving staged chapters and fragments out."""
+    if path.suffix != ".md":
+        return False
+    if path.is_relative_to("docs/manuscript"):
+        return path.name in {"README.md", "AGENTS.md", "SYNTAX.md"}
+    return len(path.parts) == 1 or path.parts[0] in {".aii", ".github", "docs"}
+
+
 def validate_links(paths: tuple[Path, ...]) -> list[str]:
-    """Return errors for missing relative documentation targets."""
+    """Check the authoritative hub and public guides against the Git index."""
+    if not paths:
+        return []
+    listing = subprocess.run(
+        ["git", "ls-files", "--cached", "-z"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+    )
+    if listing.returncode or not listing.stdout:
+        return ["cannot verify public documentation without a populated Git index"]
+    files = {
+        PurePosixPath(name)
+        for name in listing.stdout.decode("utf-8", "surrogateescape").split("\0")
+        if name
+    }
+    tracked = files | {parent for name in files for parent in name.parents}
+    guides = {REPO_ROOT / name for name in files if _public_guide(name)}
     errors: list[str] = []
-    for path in paths:
+    for path in sorted(set(paths) | guides):
+        page = PurePosixPath(path.relative_to(REPO_ROOT))
+        if page not in files or not path.is_file():
+            errors.append(f"{page}: missing or untracked page")
+            continue
         for line_number, target in _iter_links(path):
-            if not (path.parent / target).resolve().exists():
-                errors.append(
-                    f"{path.relative_to(REPO_ROOT)}:{line_number}: missing {target}"
-                )
+            name = PurePosixPath(posixpath.normpath(page.parent / unquote(target)))
+            resolved = (REPO_ROOT / name).resolve()
+            if not resolved.is_relative_to(REPO_ROOT) or not resolved.exists():
+                errors.append(f"{page}:{line_number}: missing {target}")
+            elif (
+                name not in tracked
+                or PurePosixPath(resolved.relative_to(REPO_ROOT)) not in tracked
+            ):
+                errors.append(f"{page}:{line_number}: untracked {target}")
     return errors
 
 

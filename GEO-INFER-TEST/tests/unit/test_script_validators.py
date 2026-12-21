@@ -99,32 +99,38 @@ class TestValidateDocumentation:
             page.write_text(text, encoding="utf-8")
         return module
 
-    def test_broken_relative_link_fails(self, tmp_path):
+    def test_broken_relative_link_fails(self, tmp_path, docs_git):
         module = self._docs_module(
             tmp_path,
             {
                 "GEO-INFER-INTRA/docs/index.md": "[nope](missing_target.md)\n",
             },
         )
+        docs_git("add", ".")
         errors = module.validate_links(
             tuple(tmp_path / relative for relative in module.AUTHORITATIVE_DOCS)
         )
         assert any("missing_target.md" in error for error in errors)
 
-    def test_github_entrypoint_is_authoritative_and_uses_parent_links(self, tmp_path):
+    def test_github_entrypoint_is_authoritative_and_uses_parent_links(
+        self, tmp_path, docs_git
+    ):
         module = _load_script("validate_documentation", tmp_path)
         assert ".github/README.md" in module.AUTHORITATIVE_DOCS
         (tmp_path / "README.md").write_text("# Root overview\n")
         github = tmp_path / ".github" / "README.md"
         github.parent.mkdir()
         github.write_text("[root](../README.md)\n")
+        docs_git("add", ".")
         assert module.validate_links((github,)) == []
         github.write_text("[root](README.md)\n[missing](../missing.md)\n")
         assert module.validate_links((github,)) == [
             f"{github.relative_to(tmp_path)}:2: missing ../missing.md"
         ]
 
-    def test_strict_flags_missing_authoritative_page(self, tmp_path, monkeypatch):
+    def test_strict_flags_missing_authoritative_page(
+        self, tmp_path, monkeypatch, docs_git
+    ):
         module = self._docs_module(
             tmp_path,
             {
@@ -132,6 +138,7 @@ class TestValidateDocumentation:
                 "GEO-INFER-INTRA/docs/overview.md": "missing on disk\n",
             },
         )
+        docs_git("add", ".")
         (tmp_path / "GEO-INFER-INTRA/docs/overview.md").unlink()
         monkeypatch.setattr(sys, "argv", ["validate_documentation.py", "--strict"])
         assert module.main() == 1
@@ -148,12 +155,13 @@ class TestValidateDocumentation:
         )
         assert any("python 3.9+" in error for error in errors)
 
-    def test_conforming_hub_passes_strict(self, tmp_path, monkeypatch):
+    def test_conforming_hub_passes_strict(self, tmp_path, monkeypatch, docs_git):
         pages = {
             "GEO-INFER-INTRA/docs/index.md": "[hub](./index.md)\n",
             "GEO-INFER-INTRA/docs/overview.md": "[hub](./index.md)\n",
         }
         module = self._docs_module(tmp_path, pages)
+        docs_git("add", ".")
         monkeypatch.setattr(sys, "argv", ["validate_documentation.py", "--strict"])
         assert module.main() == 0
 
