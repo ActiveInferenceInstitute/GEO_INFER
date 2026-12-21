@@ -56,15 +56,17 @@ Model checks require finite outputs, declared shapes and dtypes, normalized prob
 `geo_infer_test.process.run_process` checks inherited launch tokens during
 execution and after exit. On Linux, `ps` can omit a live process's environment
 when the kernel denies access. While the launcher remains unreaped, the
-census also walks its descendants and checks those missing from the token
-listing. Only an exact token match authorizes retaining a descendant for
+census also walks its descendants. It skips a second environment read only
+for an inspected identity with the same PID and creation time. Only an
+exact token match authorizes retaining a descendant for
 cleanup. The walk cannot recover an unobserved process that has already
 detached from the tree and hidden its token.
 
 If the environment is unreadable, the census needs positive evidence of exit
 or a changed identity to dismiss the candidate. A live or unknown identity
 fails the attempt. Inspection shares the original deadline. Keep the failure
-phase and numeric kernel observations when reporting a denial. Omit command
+phase and initial numeric kernel observations in the saved diagnostics even
+if a subsequent identity or status check also fails. Omit command
 lines, process names, environment contents and raw process listings.
 `core_dumping` reports whether a dump was in progress. It cannot establish
 whether the kernel would permit one or explain the denial on its own.

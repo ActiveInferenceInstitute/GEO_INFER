@@ -215,14 +215,31 @@ def _shell_env() -> dict[str, str]:
     return env
 
 
-def _geo_execution_problems(execution: dict[str, object], python: Path) -> list[str]:
-    """Check the recorded consumer path before counting an interchange run."""
+def _geo_execution_problems(
+    execution: object, python: Path, revision: str, dirty: bool
+) -> list[str]:
+    """Bind the imported TEST package's receipt to the selected GEO checkout."""
+    if not isinstance(execution, dict):
+        return ["missing or invalid geo_execution"]
     problems = []
     if execution.get("custody_complete") is not True:
         problems.append("geo_execution.custody_complete is not true")
     # Two different installations can link to the same base Python executable.
     if execution.get("executable") != str(python):
         problems.append(f"geo_execution.executable does not match {python}")
+    if execution.get("revision") != revision:
+        problems.append("geo_execution.revision does not match the candidate")
+    lock = hashlib.sha256((REPO_ROOT / "uv.lock").read_bytes()).hexdigest()
+    if execution.get("lock_sha256") != lock:
+        problems.append("geo_execution.lock_sha256 does not match the checkout")
+    # The validator records a boolean. The imported package records Git's
+    # porcelain text and a separate inventory of changed source bytes.
+    status = execution.get("dirty")
+    hashes = execution.get("dirty_sha256")
+    if not isinstance(status, str) or bool(status) is not dirty:
+        problems.append("geo_execution.dirty is missing or disagrees with geo.dirty")
+    if not isinstance(hashes, dict) or (not dirty and hashes):
+        problems.append("geo_execution.dirty_sha256 is missing or inconsistent")
     return problems
 
 
@@ -371,7 +388,14 @@ def _gnn_interchange(args: argparse.Namespace) -> int:
         problems.append(
             f"geo revision {document['geo']['revision']} != candidate {expected_geo}"
         )
-    problems.extend(_geo_execution_problems(document["geo_execution"], geo_python))
+    problems.extend(
+        _geo_execution_problems(
+            document.get("geo_execution"),
+            geo_python,
+            expected_geo,
+            document["geo"]["dirty"],
+        )
+    )
     artifacts = document.get("artifacts") or {}
     if not artifacts:
         problems.append("receipt retains no artifact digests")

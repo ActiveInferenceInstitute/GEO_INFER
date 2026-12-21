@@ -71,7 +71,10 @@ the haversine can round to one while the distance is still short of half
 a circumference. The kernel also computes the haversine to the second
 point's antipode directly. It clamps both values to `[0, 1]` and uses
 `2 * atan2(sqrt(h), sqrt(complement))` to recover the central angle.
-Distance joins compare that same distance with the inclusive threshold.
+Exact aliases at either pole and at longitudes +180° and −180° have zero
+separation. The kernel normalizes only those endpoints and leaves caller
+arrays unchanged. Distance joins compare the computed distance with the
+inclusive threshold without adding a tolerance.
 
 Euclidean inputs must have matching positive dimension counts and finite
 values. Output is float64. Unrepresentable nonfinite results raise an error.

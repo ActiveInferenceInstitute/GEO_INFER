@@ -1,8 +1,11 @@
 """Process ownership remains strict for live or uninspectable candidates."""
 
+import hashlib
+import json
 import os
 import subprocess
 import traceback
+from pathlib import Path
 from types import SimpleNamespace
 
 import psutil
@@ -769,6 +772,50 @@ def test_secondary_status_denial_keeps_the_initial_kernel_observation(monkeypatc
     assert child.calls.count("environ") == 1
 
 
+@pytest.mark.parametrize("phase", ["identity", "status"])
+def test_secondary_denial_retains_only_initial_facts_in_saved_diagnostics(
+    tmp_path, monkeypatch, phase
+):
+    from geo_infer_test import execution
+
+    initial = psutil.AccessDenied(4321, name="PRIVATE_NAME", msg="PRIVATE_INITIAL")
+    secondary = psutil.AccessDenied(4321, name="PRIVATE_TASK", msg="PRIVATE_LATER")
+    field = "running" if phase == "identity" else "status"
+    child = BoundaryProcess(environment=initial, **{field: secondary})
+    observations = []
+
+    def facts(pid):
+        observations.append(pid)
+        return "state=S flags=0x0"
+
+    def fail_target(command, **kwargs):
+        assert command == ["synthetic"]
+        census()._owned(child)
+
+    monkeypatch.setattr(module, "_kernel_denial_facts", facts)
+    monkeypatch.setattr(execution, "RESULTS_DIR", tmp_path)
+    monkeypatch.setattr(
+        execution, "runtime_receipt", lambda **kw: {"custody_complete": True}
+    )
+    monkeypatch.setattr(execution, "run_process", fail_target)
+    result = execution.run_command(["synthetic"], "secondary denial", 10)
+    path = Path(result.receipt)
+    receipt = json.loads(path.read_text(encoding="utf-8"))
+    log = path.with_name("stderr.log")
+    saved = log.read_text(encoding="utf-8")
+    assert result.status == receipt["status"] == "FAIL"
+    assert not result.success and receipt["success"] is False
+    assert (
+        receipt["artifacts"]["stderr.log"]
+        == hashlib.sha256(log.read_bytes()).hexdigest()
+    )
+    assert f"{phase} inspection denied" in saved
+    assert "state=S flags=0x0" in saved
+    assert "PRIVATE" not in saved + json.dumps(receipt)
+    assert observations == [child.pid]
+    assert child.calls.count("environ") == 1
+
+
 def linux_census(monkeypatch, child, *, listed=False):
     """Provide a live launcher and a Linux child independently of ps output."""
     owned = posix_boundary(monkeypatch, child)
@@ -827,6 +874,38 @@ def test_linux_ancestry_does_not_retry_a_listed_environment(monkeypatch):
     assert owned.processes == {4321: child}
 
 
+@pytest.mark.parametrize("first", ["gone", "reused", "same"])
+def test_linux_ancestry_deduplicates_inspected_identities(monkeypatch, first):
+    denied = psutil.AccessDenied(4321, name="PRIVATE_TASK")
+    child = BoundaryProcess(environment=denied)
+    listed = BoundaryProcess()
+    if first == "reused":
+        listed.create_time = lambda: 122.0
+    owned, launcher = linux_census(monkeypatch, child, listed=True)
+    observation_clock(monkeypatch)
+
+    def lookup(pid):
+        if pid == owned.pid:
+            return launcher
+        assert pid == child.pid == listed.pid
+        if first == "gone":
+            raise psutil.NoSuchProcess(pid)
+        return listed
+
+    monkeypatch.setattr(owned.psutil, "Process", lookup)
+    if first == "same":
+        owned.refresh(timeout=1)
+        assert "environ" not in child.calls
+    else:
+        with pytest.raises(psutil.AccessDenied) as caught:
+            owned.refresh(timeout=1)
+        assert caught.value is denied
+        assert "PRIVATE" not in str(denied)
+        assert child.calls.count("environ") == 1
+    assert listed.calls.count("environ") == (0 if first == "gone" else 1)
+    assert owned.processes == {}
+
+
 @pytest.mark.parametrize("when", ["before", "during"])
 def test_linux_ancestry_never_follows_a_reaped_launcher(monkeypatch, when):
     child = BoundaryProcess(environment=AssertionError("foreign identity"))
@@ -854,6 +933,31 @@ def test_linux_ancestry_ignores_exited_or_reused_child_identity(monkeypatch):
     owned, _ = linux_census(monkeypatch, child)
     owned.refresh(timeout=1)
     assert child.calls == ["is_running"]
+    assert owned.processes == {}
+
+
+def test_linux_ancestry_does_not_begin_a_late_walk(monkeypatch):
+    child = BoundaryProcess(environment=AssertionError("too late"))
+    owned, launcher = linux_census(monkeypatch, child)
+    now, _ = observation_clock(monkeypatch)
+    walks = []
+
+    def late_lookup(pid):
+        assert pid == owned.pid
+        now[0] += 2
+        return launcher
+
+    def record_walk(*, recursive):
+        walks.append(recursive)
+        return []
+
+    launcher.children = record_walk
+    monkeypatch.setattr(owned.psutil, "Process", late_lookup)
+    with pytest.raises(subprocess.TimeoutExpired) as caught:
+        owned.refresh(timeout=1)
+    assert caught.value.timeout == 1
+    assert walks == []
+    assert child.calls == []
     assert owned.processes == {}
 
 

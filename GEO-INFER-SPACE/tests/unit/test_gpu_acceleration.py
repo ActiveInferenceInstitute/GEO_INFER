@@ -127,6 +127,65 @@ def test_grouped_join_distinguishes_near_antipodes(chunk_size: int) -> None:
     assert result == ([(23, 7)], [], [4, 9])
 
 
+@pytest.mark.parametrize("chunk_size", [1, 2, 8])
+def test_join_keeps_near_antipode_cutoff_labels_distinct(chunk_size: int) -> None:
+    """Separate labels expose a false match 11 mm short of the antipode."""
+    result = gpu_spatial_join_by_distance(
+        [[0, 0]],
+        [[0, -180], [0, -179.9999999], [1e-6, -180], [1e-8, -180]],
+        max_distance_km=np.pi * 6371.0 - 0.00005,
+        label_offsets_a=[23],
+        label_offsets_b=[4, 6, 7, 9],
+        backend="cpu",
+        chunk_size=chunk_size,
+    )
+    assert result == ([(23, 7)], [], [4, 6, 9])
+
+
+@pytest.mark.parametrize("chunk_size", [1, 3])
+def test_exact_pole_and_dateline_aliases_join_at_tiny_cutoffs(chunk_size: int) -> None:
+    left = np.array([[90.0, 0.0], [0.0, 180.0]])
+    right = np.array([[90.0, 180.0], [0.0, -180.0]])
+    left.flags.writeable = right.flags.writeable = False
+    distances = pairwise_haversine_kernel(
+        left, right, backend="cpu", chunk_size=chunk_size
+    )
+    np.testing.assert_array_equal(distances.diagonal(), [0.0, 0.0])
+    assert gpu_spatial_join_by_distance(
+        left, right, max_distance_km=1e-13, backend="cpu", chunk_size=chunk_size
+    ) == ([(0, 0), (1, 1)], [], [])
+    np.testing.assert_array_equal(left[:, 1], [0.0, 180.0])
+    np.testing.assert_array_equal(right[:, 1], [180.0, -180.0])
+
+
+def test_positive_distances_preserve_the_inclusive_join_boundary() -> None:
+    left, right = [[0, 0]], [[0, 1e-14]]
+    cutoff = pairwise_haversine_kernel(left, right, backend="cpu")[0, 0]
+    assert cutoff == pytest.approx(np.deg2rad(1e-14) * 6371.0, abs=1e-25)
+    assert gpu_spatial_join_by_distance(left, right, cutoff, backend="cpu") == (
+        [(0, 0)],
+        [],
+        [],
+    )
+    assert gpu_spatial_join_by_distance(
+        left, right, np.nextafter(cutoff, 0.0), backend="cpu"
+    ) == ([], [0], [0])
+
+
+def test_polar_arcs_in_a_noncontiguous_partial_tile() -> None:
+    points = np.array([[90.0, 1, 0], [-90.0, 2, 0], [0.0, 3, 123]])[:, ::2]
+    assert not points.flags.c_contiguous
+    distances = pairwise_haversine_kernel(
+        points, [[-89.999999, 123]], backend="cpu", chunk_size=2
+    )
+    np.testing.assert_allclose(
+        distances[:, 0],
+        np.deg2rad([179.999999, 0.000001, 89.999999]) * 6371.0,
+        rtol=0,
+        atol=1e-10,
+    )
+
+
 def test_pairwise_haversine_kernel_requires_n2() -> None:
     with pytest.raises(ValueError):
         pairwise_haversine_kernel(np.array([37.0, -122.0]), np.array([[37.0, -122.0]]))

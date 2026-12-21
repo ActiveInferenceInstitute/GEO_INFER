@@ -849,7 +849,7 @@ design before running it.
     ".github/workflows": """
 ## CI Workflows
 
-- Ten tracked workflows cover repository validation, model contracts, formatting,
+- The workflows above cover repository validation, model contracts, formatting,
   import probes, companion releases, container profiles, and wheel releases.
 - Validate workflow syntax with `actionlint`; CI runs the `workflow-lint` job.
 - The manuscript job checks that `pandoc-crossref` was built for the installed
@@ -1136,9 +1136,11 @@ def module_readme_notes(path: Path, module: ModuleInfo | None) -> str:
   visualization-manifest assertions.
 - On Linux, `run_process` checks descendants of an unreaped launcher even
   when `ps` cannot see their environment. An unreadable live descendant
-  fails the [ownership check](TESTING.md#process-ownership).
+  fails the [ownership check](TESTING.md#process-ownership). The census
+  distinguishes reused process IDs by creation time.
 - The [gate](docs/gate.md) uses `UV_PROJECT_ENVIRONMENT` when set. The
-  paired GNN check verifies the GEO interpreter path in its receipt.
+  paired GNN check verifies the GEO interpreter path, revision, lock digest
+  and dirty state in its execution receipt.
 - `validate_test_contracts.py --strict` validates every module inventory,
   primary marker, forbidden pytest control, syntax tree, and behavior-test
   docstring.
@@ -1388,7 +1390,8 @@ to specify a model and update beliefs.
 
 Use `geo_infer_space.backends.gpu.pairwise_haversine_kernel` with
 `backend="cpu"` for float64 distances in kilometres without device discovery.
-It preserves small offsets near opposite points on the globe. See the
+It preserves small offsets near opposite points on the globe and returns
+zero for equivalent coordinates at a pole or the dateline. See the
 [distance and join contracts](docs/GPU_ACCELERATION.md#numerical-and-memory-contracts).
 
 ## Vector I/O Engines
@@ -1668,8 +1671,9 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
 - Preserve exact launch-token checks for retained processes. Exercise Linux
   ancestry, process identity, redaction and the original inspection deadline
   in `tests/unit/test_process_ownership_contracts.py`.
-- Keep `UV_PROJECT_ENVIRONMENT` consistent across sync and validation. Check
-  `geo_execution.executable` for each [GNN consumer](docs/gate.md#gnn-companion-conformance).
+- Keep `UV_PROJECT_ENVIRONMENT` consistent across sync and validation. Verify
+  each [GNN consumer](docs/gate.md#gnn-companion-conformance) against its
+  `geo_execution` interpreter, revision, lock digest and dirty inventory.
 - Missing dependencies, unavailable backends, warnings, skips, xfails, and
   empty selections are failures; do not hide them with warning filters or
   conditional pytest controls.
@@ -1816,8 +1820,9 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
 ## Distance checks
 
 - Run `tests/unit/test_gpu_acceleration.py` after changing the distance
-  kernels. Check meridian and equator arcs near antipodes and grouped joins
-  across tile boundaries. Record CPU and physical GPU results separately.
+  kernels. Check pole and dateline aliases, arcs near antipodes and joins
+  with unique and repeated labels across tile boundaries. Record CPU and
+  physical GPU results separately.
 
 ## Current Nested H3 Contracts
 
