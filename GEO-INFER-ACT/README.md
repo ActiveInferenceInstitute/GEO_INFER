@@ -90,6 +90,10 @@ current JAX in a separate wheel environment. Neither changes the default
 sampler. Explicitly request `backend="numpyro"` on the mapping interfaces.
 Only Bayeux accepts `transform_fn`. Sampler errors propagate.
 
+Both `backends` and `direct-backends` require PyTorch below 2.16 because
+Pyro 1.9.2 imports `torch.jit.script`. The smaller `numpyro` extra has no
+PyTorch requirement.
+
 For an independent CPU environment, start outside the workspace with
 one ACT wheel and one matching BAYES wheel from the same build in
 `$WHEELS`. The additional JAX requirement selects the modern path.
@@ -100,6 +104,7 @@ uv venv --python 3.12
 set -- "$WHEELS"/geo_infer_act-*.whl "$WHEELS"/geo_infer_bayes-*.whl
 uv pip install "${1}[direct-backends]" "$2" 'jax>=0.7'
 uv pip check
+uv run --no-project --python .venv/bin/python python -I -W error -c 'import pyro.distributions'
 ```
 
 The workspace resolves every extra together. Its shared lock and the

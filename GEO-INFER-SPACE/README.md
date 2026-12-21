@@ -67,6 +67,14 @@ alone cannot establish a posterior over hidden states. Continue to
 [SPACE and ACT](../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
 to specify a model and update beliefs.
 
+## Great-circle distances
+
+Use `geo_infer_space.backends.gpu.pairwise_haversine_kernel` with
+`backend="cpu"` for float64 distances in kilometres without device discovery.
+It preserves small offsets near opposite points on the globe and returns
+zero for equivalent coordinates at a pole or the dateline. See the
+[distance and join contracts](docs/GPU_ACCELERATION.md#numerical-and-memory-contracts).
+
 ## Vector I/O Engines
 
 - Standalone SPACE delegates native vector I/O to GeoPandas and its installed

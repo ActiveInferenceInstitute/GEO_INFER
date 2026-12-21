@@ -21,12 +21,12 @@ uv run --frozen python scripts/gate.py manuscript      # all three producer/rend
 uv run --frozen python scripts/gate.py all
 ```
 
-Every arm runs against the single locked workspace environment
-(`uv sync --all-packages --all-extras --all-groups`); no arm installs a second
-environment. `scripts/gate.py` puts `.venv/bin` first on `PATH`, so a bare
-`python` inside an arm command means the workspace interpreter, matching the
-interpreter CI selects with `actions/setup-python`. An arm stops at its first
-failing command and prints that command.
+Every arm runs against one locked GEO workspace. By default
+`scripts/gate.py` puts `.venv/bin` first on `PATH`. If you set
+`UV_PROJECT_ENVIRONMENT`, keep it set for both `uv sync` and the gate.
+Relative paths start at the workspace root. This lets two Python profiles
+share a checkout while each uses its own installed dependencies. An arm
+stops at its first failing command and prints that command.
 
 ## Arms
 
@@ -117,7 +117,7 @@ A hosted runner supplies things this host has or has not. These CI surfaces
 have no arm because they need a hosted-only dependency; they are listed so a
 green local gate is never read as a green CI:
 
-- `test` job coverage floors (`check_coverage_floor.py --base/--head`) need the
+- `validate` job coverage floors (`check_coverage_floor.py --base/--head`) need the
   event's base commit; the module-list measurement is a CI event artifact.
 - `build-smoke` builds and installs all wheels outside the checkout, with both
   interpreter legs.
@@ -155,7 +155,13 @@ The `gnn` arm mirrors the required fleet check, not a new contract:
   every receipt assertion the job used to inline: schema `1.0`, success, both
   exact revisions (GNN against the pin the reader reports, GEO against the
   event's candidate), both clean worktrees, complete execution custody, and
-  each retained artifact digest against its bytes. Use a fresh `--output`
+  each retained artifact digest against its bytes. The arm launches the GEO
+  consumer with the selected workspace Python and checks the interpreter
+  path recorded in `geo_execution.executable`. The imported TEST package must
+  report the same candidate revision, raw `uv.lock` digest and dirty state as
+  the selected checkout. A clean run must have an empty changed-file inventory.
+  Two environments can use the same base Python and install different packages.
+  Use a fresh `--output`
   path. The validator refuses an existing receipt or its sibling
   `<receipt-stem>-artifacts` directory. Choose a new path to retry an
   interrupted run with artifacts but no receipt.
@@ -186,8 +192,8 @@ uv run --frozen python scripts/gate.py gnn
 It runs the shared reader against the pin, the pointer and every `*.gnn.md`,
 then verifies the checkout revision, the receipt's success flag, both recorded
 revisions, execution custody, every retained artifact digest, and a clean
-worktree pair. `--allow-dirty` records a non-publication run instead of failing
-on a dirty tree.
+worktree pair. `--allow-dirty` permits a non-publication run on a dirty tree.
+The two GEO records must still agree.
 
 This repository's workflows use `astral-sh/setup-uv` directly; they do not use
 the shared `ActiveInferenceInstitute/.github/.github/actions/setup-python-uv`

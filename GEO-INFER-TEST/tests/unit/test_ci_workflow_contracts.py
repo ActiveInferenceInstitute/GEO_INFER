@@ -279,6 +279,22 @@ def test_documentation_examples_have_a_persistent_ci_gate():
     assert "scripts/gate.py gates" in validate
 
 
+def test_manuscript_filter_matches_the_pinned_pandoc_build():
+    """Crossref releases 0.3.25 and 0.3.25a print the same filter version."""
+    steps = _load("ci.yml")["jobs"]["manuscript"]["steps"]
+    names = [step.get("name") for step in steps]
+    install = names.index("Install pinned pandoc and pandoc-crossref")
+    assert install < names.index("Render the manuscript and run root profiles")
+    script = steps[install]["run"]
+    assert "/3.11/pandoc-3.11-linux-amd64.tar.gz" in script
+    assert "/v0.3.25a/pandoc-crossref-Linux-X64.tar.xz" in script
+    digest = "7f8b7c5c91233db2dcb1145fa580a9ee8343695589bdb0ece8661490bc12a644"
+    assert f'{digest}  /tmp/pandoc-crossref.tar.xz" | sha256sum -c -' in script
+    assert "pandoc --version" in script and "pandoc-crossref --version" in script
+    guard = script.index("built with Pandoc v${pandoc_version},")
+    assert script.index("sudo tar -xJf") < guard < script.index("exit 1", guard)
+
+
 def test_manuscript_jobs_use_registered_root_profiles_and_receipts():
     """The render arm owns the render and both registered ROOT profiles."""
     steps = _load("ci.yml")["jobs"]["manuscript"]["steps"]

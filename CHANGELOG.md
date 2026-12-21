@@ -174,6 +174,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- SPACE preserves small differences in great-circle distances near
+  antipodes. This also corrects distance joins near half a circumference.
+  Equivalent coordinates at either pole or across ±180° now have zero
+  separation even for very small join thresholds.
+- ACT's missing-package test now restores the original SPACE modules so
+  later tests in the same Python process can import and reload them.
+- Local gate commands honor the workspace selected by
+  `UV_PROJECT_ENVIRONMENT`. Paired GNN verification now checks which
+  GEO consumer interpreter ran and verifies its recorded revision,
+  lock digest and dirty state against the selected checkout.
+- The manuscript workflow now uses the cross-reference filter built for
+  Pandoc 3.11 and checks the build pairing before rendering.
+- ACT's `backends` and `direct-backends` extras now select PyTorch below
+  2.16. Pyro 1.9.2 needs `torch.jit.script` at import time, and PyTorch
+  2.16 removed it. The standalone `numpyro` extra is unchanged.
+- The Linux test runner checks descendants of an unreaped launcher when
+  `ps` omits their launch token. A live descendant with an unreadable
+  environment now fails the census. Reused process IDs are checked by
+  creation time within the original deadline. Cleanup still requires proof
+  of ownership. If an identity or status check also raises `AccessDenied`,
+  the saved diagnostic includes any initial kernel facts already observed.
 - Homeward documentation: `mathematical_framework.md` now gives the policy
   posterior with the habit prior, `q(π) = σ(ln E(π) − γ × G(π))`;
   `fep_lean_notation_bridge.md` says `fep-008` (argmin) and the softmax rows do

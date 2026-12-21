@@ -142,6 +142,14 @@ def _validated_points(points: Any, name: str) -> npt.NDArray[np.float64]:
         raise ValueError(
             f"{name} latitude/longitude must be within [-90, 90]/[-180, 180]"
         )
+    # Give exact coordinate aliases identical inputs to the trigonometry.
+    # A distance tolerance here would merge genuinely distinct nearby points.
+    poles = np.abs(arr[:, 0]) == 90
+    dateline = arr[:, 1] == 180
+    if poles.any() or dateline.any():
+        arr = arr.copy()
+        arr[dateline, 1] = -180
+        arr[poles, 1] = 0
     return arr
 
 
@@ -178,13 +186,18 @@ def _numeric_block(backend: _ArrayBackend, a: Any, b: Any, radius: float | None)
     else:
         a = a * (np.pi / 180.0)
         b = b * (np.pi / 180.0)
-        dlat = a[:, None, 0] - b[None, :, 0]
-        dlon = a[:, None, 1] - b[None, :, 1]
-        h = (
-            xp.sin(dlat / 2) ** 2
-            + xp.cos(a[:, None, 0]) * xp.cos(b[None, :, 0]) * xp.sin(dlon / 2) ** 2
+        lat_a = a[:, None, 0]
+        lat_b = b[None, :, 0]
+        half_dlon = (a[:, None, 1] - b[None, :, 1]) / 2
+        weight = xp.cos(lat_a) * xp.cos(lat_b)
+        h = xp.sin((lat_a - lat_b) / 2) ** 2 + weight * xp.sin(half_dlon) ** 2
+        # Near antipodes h rounds to 1. Compute the complementary haversine
+        # directly from the antipode of b to preserve the remaining angle.
+        complement = xp.sin((lat_a + lat_b) / 2) ** 2 + weight * xp.cos(half_dlon) ** 2
+        angle = 2 * xp.arctan2(
+            xp.sqrt(xp.clip(h, 0.0, 1.0)), xp.sqrt(xp.clip(complement, 0.0, 1.0))
         )
-        result = (2 * xp.arcsin(xp.sqrt(xp.clip(h, 0.0, 1.0)))) * radius
+        result = angle * radius
     host = np.asarray(backend.to_host(result))
     if host.dtype != np.float64 or not np.isfinite(host).all():
         raise FloatingPointError("distance kernel did not return finite float64 values")

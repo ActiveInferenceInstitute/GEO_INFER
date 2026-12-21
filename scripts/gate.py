@@ -8,11 +8,10 @@ contract tests in ``GEO-INFER-TEST/tests/unit/test_gate_contracts.py`` fail when
 a workflow step stops calling an arm, when an inline copy of a gate command
 reappears, or when an arm loses a command a workflow contract pins.
 
-Arms run against the single locked workspace ``.venv`` (``uv sync
---all-packages --all-extras --all-groups``); an arm never creates a second
-environment. ``.venv/bin`` is prepended to ``PATH`` so a bare ``python`` in a
-command means the workspace interpreter, matching the interpreter CI selects
-with ``actions/setup-python``.
+Arms use the locked workspace selected by ``UV_PROJECT_ENVIRONMENT`` or
+``.venv`` by default. Run ``uv sync --all-packages --all-extras --all-groups``
+first. A bare ``python`` in an arm uses that same environment. The GNN
+exporter has its own locked interpreter.
 
 Usage:
     uv run --frozen python scripts/gate.py --list
@@ -202,12 +201,46 @@ GROUPS: dict[str, tuple[str, ...]] = {
 LEAVES = GROUPS["all"]
 
 
+def _workspace_python() -> Path:
+    """Follow uv's workspace-relative environment choice, keeping venv symlinks."""
+    root = REPO_ROOT / (os.environ.get("UV_PROJECT_ENVIRONMENT") or ".venv")
+    return root / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
 def _shell_env() -> dict[str, str]:
     env = dict(os.environ)
-    venv_bin = str(REPO_ROOT / ".venv" / "bin")
+    venv_bin = str(_workspace_python().parent)
     env["PATH"] = venv_bin + os.pathsep + env.get("PATH", "")
     env.pop("VIRTUAL_ENV", None)
     return env
+
+
+def _geo_execution_problems(
+    execution: object, python: Path, revision: str, dirty: bool
+) -> list[str]:
+    """Bind the imported TEST package's receipt to the selected GEO checkout."""
+    if not isinstance(execution, dict):
+        return ["missing or invalid geo_execution"]
+    problems = []
+    if execution.get("custody_complete") is not True:
+        problems.append("geo_execution.custody_complete is not true")
+    # Two different installations can link to the same base Python executable.
+    if execution.get("executable") != str(python):
+        problems.append(f"geo_execution.executable does not match {python}")
+    if execution.get("revision") != revision:
+        problems.append("geo_execution.revision does not match the candidate")
+    lock = hashlib.sha256((REPO_ROOT / "uv.lock").read_bytes()).hexdigest()
+    if execution.get("lock_sha256") != lock:
+        problems.append("geo_execution.lock_sha256 does not match the checkout")
+    # The validator records a boolean. The imported package records Git's
+    # porcelain text and a separate inventory of changed source bytes.
+    status = execution.get("dirty")
+    hashes = execution.get("dirty_sha256")
+    if not isinstance(status, str) or bool(status) is not dirty:
+        problems.append("geo_execution.dirty is missing or disagrees with geo.dirty")
+    if not isinstance(hashes, dict) or (not dirty and hashes):
+        problems.append("geo_execution.dirty_sha256 is missing or inconsistent")
+    return problems
 
 
 def _reader_pin(gnn_python: Path) -> dict[str, object]:
@@ -306,15 +339,24 @@ def _gnn_interchange(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
-    command = (
-        "python GEO-INFER-TEST/validate_gnn_interchange.py"
-        f" --gnn-repo '{gnn_repo}' --gnn-python '{gnn_python}'"
-        f" --output '{receipt}'"
-    )
+    geo_python = _workspace_python()
+    if not geo_python.is_file() or not os.access(geo_python, os.X_OK):
+        print(
+            f"gate gnn: no executable GEO interpreter at {geo_python}", file=sys.stderr
+        )
+        return 2
+    command = [
+        str(geo_python),
+        "GEO-INFER-TEST/validate_gnn_interchange.py",
+        "--gnn-repo",
+        str(gnn_repo),
+        "--gnn-python",
+        str(gnn_python),
+        "--output",
+        str(receipt),
+    ]
     started = time.monotonic()
-    result = subprocess.run(
-        command, shell=True, cwd=REPO_ROOT, env=_shell_env(), executable="/bin/bash"
-    )
+    result = subprocess.run(command, cwd=REPO_ROOT, env=_shell_env())
     elapsed = time.monotonic() - started
     print(
         f"[gate] gnn command=1/1 seconds={elapsed:.2f} status={'ok' if result.returncode == 0 else 'failed'}"
@@ -346,8 +388,14 @@ def _gnn_interchange(args: argparse.Namespace) -> int:
         problems.append(
             f"geo revision {document['geo']['revision']} != candidate {expected_geo}"
         )
-    if document["geo_execution"].get("custody_complete") is not True:
-        problems.append("geo_execution.custody_complete is not true")
+    problems.extend(
+        _geo_execution_problems(
+            document.get("geo_execution"),
+            geo_python,
+            expected_geo,
+            document["geo"]["dirty"],
+        )
+    )
     artifacts = document.get("artifacts") or {}
     if not artifacts:
         problems.append("receipt retains no artifact digests")
