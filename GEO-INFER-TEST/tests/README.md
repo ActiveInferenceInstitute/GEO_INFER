@@ -12,6 +12,7 @@ Tests workspace within `GEO-INFER-TEST`.
 ## Public Interface
 
 - `conftest.py:PerformanceMonitor` (class)
+- `conftest.py:docs_git` (function)
 - `conftest.py:test_data_dir` (function)
 - `conftest.py:sample_geojson` (function)
 - `conftest.py:sample_h3_indices` (function)

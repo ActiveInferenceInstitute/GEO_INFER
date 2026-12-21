@@ -13,6 +13,59 @@ from geo_infer_test.documentation_contracts import (
 )
 
 
+def test_public_links_require_tracked_destinations(tmp_path, monkeypatch, docs_git):
+    """A populated output directory must not make a public link pass."""
+    script = Path(__file__).resolve().parents[2] / "validate_documentation.py"
+    spec = importlib.util.spec_from_file_location("public_docs_gate", script)
+    assert spec and spec.loader
+    validator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(validator)
+    monkeypatch.setattr(validator, "REPO_ROOT", tmp_path)
+
+    root = tmp_path / "README.md"
+    root.write_text("[Authoring](docs/manuscript/)\n")
+    guide = tmp_path / "docs/manuscript/README.md"
+    guide.parent.mkdir(parents=True)
+    producer = guide.parent / "generate_research_artifacts.py"
+    producer.write_text("# tracked producer\n")
+    guide.write_text("[Produce](generate_research_artifacts.py#main)\n")
+    image = tmp_path / "output/figures/graphical_abstract.png"
+    image.parent.mkdir(parents=True)
+    image.write_bytes(b"generated")
+    target = "../../output/figures/graphical_abstract.png"
+    (guide.parent / "00_abstract.md").write_text(f"![Plate]({target})\n")
+    docs_git("add", "README.md", "docs")
+    assert validator.validate_links((root,)) == []
+
+    docs_git("rm", "--cached", "--", producer.relative_to(tmp_path))
+    assert producer.is_file()
+    assert validator.validate_links((root,)) == [
+        "docs/manuscript/README.md:1: untracked generate_research_artifacts.py"
+    ]
+    docs_git("add", "docs")
+    assert validator.validate_links((root,)) == []
+
+    guide.write_text(f'[Plate][id]\n\n[id]: <{target}> "Figure"\n')
+    assert validator.validate_links((root,)) == [
+        f"docs/manuscript/README.md:3: untracked {target}"
+    ]
+    guide.write_text(f"~~~markdown\n![Plate]({target})\n~~~\n`[file]({target})`\n")
+    assert validator.validate_links((root,)) == []
+
+    sidecar = tmp_path / ".aii/README.md"
+    sidecar.parent.mkdir()
+    sidecar.write_text(
+        '[![Badge](https://example.org/badge)](../draft%20(v1).md "Draft")\n'
+    )
+    (tmp_path / "draft (v1).md").write_text("Draft\n")
+    docs_git("add", ".aii")
+    assert validator.validate_links((root,)) == [
+        ".aii/README.md:1: untracked ../draft%20(v1).md"
+    ]
+    docs_git("add", "draft (v1).md")
+    assert validator.validate_links((root,)) == []
+
+
 def seed_catalog(root, text):
     """Create a two-file owning module with independently known inventory."""
     module = root / "GEO-INFER-SPACE"

@@ -1144,8 +1144,10 @@ def module_readme_notes(path: Path, module: ModuleInfo | None) -> str:
 - `validate_test_contracts.py --strict` validates every module inventory,
   primary marker, forbidden pytest control, syntax tree, and behavior-test
   docstring.
-- `validate_documentation.py --strict` validates the maintained documentation
-  hub's relative links and rejects known stale current-state claims.
+- `validate_documentation.py --strict` checks the documentation hub and public
+  guides against the Git index and rejects stale current-state claims.
+  The [manuscript-render gate](docs/gate.md) follows figure links from the
+  resolved sections, combined Markdown and TeX to the registered PNG bytes.
 - After a wheel upload, `validate_wheel_receipt.py --release-assets` reads the
   selected release's asset pages from `gh api --paginate --slurp` on stdin.
   Every wheel name and uploaded SHA-256 digest must match the verified local
@@ -1683,8 +1685,10 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
 - Keep `validate_test_contracts.py`, `validate_model_contracts.py`, and
   `run_model_audit.py` synchronized with the documented commands and output
   schemas.
-- Keep `validate_documentation.py` synchronized with the maintained
-  authoritative documentation paths when the hub moves.
+- Keep public guidance linked to tracked files or directories. Run the
+  `docs` gate after changes to the hub or authoring guides. Keep scientific
+  figure links in their source layout and run `manuscript-render` after
+  generation and convergence. Withhold PNGs only in test copies.
 """
     if module.name == "GEO-INFER-ACT":
         return """
