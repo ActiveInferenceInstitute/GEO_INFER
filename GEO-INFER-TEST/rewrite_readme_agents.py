@@ -849,9 +849,11 @@ design before running it.
     ".github/workflows": """
 ## CI Workflows
 
-- Ten tracked workflows cover repository validation, model contracts, formatting,
+- The workflows above cover repository validation, model contracts, formatting,
   import probes, companion releases, container profiles, and wheel releases.
 - Validate workflow syntax with `actionlint`; CI runs the `workflow-lint` job.
+- The manuscript job checks that `pandoc-crossref` was built for the installed
+  Pandoc version before it renders the PDF.
 - Do not add a workflow that weakens the strict repository, test, model, or
   source-hygiene gates.
 """,
@@ -1072,6 +1074,9 @@ services separately before using the optional streaming tools.
   or source-hygiene gates.
 - Keep action pins on stable releases and update `.github/dependabot.yml` when the
   pinned action set changes.
+- When updating the manuscript tools, verify both archive digests and the
+  Pandoc build reported by `pandoc-crossref --version`. Different builds may
+  report the same filter version.
 """,
     "GEO-INFER-PLACE/src/geo_infer_place/locations/cascadia/config": """
 ## Capture Preservation
@@ -1129,6 +1134,13 @@ def module_readme_notes(path: Path, module: ModuleInfo | None) -> str:
 - `src/geo_infer_test/testing.py` exports deterministic RNG, local filesystem,
   HTTP, SQLite, and service fixtures plus finite/probability/matrix/model and
   visualization-manifest assertions.
+- On Linux, `run_process` checks descendants of an unreaped launcher even
+  when `ps` cannot see their environment. An unreadable live descendant
+  fails the [ownership check](TESTING.md#process-ownership). The census
+  distinguishes reused process IDs by creation time.
+- The [gate](docs/gate.md) uses `UV_PROJECT_ENVIRONMENT` when set. The
+  paired GNN check verifies the GEO interpreter path, revision, lock digest
+  and dirty state in its execution receipt.
 - `validate_test_contracts.py --strict` validates every module inventory,
   primary marker, forbidden pytest control, syntax tree, and behavior-test
   docstring.
@@ -1173,6 +1185,10 @@ current JAX in a separate wheel environment. Neither changes the default
 sampler. Explicitly request `backend="numpyro"` on the mapping interfaces.
 Only Bayeux accepts `transform_fn`. Sampler errors propagate.
 
+Both `backends` and `direct-backends` require PyTorch below 2.16 because
+Pyro 1.9.2 imports `torch.jit.script`. The smaller `numpyro` extra has no
+PyTorch requirement.
+
 For an independent CPU environment, start outside the workspace with
 one ACT wheel and one matching BAYES wheel from the same build in
 `$WHEELS`. The additional JAX requirement selects the modern path.
@@ -1183,6 +1199,7 @@ uv venv --python 3.12
 set -- "$WHEELS"/geo_infer_act-*.whl "$WHEELS"/geo_infer_bayes-*.whl
 uv pip install "${1}[direct-backends]" "$2" 'jax>=0.7'
 uv pip check
+uv run --no-project --python .venv/bin/python python -I -W error -c 'import pyro.distributions'
 ```
 
 The workspace resolves every extra together. Its shared lock and the
@@ -1368,6 +1385,14 @@ with each observation. Several points can map to one cell, and indexing
 alone cannot establish a posterior over hidden states. Continue to
 [SPACE and ACT](../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
 to specify a model and update beliefs.
+
+## Great-circle distances
+
+Use `geo_infer_space.backends.gpu.pairwise_haversine_kernel` with
+`backend="cpu"` for float64 distances in kilometres without device discovery.
+It preserves small offsets near opposite points on the globe and returns
+zero for equivalent coordinates at a pole or the dateline. See the
+[distance and join contracts](docs/GPU_ACCELERATION.md#numerical-and-memory-contracts).
 
 ## Vector I/O Engines
 
@@ -1643,6 +1668,12 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
 
 - Reuse `geo_infer_test.testing` fixtures and assertions for local boundaries,
   model contracts, and visualization artifacts.
+- Preserve exact launch-token checks for retained processes. Exercise Linux
+  ancestry, process identity, redaction and the original inspection deadline
+  in `tests/unit/test_process_ownership_contracts.py`.
+- Keep `UV_PROJECT_ENVIRONMENT` consistent across sync and validation. Verify
+  each [GNN consumer](docs/gate.md#gnn-companion-conformance) against its
+  `geo_execution` interpreter, revision, lock digest and dirty inventory.
 - Missing dependencies, unavailable backends, warnings, skips, xfails, and
   empty selections are failures; do not hide them with warning filters or
   conditional pytest controls.
@@ -1680,6 +1711,10 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
   sampler requirements in `numpyro`. Check a separate modern JAX wheel
   installation without Bayeux. Keep the release profiles and workspace
   all-extras sync intact.
+- Before relaxing the PyTorch bound in either backend extra, verify a fresh
+  wheel install with the cold Pyro density and gradient check in
+  `tests/integration/test_integration.py`. Dependency resolution alone can
+  accept a Pyro release that fails at import.
 
 ## Current H3 Contracts
 
@@ -1781,6 +1816,13 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
   by one backend. Run `tests/unit/test_vector_engine_roundtrips.py` after edits.
 - Default GeoJSON `VectorReader` uses standard-library parsing and accepts
   GeoDataFrame construction options; explicit engine requests use GeoPandas.
+
+## Distance checks
+
+- Run `tests/unit/test_gpu_acceleration.py` after changing the distance
+  kernels. Check pole and dateline aliases, arcs near antipodes and joins
+  with unique and repeated labels across tile boundaries. Record CPU and
+  physical GPU results separately.
 
 ## Current Nested H3 Contracts
 

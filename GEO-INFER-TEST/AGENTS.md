@@ -85,6 +85,12 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module TEST
 
 - Reuse `geo_infer_test.testing` fixtures and assertions for local boundaries,
   model contracts, and visualization artifacts.
+- Preserve exact launch-token checks for retained processes. Exercise Linux
+  ancestry, process identity, redaction and the original inspection deadline
+  in `tests/unit/test_process_ownership_contracts.py`.
+- Keep `UV_PROJECT_ENVIRONMENT` consistent across sync and validation. Verify
+  each [GNN consumer](docs/gate.md#gnn-companion-conformance) against its
+  `geo_execution` interpreter, revision, lock digest and dirty inventory.
 - Missing dependencies, unavailable backends, warnings, skips, xfails, and
   empty selections are failures; do not hide them with warning filters or
   conditional pytest controls.

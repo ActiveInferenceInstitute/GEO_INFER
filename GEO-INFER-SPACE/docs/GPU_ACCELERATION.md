@@ -66,10 +66,18 @@ require hardware verification. No speedup is promised.
 Geographic inputs are `(N, 2)` arrays of `(latitude, longitude)` degrees. Values
 must be finite, latitude must be in `[-90, 90]`, and longitude in `[-180, 180]`.
 An empty geographic list is accepted. Earth radii and join thresholds must be
-finite and strictly positive. The haversine intermediate is clamped to `[0, 1]`
-to prevent roundoff near antipodes from producing NaN. Euclidean inputs must
-have matching positive dimension counts and finite values. Output is float64;
-unrepresentable nonfinite results raise instead of returning misleading values.
+finite and strictly positive. For points near opposite ends of a diameter,
+the haversine can round to one while the distance is still short of half
+a circumference. The kernel also computes the haversine to the second
+point's antipode directly. It clamps both values to `[0, 1]` and uses
+`2 * atan2(sqrt(h), sqrt(complement))` to recover the central angle.
+Exact aliases at either pole and at longitudes +180° and −180° have zero
+separation. The kernel normalizes only those endpoints and leaves caller
+arrays unchanged. Distance joins compare the computed distance with the
+inclusive threshold without adding a tolerance.
+
+Euclidean inputs must have matching positive dimension counts and finite
+values. Output is float64. Unrepresentable nonfinite results raise an error.
 
 `chunk_size` is a positive integer (default 1024), bounding the number of points
 from either input in a tile. Matrix APIs necessarily retain the `(N, M)` result,

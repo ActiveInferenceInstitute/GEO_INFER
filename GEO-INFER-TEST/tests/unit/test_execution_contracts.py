@@ -1418,12 +1418,15 @@ def test_environment_census_failure_does_not_expose_internal_listing(
 
 
 def test_running_census_frequency_is_bounded(tmp_path, monkeypatch):
-    """A real running child cannot trigger a native census every 50 ms."""
+    """Each bounded scan must know whether the real launcher was reaped."""
     import geo_infer_test.process as process_module
 
     scans = []
+    returncodes = []
 
     def measured_scan(self, *, timeout):
+        assert self.primary.pid == self.pid
+        returncodes.append(self.primary.returncode)
         scans.append(time.monotonic())
 
     monkeypatch.setattr(process_module._DescendantCensus, "refresh", measured_scan)
@@ -1434,6 +1437,7 @@ def test_running_census_frequency_is_bounded(tmp_path, monkeypatch):
     )
     assert completed.stdout == "complete\n" and completed.returncode == 0
     assert len(scans) >= 2
+    assert returncodes == [None] * (len(scans) - 1) + [0]
     # Completion gets an immediate final scan; every running scan waits.
     assert all(right - left >= 0.20 for left, right in zip(scans, scans[1:-1]))
 

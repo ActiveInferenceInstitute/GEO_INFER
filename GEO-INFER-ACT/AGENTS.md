@@ -62,6 +62,10 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
   sampler requirements in `numpyro`. Check a separate modern JAX wheel
   installation without Bayeux. Keep the release profiles and workspace
   all-extras sync intact.
+- Before relaxing the PyTorch bound in either backend extra, verify a fresh
+  wheel install with the cold Pyro density and gradient check in
+  `tests/integration/test_integration.py`. Dependency resolution alone can
+  accept a Pyro release that fails at import.
 
 ## Current H3 Contracts
 

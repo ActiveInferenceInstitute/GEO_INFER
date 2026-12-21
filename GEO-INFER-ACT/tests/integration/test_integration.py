@@ -63,6 +63,15 @@ class TestModernToolsIntegration(unittest.TestCase):
         self.assertIsInstance(tools, dict)
         self.assertIn("pymdp", tools)  # Assume at least one is checked
 
+    def test_missing_pyro_directs_callers_to_the_compatible_extras(self):
+        """A bare Pyro installation can resolve an incompatible Torch."""
+        self.integration.available_tools["pyro"] = False
+        with self.assertRaises(RuntimeError) as caught:
+            self.integration.create_pyro_model("", "", {})
+        self.assertIn("geo-infer-act[direct-backends]", str(caught.exception))
+        self.assertIn("geo-infer-act[backends]", str(caught.exception))
+        self.assertNotIn("pip install pyro-ppl", str(caught.exception))
+
     # Add conditional tests for each integration method
     def test_create_pymdp_agent(self):
         """Test pymdp integration if available."""

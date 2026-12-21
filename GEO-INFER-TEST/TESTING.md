@@ -51,6 +51,31 @@ Model checks require finite outputs, declared shapes and dtypes, normalized prob
 
 `run_model_audit.py` writes `model_contracts.json`, `statistics.json`, `model_audit.png`, and `manifest.json` beneath `.geo-infer-test-results/model-audit/`. The manifest records schema version, finite statistics, byte counts, SHA-256 hashes, and a deterministic manifest hash. The shared `assert_visualization_manifest` helper verifies every sidecar.
 
+## Process ownership
+
+`geo_infer_test.process.run_process` checks inherited launch tokens during
+execution and after exit. On Linux, `ps` can omit a live process's environment
+when the kernel denies access. While the launcher remains unreaped, the
+census also walks its descendants. It skips a second environment read only
+for an inspected identity with the same PID and creation time. Only an
+exact token match authorizes retaining a descendant for
+cleanup. The walk cannot recover an unobserved process that has already
+detached from the tree and hidden its token.
+
+If the environment is unreadable, the census needs positive evidence of exit
+or a changed identity to dismiss the candidate. A live or unknown identity
+fails the attempt. Inspection shares the original deadline. An environment
+denial at the deadline remains fatal without further probes. If an identity
+or status check also raises `AccessDenied`, saved diagnostics retain that
+phase and any initial numeric kernel facts already observed. Other inspection
+errors propagate with their original exception context. Omit command lines,
+process names, environment contents and raw process listings.
+`core_dumping` reports whether a dump was in progress. It cannot establish
+whether the kernel would permit one or explain the denial on its own.
+
+Run `uv run --frozen python -m pytest GEO-INFER-TEST/tests/unit/test_process_ownership_contracts.py`
+for the ownership and redaction checks.
+
 ## Failure triage
 
 - Contract failure: run `uv run python GEO-INFER-TEST/validate_test_contracts.py --strict` and fix the reported source file.

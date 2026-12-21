@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import signal
 import subprocess
+import sys
 import time
 import threading
 import uuid
@@ -43,25 +44,40 @@ class ProcessCensusError(subprocess.SubprocessError):
     """Ownership inspection failed independently of the target deadline."""
 
 
-def _annotate_ownership_denial(error: Any, *, pid: int, phase: str) -> None:
+def _annotate_ownership_denial(
+    error: Any, *, pid: int, phase: str, relation: str = "Owned"
+) -> None:
     """Retain failure type and identity without process names or environment."""
     error.name = None
-    error.msg = f"Owned PID {pid}: {phase} inspection denied"
+    error.msg = f"{relation} PID {pid}: {phase} inspection denied"
+
+
+def _stat_state_flags(text: str) -> tuple[str, int] | None:
+    """Read state and unsigned kernel flags without retaining the task name."""
+    # comm is caller-controlled and may contain ")" or spaces; the last ")"
+    # ends it. The remaining fields start at state (3); flags is field 9.
+    prefix, delimiter, rest = text.rpartition(")")
+    fields = rest.split()
+    if (
+        not delimiter
+        or not rest.startswith(" ")
+        or not re.match(r"[0-9]+ \(", prefix)
+        or len(fields) < 7
+        or not re.fullmatch(r"[RSDZTtXxKWPI]", fields[0])
+        or not all(re.fullmatch(r"-?[0-9]+", field) for field in fields[1:6])
+        or not re.fullmatch(r"[0-9]{1,10}", fields[6])
+    ):
+        return None
+    flags = int(fields[6])
+    if flags >= 1 << 32:
+        return None
+    return fields[0], flags
 
 
 def _stat_reports_exiting(text: str) -> bool | None:
     """Return PF_EXITING from one /proc/<pid>/stat line, or None if unparseable."""
-    # comm is caller-controlled and may contain ")" or spaces; the last ")"
-    # ends it. The remaining fields start at state (3); flags is field 9.
-    _, delimiter, rest = text.rpartition(")")
-    fields = rest.split()
-    if not delimiter or len(fields) < 7:
-        return None
-    try:
-        flags = int(fields[6])
-    except ValueError:
-        return None
-    return bool(flags & _PF_EXITING)
+    state_flags = _stat_state_flags(text)
+    return None if state_flags is None else bool(state_flags[1] & _PF_EXITING)
 
 
 def _kernel_exiting(pid: int) -> bool | None:
@@ -75,7 +91,19 @@ def _kernel_exiting(pid: int) -> bool | None:
         text = (_PROCFS / str(pid) / "stat").read_text(encoding="latin-1")
     except OSError:
         return None
-    return _stat_reports_exiting(text)
+    return _stat_reports_exiting(text) if text.startswith(f"{pid} (") else None
+
+
+def _credential_match(field: str, expected: int | None) -> str:
+    """Require all four real, effective, saved and filesystem credentials."""
+    values = field.split()
+    if (
+        expected is None
+        or len(values) != 4
+        or not all(value.isascii() and value.isdecimal() for value in values)
+    ):
+        return "unavailable"
+    return str(all(value == str(expected) for value in values))
 
 
 def _kernel_denial_facts(
@@ -102,9 +130,10 @@ def _kernel_denial_facts(
         status = (task / "status").read_text(encoding="latin-1")
     except OSError:
         return None
-    fields = stat.rpartition(")")[2].split()
-    if len(fields) < 7 or not fields[6].isdigit():
+    state_flags = _stat_state_flags(stat)
+    if state_flags is None or not stat.startswith(f"{pid} ("):
         return None
+    state, flags = state_flags
     lines = dict(line.split(":", 1) for line in status.splitlines() if ":" in line)
     try:
         owner = os.stat(task / "environ").st_uid
@@ -112,22 +141,17 @@ def _kernel_denial_facts(
         owner_fact = "unavailable"
     else:
         owner_fact = "self" if owner == uid else str(owner)
-    uids = lines.get("Uid", "").split()
-    gids = lines.get("Gid", "").split()
-    gid_match = (
-        str(all(value == str(gid) for value in gids))
-        if gid is not None
-        and len(gids) == 4
-        and all(value.isdecimal() for value in gids)
-        else "unavailable"
-    )
     facts = [
-        f"state={fields[0]}",
-        f"flags={int(fields[6]):#x}",
+        f"state={state}",
+        f"flags={flags:#x}",
         f"environ_owner={owner_fact}",
-        f"uid_match={bool(uids) and all(value == str(uid) for value in uids)}",
-        f"gid_match={gid_match}",
+        f"uid_match={_credential_match(lines.get('Uid', ''), uid)}",
+        f"gid_match={_credential_match(lines.get('Gid', ''), gid)}",
     ]
+    # CoreDumping describes an active core dump, not whether one is allowed.
+    dumping = lines.get("CoreDumping", "").strip()
+    if dumping in {"0", "1"}:
+        facts.append(f"core_dumping={dumping}")
     for key, label in (
         ("Threads", "threads"),
         ("NoNewPrivs", "no_new_privs"),
@@ -152,6 +176,11 @@ def _kernel_denial_facts(
     return " ".join(facts)
 
 
+def _check_census_deadline(deadline: float, timeout: float) -> None:
+    if time.monotonic() >= deadline:
+        raise subprocess.TimeoutExpired("owned process census", timeout)
+
+
 class _DescendantCensus:
     """Retain launch-token ownership and identities across orphaning.
 
@@ -167,11 +196,14 @@ class _DescendantCensus:
 
         self.psutil = psutil
         self.pid = pid
+        self.primary: subprocess.Popen[str] | None = None
         self.token = token
         self.processes: dict[int, Any] = {}
         self.lock = threading.RLock()
 
-    def _owned(self, process: Any, *, deadline: float | None = None) -> bool:
+    def _owned(
+        self, process: Any, *, deadline: float | None = None, relation: str = "Owned"
+    ) -> bool:
         try:
             return self.token in process.environ().get(_OWNERSHIP_ENV, "").split(":")
         except self.psutil.NoSuchProcess:
@@ -179,10 +211,18 @@ class _DescendantCensus:
         except self.psutil.AccessDenied as error:
             # A later identity/status failure retains this exception as its
             # context. Sanitize it before those inspections can raise.
-            _annotate_ownership_denial(error, pid=process.pid, phase="environment")
+            _annotate_ownership_denial(
+                error, pid=process.pid, phase="environment", relation=relation
+            )
+            # A denied read can itself consume the remaining census budget.
+            # Preserve that failure without starting a late diagnostic.
+            if deadline is not None and time.monotonic() >= deadline:
+                raise
             # Observe the denied state now: a short-lived task may be gone
             # by the time the bounded observation below ends.
             facts = _kernel_denial_facts(process.pid)
+            if facts:
+                error.msg = f"{error.msg} ({facts})"
             # Linux can remove an exiting task's environment before marking
             # it as a zombie. Observe that same identity for at most 50 ms,
             # within the caller's existing census deadline. Only a positive
@@ -191,16 +231,20 @@ class _DescendantCensus:
             stop = (
                 min(deadline, time.monotonic() + _EXIT_OBSERVATION_SECONDS)
                 if deadline is not None
-                else time.monotonic()
+                else None
             )
-            while True:
+            while stop is None or time.monotonic() < stop:
                 phase = "identity"
                 try:
                     if not process.is_running():
                         return False
+                    if stop is not None and time.monotonic() >= stop:
+                        break
                     phase = "status"
                     if process.status() == self.psutil.STATUS_ZOMBIE:
                         return False
+                    if stop is not None and time.monotonic() >= stop:
+                        break
                     # Between exit_mm() and exit_notify() the environment is
                     # denied but the task is not yet a zombie; under load
                     # that window can outlast the observation budget.
@@ -210,16 +254,84 @@ class _DescendantCensus:
                     return False
                 except self.psutil.AccessDenied as inspection_error:
                     _annotate_ownership_denial(
-                        inspection_error, pid=process.pid, phase=phase
+                        inspection_error,
+                        pid=process.pid,
+                        phase=phase,
+                        relation=relation,
                     )
+                    # Command receipts retain only the final exception text.
+                    # Reuse the allowlisted observation, never the raw chain.
+                    if facts:
+                        inspection_error.msg += (
+                            f" (initial environment denial, {facts})"
+                        )
                     raise
+                if stop is None:
+                    break
                 remaining = stop - time.monotonic()
                 if remaining <= 0:
                     break
                 time.sleep(min(0.001, remaining))
-            if facts:
-                error.msg = f"{error.msg} ({facts})"
             raise
+
+    def _check_unlisted_descendants(
+        self, inspected: dict[int, float], *, deadline: float, timeout: float
+    ) -> None:
+        """Check Linux descendants whose environment was invisible to ps.
+
+        Parentage can nominate a candidate only while the launch identity is
+        known. Only a verified token can authorize retaining it for cleanup.
+        """
+        primary = self.primary
+        if sys.platform != "linux" or primary is None or primary.returncode is not None:
+            return
+        _check_census_deadline(deadline, timeout)
+        try:
+            launcher = self.psutil.Process(primary.pid)
+            # A concurrent cancellation could have reaped the launcher while
+            # we were binding its identity. Never follow a recycled PID.
+            if primary.returncode is not None:
+                return
+            _check_census_deadline(deadline, timeout)
+            descendants = launcher.children(recursive=True)
+            if primary.returncode is not None:
+                return
+        except self.psutil.NoSuchProcess:
+            return
+        except self.psutil.AccessDenied as error:
+            pid = error.pid or primary.pid
+            _annotate_ownership_denial(
+                error,
+                pid=pid,
+                phase="ancestry",
+                relation="Owned" if pid == primary.pid else "Descendant",
+            )
+            raise
+        for child in descendants:
+            _check_census_deadline(deadline, timeout)
+            try:
+                # A PID can be recycled between the listing and the walk.
+                # psutil caches creation time when binding a Linux identity.
+                previous = inspected.get(child.pid)
+                if previous is not None:
+                    if child.create_time() == previous:
+                        continue
+                    _check_census_deadline(deadline, timeout)
+                if not child.is_running():
+                    continue
+                if previous is None:
+                    _check_census_deadline(deadline, timeout)
+                    child.create_time()
+            except self.psutil.NoSuchProcess:
+                continue
+            except self.psutil.AccessDenied as error:
+                _annotate_ownership_denial(
+                    error, pid=child.pid, phase="identity", relation="Descendant"
+                )
+                raise
+            _check_census_deadline(deadline, timeout)
+            if self._owned(child, deadline=deadline, relation="Descendant"):
+                self.processes[child.pid] = child
 
     def refresh(self, *, timeout: float) -> None:
         if not math.isfinite(timeout) or timeout <= 0:
@@ -233,7 +345,7 @@ class _DescendantCensus:
                 raise subprocess.TimeoutExpired("owned process census", timeout)
             if os.name == "posix":
                 # One native scan avoids per-process environment reads for
-                # unrelated PIDs. Only matches receive identity verification.
+                # unrelated PIDs. Inspect matches and Linux descendants only.
                 # This synchronous observer must not become an owned target
                 # of an outer, nested census while its short-lived PID exits.
                 # Ordinary child launches retain the complete token chain.
@@ -261,43 +373,46 @@ class _DescendantCensus:
                             f"Owned process census exceeded its {min(_CENSUS_BUDGET_SECONDS, timeout):g}s inspection budget"
                         ) from exc
                     raise
-                if time.monotonic() >= deadline:
-                    raise subprocess.TimeoutExpired("owned process census", timeout)
+                _check_census_deadline(deadline, timeout)
                 candidates = []
                 pattern = re.compile(
                     r"(?:^|\s)" + _OWNERSHIP_ENV + r"=([0-9a-f:]+)(?:\s|$)"
                 )
                 for line in listing.stdout.splitlines():
-                    # Exact membership below remains the ownership boundary;
-                    # token-negative rows cannot contain an owned candidate.
+                    # ps can omit an unreadable environment. On Linux we
+                    # independently check descendants of a live launcher below.
                     if self.token not in line:
                         continue
                     match = pattern.search(line)
                     if match and self.token in match.group(1).split(":"):
                         candidates.append(int(line.split(None, 1)[0]))
                 del listing
+                inspected: dict[int, float] = {}
                 for pid in candidates:
-                    if time.monotonic() >= deadline:
-                        raise subprocess.TimeoutExpired("owned process census", timeout)
+                    _check_census_deadline(deadline, timeout)
                     if pid == self.pid:
                         continue
                     try:
                         try:
                             child = self.psutil.Process(pid)
-                            child.create_time()
+                            _check_census_deadline(deadline, timeout)
+                            created = child.create_time()
                         except self.psutil.AccessDenied as error:
                             _annotate_ownership_denial(error, pid=pid, phase="identity")
                             raise
+                        _check_census_deadline(deadline, timeout)
                         if self._owned(child, deadline=deadline):
                             self.processes[pid] = child
+                        inspected[pid] = created
                     except self.psutil.NoSuchProcess:
                         pass
-                if time.monotonic() >= deadline:
-                    raise subprocess.TimeoutExpired("owned process census", timeout)
+                self._check_unlisted_descendants(
+                    inspected, deadline=deadline, timeout=timeout
+                )
+                _check_census_deadline(deadline, timeout)
                 return
             for child in self.psutil.process_iter():
-                if time.monotonic() >= deadline:
-                    raise subprocess.TimeoutExpired("owned process census", timeout)
+                _check_census_deadline(deadline, timeout)
                 if child.pid == self.pid:
                     continue
                 try:
@@ -307,8 +422,7 @@ class _DescendantCensus:
                 except (self.psutil.NoSuchProcess, self.psutil.AccessDenied):
                     # System-owned processes cannot belong to this launch.
                     continue
-            if time.monotonic() >= deadline:
-                raise subprocess.TimeoutExpired("owned process census", timeout)
+            _check_census_deadline(deadline, timeout)
         finally:
             self.lock.release()
 
@@ -554,6 +668,7 @@ def run_process(
             start_new_session=os.name == "posix",
         )
         census.pid = process.pid
+        census.primary = process
         _ACTIVE_PROCESSES.add(process)
         _DESCENDANTS[process] = census
         process_lock = threading.RLock()
