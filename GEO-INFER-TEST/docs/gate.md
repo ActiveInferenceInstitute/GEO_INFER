@@ -21,12 +21,12 @@ uv run --frozen python scripts/gate.py manuscript      # all three producer/rend
 uv run --frozen python scripts/gate.py all
 ```
 
-Every arm runs against the single locked workspace environment
-(`uv sync --all-packages --all-extras --all-groups`); no arm installs a second
-environment. `scripts/gate.py` puts `.venv/bin` first on `PATH`, so a bare
-`python` inside an arm command means the workspace interpreter, matching the
-interpreter CI selects with `actions/setup-python`. An arm stops at its first
-failing command and prints that command.
+Every arm runs against one locked GEO workspace. By default
+`scripts/gate.py` puts `.venv/bin` first on `PATH`. If you set
+`UV_PROJECT_ENVIRONMENT`, keep it set for both `uv sync` and the gate.
+Relative paths start at the workspace root. This lets two Python profiles
+share a checkout while each uses its own installed dependencies. An arm
+stops at its first failing command and prints that command.
 
 ## Arms
 
@@ -155,7 +155,10 @@ The `gnn` arm mirrors the required fleet check, not a new contract:
   every receipt assertion the job used to inline: schema `1.0`, success, both
   exact revisions (GNN against the pin the reader reports, GEO against the
   event's candidate), both clean worktrees, complete execution custody, and
-  each retained artifact digest against its bytes. Use a fresh `--output`
+  each retained artifact digest against its bytes. The arm launches the GEO
+  consumer with the selected workspace Python and checks the interpreter
+  path recorded in `geo_execution.executable`. Two environments can use
+  the same base Python and install different packages. Use a fresh `--output`
   path. The validator refuses an existing receipt or its sibling
   `<receipt-stem>-artifacts` directory. Choose a new path to retry an
   interrupted run with artifacts but no receipt.

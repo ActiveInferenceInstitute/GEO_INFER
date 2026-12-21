@@ -123,6 +123,8 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module TEST
 - On Linux, `run_process` checks descendants of an unreaped launcher even
   when `ps` cannot see their environment. An unreadable live descendant
   fails the [ownership check](TESTING.md#process-ownership).
+- The [gate](docs/gate.md) uses `UV_PROJECT_ENVIRONMENT` when set. The
+  paired GNN check verifies the GEO interpreter path in its receipt.
 - `validate_test_contracts.py --strict` validates every module inventory,
   primary marker, forbidden pytest control, syntax tree, and behavior-test
   docstring.
