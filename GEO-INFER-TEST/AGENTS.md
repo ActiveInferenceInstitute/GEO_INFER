@@ -100,8 +100,10 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module TEST
 - Keep `validate_test_contracts.py`, `validate_model_contracts.py`, and
   `run_model_audit.py` synchronized with the documented commands and output
   schemas.
-- Keep `validate_documentation.py` synchronized with the maintained
-  authoritative documentation paths when the hub moves.
+- Keep public guidance linked to tracked files or directories. Run the
+  `docs` gate after changes to the hub or authoring guides. Keep scientific
+  figure links in their source layout and run `manuscript-render` after
+  generation and convergence. Withhold PNGs only in test copies.
 
 ## Integration Notes
 
