@@ -852,6 +852,8 @@ design before running it.
 - Ten tracked workflows cover repository validation, model contracts, formatting,
   import probes, companion releases, container profiles, and wheel releases.
 - Validate workflow syntax with `actionlint`; CI runs the `workflow-lint` job.
+- The manuscript job checks that `pandoc-crossref` was built for the installed
+  Pandoc version before it renders the PDF.
 - Do not add a workflow that weakens the strict repository, test, model, or
   source-hygiene gates.
 """,
@@ -1072,6 +1074,9 @@ services separately before using the optional streaming tools.
   or source-hygiene gates.
 - Keep action pins on stable releases and update `.github/dependabot.yml` when the
   pinned action set changes.
+- When updating the manuscript tools, verify both archive digests and the
+  Pandoc build reported by `pandoc-crossref --version`. Different builds may
+  report the same filter version.
 """,
     "GEO-INFER-PLACE/src/geo_infer_place/locations/cascadia/config": """
 ## Capture Preservation
