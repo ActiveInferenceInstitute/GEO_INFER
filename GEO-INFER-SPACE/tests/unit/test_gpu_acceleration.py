@@ -95,11 +95,36 @@ def test_pairwise_haversine_kernel_matches_reference() -> None:
             ],
         ]
     )
-    # The kernel computes in float32 before casting the result to float64;
-    # ~4,000 km distances carry ~1e-7 relative (sub-metre absolute) rounding,
-    # so the reference comparison uses float32-appropriate tolerances rather
-    # than float64 defaults.
-    np.testing.assert_allclose(result, expected, rtol=2e-6, atol=1e-4)
+    # Use the same float64 tolerances as the capability-dependent parity test.
+    np.testing.assert_allclose(result, expected, rtol=1e-10, atol=1e-7)
+
+
+def test_haversine_resolves_offsets_near_antipodes_and_near_zero() -> None:
+    """Meridian and equator arcs have known angles even below one metre."""
+    a = [[40, 10], [0, 0]]
+    b = [[-40, -170], [0, -180], [1e-6, -180], [0, -179.9999999], [1e-8, 0]]
+    distance = pairwise_haversine_kernel(a, b, backend="cpu", chunk_size=2)
+
+    assert distance[0, 0] == pytest.approx(np.pi * 6371.0, abs=1e-10)
+    angles = [180, 180 - 1e-6, 179.9999999, 1e-8]
+    np.testing.assert_allclose(
+        distance[1, 1:], np.deg2rad(angles) * 6371.0, rtol=0, atol=1e-10
+    )
+
+
+@pytest.mark.parametrize("chunk_size", [1, 2, 8])
+def test_grouped_join_distinguishes_near_antipodes(chunk_size: int) -> None:
+    """Only the point 11 cm short of half a circumference clears a 5 cm margin."""
+    result = gpu_spatial_join_by_distance(
+        [[0, 0]],
+        [[0, -180], [0, -179.9999999], [1e-6, -180], [1e-8, -180]],
+        max_distance_km=np.pi * 6371.0 - 0.00005,
+        label_offsets_a=[23],
+        label_offsets_b=[4, 7, 7, 9],
+        backend="cpu",
+        chunk_size=chunk_size,
+    )
+    assert result == ([(23, 7)], [], [4, 9])
 
 
 def test_pairwise_haversine_kernel_requires_n2() -> None:
