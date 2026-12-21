@@ -55,3 +55,35 @@ The shared CPU-workspace CI action appends this same profile to `GITHUB_ENV`
 after frozen installation, before subsequent Python processes start. The
 `--github-env PATH` mode is for that runner file, not for shell sourcing.
 CI retains its ordinary unit selections, coverage floors and process deadlines.
+
+## Diagnosing a PROJ database read error
+
+For [the historical SPACE failure](https://github.com/ActiveInferenceInstitute/GEO_INFER/issues/72),
+keep the original exception, SQL statement, first failing test, import order
+and host OS. Record the paths and versions of the loaded PROJ, GDAL and SQLite
+libraries alongside the Python packages. `sqlite3.sqlite_version` describes
+Python's SQLite binding. The PROJ library loaded by pyproj can use a different
+SQLite runtime.
+
+An ordinary SQLite reader can report `SQLITE_BUSY` while coordinate lookups
+still succeed on the same file. By default, PROJ 9.5.1
+[opens the database read-only through a custom SQLite file interface](https://github.com/OSGeo/PROJ/blob/9.5.1/src/iso19111/factory.cpp#L298-L317).
+That interface [returns success for lock and unlock requests without taking a file lock](https://github.com/OSGeo/PROJ/blob/9.5.1/src/sqlite3_utils.cpp#L94-L106).
+An explicit choice of SQLite file interface can change that behavior.
+
+To distinguish these cases on Unix, use a disposable copy of the pyproj data
+directory and confirm which file each reader opens. Compare fresh processes
+before, during and after a separate connection holds `BEGIN EXCLUSIVE` in
+rollback-journal mode. Include an ordinary read-only query, a default PROJ
+context and a second context using
+[`proj_context_set_sqlite3_vfs_name`](https://github.com/OSGeo/PROJ/blob/9.5.1/src/proj.h#L465-L466)
+with `unix` before opening the database. Check the same EPSG identifiers and
+transforms, and verify the copy's digest before and after the comparison.
+
+A busy reader does not explain a `disk I/O error`. On Linux,
+[loss of a live database descriptor can produce that diagnostic](https://github.com/ActiveInferenceInstitute/GEO_INFER/issues/72#issuecomment-6959366755).
+For a recurrence, correlate the first failing read with its OS error and
+the file's device, inode and descriptor lifetime. A passing integrity check
+in a fresh process cannot establish what happened to the original handle.
+Keep the installed data intact and retain the combined ACT, SPACE and TIME
+test selection.

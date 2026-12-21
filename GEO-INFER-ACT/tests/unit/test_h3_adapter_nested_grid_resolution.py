@@ -8,8 +8,9 @@ The ACT H3 adapter resolves ``NestedH3Grid`` only from the installed
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 
@@ -27,62 +28,70 @@ def _purge_space_modules(restore: dict) -> None:
     sys.modules.update(restore)
 
 
-@pytest.fixture()
-def isolated_space_imports() -> Iterator[list[str]]:
-    """Freeze ``sys.path`` and the ``geo_infer_space`` module cache."""
+@contextmanager
+def _isolated_space_imports(*, missing: bool = False) -> Iterator[list[str]]:
+    """Give one scope ownership of both the import blockers and cache restore."""
     saved_modules = {
         name: module
         for name, module in sys.modules.items()
         if name == "geo_infer_space" or name.startswith("geo_infer_space.")
     }
     saved_path = list(sys.path)
-    _purge_space_modules({})
-    yield saved_path
-    _purge_space_modules({})
-    sys.modules.update(saved_modules)
-    sys.path[:] = saved_path
-
-
-def _block_space_import(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make the next ``geo_infer_space`` import fail as if uninstalled."""
-    monkeypatch.setitem(sys.modules, "geo_infer_space", None)
-    monkeypatch.setitem(sys.modules, "geo_infer_space.nested", None)
+    try:
+        _purge_space_modules({})
+        if missing:
+            # A later monkeypatch undo would delete the restored modules.
+            sys.modules["geo_infer_space"] = None
+            sys.modules["geo_infer_space.nested"] = None
+        yield saved_path
+    finally:
+        _purge_space_modules(saved_modules)
+        sys.path[:] = saved_path
 
 
 def test_default_resolution_works_from_empty_cwd(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    isolated_space_imports: list[str],
 ) -> None:
     """Resolution returns the packaged NestedH3Grid with no cwd help."""
     monkeypatch.chdir(tmp_path)
 
-    nested_h3_grid = get_nested_h3_grid_class()
-
-    assert nested_h3_grid.__name__ == "NestedH3Grid"
-    assert nested_h3_grid.__module__.startswith("geo_infer_space.nested")
-    assert sys.path == isolated_space_imports
+    with _isolated_space_imports() as original_path:
+        nested_h3_grid = get_nested_h3_grid_class()
+        assert nested_h3_grid.__name__ == "NestedH3Grid"
+        assert nested_h3_grid.__module__.startswith("geo_infer_space.nested")
+        assert sys.path == original_path
 
 
 def test_missing_space_package_raises_import_error(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    isolated_space_imports: list[str],
 ) -> None:
     """A missing ``geo_infer_space`` raises and leaves ``sys.path`` untouched."""
     monkeypatch.chdir(tmp_path)
-    _block_space_import(monkeypatch)
 
-    with pytest.raises(ImportError, match=r"geo-infer-act\[space\]"):
-        get_nested_h3_grid_class()
+    with _isolated_space_imports(missing=True) as original_path:
+        with pytest.raises(ImportError, match=r"geo-infer-act\[space\]"):
+            get_nested_h3_grid_class()
+        assert sys.path == original_path
 
-    assert sys.path == isolated_space_imports
+
+def test_missing_space_probe_restores_preloaded_modules() -> None:
+    """A failed lookup preserves the exact package objects used by SPACE tests."""
+    with _isolated_space_imports():
+        grid = get_nested_h3_grid_class()
+        package = sys.modules["geo_infer_space"]
+        nested = sys.modules["geo_infer_space.nested"]
+        with pytest.raises(ImportError), _isolated_space_imports(missing=True):
+            get_nested_h3_grid_class()
+        assert sys.modules["geo_infer_space"] is package
+        assert sys.modules["geo_infer_space.nested"] is nested
+        assert get_nested_h3_grid_class() is grid
 
 
 def test_repo_checkout_environment_variables_are_ignored(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    isolated_space_imports: list[str],
 ) -> None:
     """The removed repo-path fallback variables no longer extend ``sys.path``."""
     monkeypatch.chdir(tmp_path)
@@ -91,9 +100,8 @@ def test_repo_checkout_environment_variables_are_ignored(
     (space_pkg / "nested.py").write_text("class NestedH3Grid:\n    pass\n")
     monkeypatch.setenv("GEO_INFER_ACT_ALLOW_REPO_PATH_FALLBACK", "1")
     monkeypatch.setenv("GEO_INFER_ACT_REPO_ROOT", str(tmp_path))
-    _block_space_import(monkeypatch)
 
-    with pytest.raises(ImportError):
-        get_nested_h3_grid_class()
-
-    assert sys.path == isolated_space_imports
+    with _isolated_space_imports(missing=True) as original_path:
+        with pytest.raises(ImportError):
+            get_nested_h3_grid_class()
+        assert sys.path == original_path
