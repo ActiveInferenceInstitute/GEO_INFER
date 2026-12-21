@@ -33,6 +33,8 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
 - Ten tracked workflows cover repository validation, model contracts, formatting,
   import probes, companion releases, container profiles, and wheel releases.
 - Validate workflow syntax with `actionlint`; CI runs the `workflow-lint` job.
+- The manuscript job checks that `pandoc-crossref` was built for the installed
+  Pandoc version before it renders the PDF.
 - Do not add a workflow that weakens the strict repository, test, model, or
   source-hygiene gates.
 

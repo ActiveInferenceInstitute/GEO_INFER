@@ -174,6 +174,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The manuscript workflow now uses the cross-reference filter built for
+  Pandoc 3.11 and checks the build pairing before rendering.
 - ACT's `backends` and `direct-backends` extras now select PyTorch below
   2.16. Pyro 1.9.2 needs `torch.jit.script` at import time, and PyTorch
   2.16 removed it. The standalone `numpyro` extra is unchanged.

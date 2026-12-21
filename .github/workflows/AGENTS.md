@@ -45,6 +45,9 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
   or source-hygiene gates.
 - Keep action pins on stable releases and update `.github/dependabot.yml` when the
   pinned action set changes.
+- When updating the manuscript tools, verify both archive digests and the
+  Pandoc build reported by `pandoc-crossref --version`. Different builds may
+  report the same filter version.
 
 ## Integration Notes
 
