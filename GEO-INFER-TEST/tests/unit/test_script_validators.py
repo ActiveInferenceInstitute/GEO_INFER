@@ -117,6 +117,7 @@ class TestValidateDocumentation:
     ):
         module = _load_script("validate_documentation", tmp_path)
         assert ".github/README.md" in module.AUTHORITATIVE_DOCS
+        assert "GEO-INFER-TEST/README.md" in module.AUTHORITATIVE_DOCS
         (tmp_path / "README.md").write_text("# Root overview\n")
         github = tmp_path / ".github" / "README.md"
         github.parent.mkdir()

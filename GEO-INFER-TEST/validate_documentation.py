@@ -126,6 +126,7 @@ AUTHORITATIVE_DOCS = (
     "GEO-INFER-INTRA/docs/installation.md",
     "GEO-INFER-INTRA/docs/security/index.md",
     "GEO-INFER-INTRA/docs/support/index.md",
+    "GEO-INFER-TEST/README.md",
     "GEO-INFER-TEST/docs/index.md",
     "GEO-INFER-TEST/docs/gate.md",
     "GEO-INFER-TEST/docs/api_reference.md",
@@ -133,12 +134,16 @@ AUTHORITATIVE_DOCS = (
     "GEO-INFER-TEST/docs/examples/basic_example.md",
     "GEO-INFER-TEST/docs/examples/advanced_example.md",
 )
-# Start at the end of the label to include the outer target of linked badges.
+# Keep the optional image label but still match the outer link of a badge.
 LINK_PATTERN = re.compile(
-    r"\]\(\s*(<[^>]+>|(?:[^\s()]|\([^()]*\))+)"
+    r"(?P<image>!\[(?:[^\[\]\n]|\[[^\]\n]*\])*)?\]\(\s*"
+    r"(?P<target><[^>]+>|(?:[^\s()]|\([^()]*\))+)"
     r"""(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)"""
 )
-REFERENCE_TARGET = re.compile(r"^ {0,3}\[(?!\^)[^]\n]+\]:\s*(<[^>]+>|\S+)")
+REFERENCE_TARGET = re.compile(
+    r"^ {0,3}\[(?!\^)(?P<key>[^]\n]+)\]:\s*(?P<target><[^>]+>|\S+)"
+)
+IMAGE_REFERENCE = re.compile(r"!\[([^]]*)\](?!\()(?:\[([^]]*)\])?")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 INLINE_CODE = re.compile(r"(`+).*?\1")
 FORBIDDEN_CURRENT_STATE_PATTERNS = (
@@ -151,8 +156,10 @@ FORBIDDEN_CURRENT_STATE_PATTERNS = (
 
 
 def _iter_links(path: Path):
-    """Yield inline and reference-style local targets outside code examples."""
+    """Yield line, destination and image use, including forward references."""
     fence = ""
+    links = []
+    image_keys = set()
     for line_number, line in enumerate(
         path.read_text(encoding="utf-8", errors="replace").splitlines(), 1
     ):
@@ -164,17 +171,21 @@ def _iter_links(path: Path):
             fence = opening.group(1)
             continue
         line = INLINE_CODE.sub("", line)
-        matches = list(LINK_PATTERN.finditer(line))
+        for alt, key in IMAGE_REFERENCE.findall(line):
+            image_keys.add((key or alt).casefold())
+        links.extend((line_number, match) for match in LINK_PATTERN.finditer(line))
         if definition := REFERENCE_TARGET.match(line):
-            matches.append(definition)
-        for match in matches:
-            target = match.group(1).strip().strip("<>")
-            target = target.split("#", 1)[0].split("?", 1)[0]
-            if not target or target.lower().startswith(
-                ("http://", "https://", "mailto:")
-            ):
-                continue
-            yield line_number, target
+            links.append((line_number, definition))
+    for line_number, match in links:
+        target = match["target"].strip().strip("<>")
+        target = target.split("#", 1)[0].split("?", 1)[0]
+        if not target or target.lower().startswith(("http://", "https://", "mailto:")):
+            continue
+        if match.re is REFERENCE_TARGET:
+            image = match["key"].casefold() in image_keys
+        else:
+            image = match["image"] is not None
+        yield line_number, target, image
 
 
 def _public_guide(path: PurePosixPath) -> bool:
@@ -211,7 +222,7 @@ def validate_links(paths: tuple[Path, ...]) -> list[str]:
         if page not in files or not path.is_file():
             errors.append(f"{page}: missing or untracked page")
             continue
-        for line_number, target in _iter_links(path):
+        for line_number, target, image in _iter_links(path):
             name = PurePosixPath(posixpath.normpath(page.parent / unquote(target)))
             resolved = (REPO_ROOT / name).resolve()
             if not resolved.is_relative_to(REPO_ROOT) or not resolved.exists():
@@ -221,6 +232,14 @@ def validate_links(paths: tuple[Path, ...]) -> list[str]:
                 or PurePosixPath(resolved.relative_to(REPO_ROOT)) not in tracked
             ):
                 errors.append(f"{page}:{line_number}: untracked {target}")
+            elif image and (
+                name not in files
+                or not resolved.is_file()
+                or (REPO_ROOT / name).is_symlink()
+            ):
+                errors.append(
+                    f"{page}:{line_number}: expected an image file at {target}"
+                )
     return errors
 
 
