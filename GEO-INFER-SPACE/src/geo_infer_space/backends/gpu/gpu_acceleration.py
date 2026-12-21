@@ -142,6 +142,14 @@ def _validated_points(points: Any, name: str) -> npt.NDArray[np.float64]:
         raise ValueError(
             f"{name} latitude/longitude must be within [-90, 90]/[-180, 180]"
         )
+    # Give exact coordinate aliases identical inputs to the trigonometry.
+    # A distance tolerance here would merge genuinely distinct nearby points.
+    poles = np.abs(arr[:, 0]) == 90
+    dateline = arr[:, 1] == 180
+    if poles.any() or dateline.any():
+        arr = arr.copy()
+        arr[dateline, 1] = -180
+        arr[poles, 1] = 0
     return arr
 
 

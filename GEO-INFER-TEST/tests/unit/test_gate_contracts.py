@@ -9,7 +9,9 @@ stops describing the pin file and the conformance job it names.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -18,7 +20,9 @@ import sys
 import venv
 from functools import cache
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -110,19 +114,113 @@ def test_bare_python_uses_the_selected_uv_workspace(tmp_path, monkeypatch):
         assert Path(executable) == gate._workspace_python()
 
 
-def test_gnn_checks_the_consumer_path_and_custody_separately(tmp_path):
-    """Two environments can link to the same interpreter and have different packages."""
+@pytest.fixture
+def paired_gate(tmp_path, monkeypatch):
+    """Exercise the receipt checks with a pinned exporter and a retained payload."""
     gate = _gate()
-    expected = tmp_path / "one" / "bin" / "python"
-    other = tmp_path / "two" / "bin" / "python"
-    execution = {"custody_complete": True, "executable": str(expected)}
-    assert gate._geo_execution_problems(execution, expected) == []
-    mismatch = gate._geo_execution_problems(execution, other)
-    assert len(mismatch) == 1 and "executable" in mismatch[0]
-    missing = gate._geo_execution_problems({"custody_complete": True}, expected)
-    assert len(missing) == 1 and "executable" in missing[0]
-    incomplete = gate._geo_execution_problems({"executable": str(expected)}, expected)
-    assert len(incomplete) == 1 and "custody_complete" in incomplete[0]
+    monkeypatch.setattr(gate, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(gate, "_workspace_python", lambda: Path(sys.executable))
+    (tmp_path / "gnn" / ".git").mkdir(parents=True)
+    (tmp_path / "uv.lock").write_bytes(b"locked\n")
+    pin = {"commit": "b" * 40, "path": "pin.json"}
+    monkeypatch.setattr(gate, "_reader_pin", lambda python: pin)
+    args = SimpleNamespace(
+        gnn_repo=tmp_path / "gnn",
+        gnn_python=sys.executable,
+        output=tmp_path / "check.json",
+        expect_geo_revision="a" * 40,
+        allow_dirty=False,
+    )
+    execution = {
+        "custody_complete": True,
+        "executable": sys.executable,
+        "revision": args.expect_geo_revision,
+        "lock_sha256": hashlib.sha256(b"locked\n").hexdigest(),
+        "dirty": "",
+        "dirty_sha256": {},
+    }
+    geo = {"revision": args.expect_geo_revision, "dirty": False}
+
+    def run(command, **kwargs):
+        if command[0] == "git":
+            return subprocess.CompletedProcess(command, 0, pin["commit"])
+        assert command[0] == sys.executable and command[-1] == str(args.output)
+        retained = tmp_path / "check-artifacts"
+        retained.mkdir()
+        (retained / "sample").write_bytes(b"data")
+        document = {
+            "schema_version": "1.0",
+            "success": True,
+            "gnn": {"revision": pin["commit"], "dirty": False},
+            "geo": geo,
+            "geo_execution": execution,
+            "artifacts": {"sample": hashlib.sha256(b"data").hexdigest()},
+        }
+        args.output.write_text(json.dumps(document), encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(gate, "subprocess", SimpleNamespace(run=run))
+    return args, geo, execution
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("custody_complete", False),
+        ("custody_complete", None),
+        ("executable", None),
+        ("revision", "c" * 40),
+        ("revision", None),
+        ("lock_sha256", "d" * 64),
+        ("lock_sha256", None),
+        ("dirty", " M changed"),
+        ("dirty", None),
+        ("dirty_sha256", {"changed": "e" * 64}),
+        ("dirty_sha256", None),
+    ],
+)
+def test_gnn_rejects_inconsistent_execution(paired_gate, field, value, capsys):
+    args, _, execution = paired_gate
+    if value is None:
+        del execution[field]
+    else:
+        execution[field] = value
+    assert _gate()._gnn_interchange(args) == 1
+    assert "geo_execution" in capsys.readouterr().err
+
+
+def test_gnn_rejects_another_consumer_path(paired_gate, tmp_path):
+    args, _, execution = paired_gate
+    other = tmp_path / "other" / Path(sys.executable).name
+    if os.name != "nt":
+        other.parent.mkdir()
+        other.symlink_to(sys.executable)
+        assert other.samefile(sys.executable)
+    execution["executable"] = str(other)
+    assert _gate()._gnn_interchange(args) == 1
+
+
+@pytest.mark.parametrize(
+    "outer,inner,allow,expected",
+    [
+        (False, False, False, 0),
+        (True, True, False, 1),
+        (True, True, True, 0),
+        (True, False, True, 1),
+        (False, True, True, 1),
+    ],
+)
+def test_gnn_dirty_policy_requires_agreement(
+    paired_gate, capsys, outer, inner, allow, expected
+):
+    args, geo, execution = paired_gate
+    args.allow_dirty = allow
+    geo["dirty"] = outer
+    if inner:
+        execution.update(dirty=" M changed", dirty_sha256={"changed": "e" * 64})
+    assert _gate()._gnn_interchange(args) == expected
+    if expected == 0 and outer:
+        assert "non-publication" in capsys.readouterr().out
 
 
 def _all_commands() -> list[tuple[str, str]]:

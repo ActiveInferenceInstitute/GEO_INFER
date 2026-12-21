@@ -251,6 +251,12 @@ class _DescendantCensus:
                         phase=phase,
                         relation=relation,
                     )
+                    # Command receipts retain only the final exception text.
+                    # Reuse the allowlisted observation, never the raw chain.
+                    if facts:
+                        inspection_error.msg += (
+                            f" (initial environment denial, {facts})"
+                        )
                     raise
                 remaining = stop - time.monotonic()
                 if remaining <= 0:
@@ -259,7 +265,7 @@ class _DescendantCensus:
             raise
 
     def _check_unlisted_descendants(
-        self, listed: set[int], *, deadline: float, timeout: float
+        self, inspected: dict[int, float], *, deadline: float, timeout: float
     ) -> None:
         """Check Linux descendants whose environment was invisible to ps.
 
@@ -276,6 +282,7 @@ class _DescendantCensus:
             # we were binding its identity. Never follow a recycled PID.
             if primary.returncode is not None:
                 return
+            _check_census_deadline(deadline, timeout)
             descendants = launcher.children(recursive=True)
             if primary.returncode is not None:
                 return
@@ -292,12 +299,18 @@ class _DescendantCensus:
             raise
         for child in descendants:
             _check_census_deadline(deadline, timeout)
-            if child.pid in listed:
-                continue
             try:
+                # A PID can be recycled between the listing and the walk.
+                # psutil caches creation time when binding a Linux identity.
+                previous = inspected.get(child.pid)
+                if previous is not None:
+                    if child.create_time() == previous:
+                        continue
+                    _check_census_deadline(deadline, timeout)
                 if not child.is_running():
                     continue
-                child.create_time()
+                if previous is None:
+                    child.create_time()
             except self.psutil.NoSuchProcess:
                 continue
             except self.psutil.AccessDenied as error:
@@ -363,6 +376,7 @@ class _DescendantCensus:
                     if match and self.token in match.group(1).split(":"):
                         candidates.append(int(line.split(None, 1)[0]))
                 del listing
+                inspected: dict[int, float] = {}
                 for pid in candidates:
                     _check_census_deadline(deadline, timeout)
                     if pid == self.pid:
@@ -370,17 +384,18 @@ class _DescendantCensus:
                     try:
                         try:
                             child = self.psutil.Process(pid)
-                            child.create_time()
+                            created = child.create_time()
                         except self.psutil.AccessDenied as error:
                             _annotate_ownership_denial(error, pid=pid, phase="identity")
                             raise
                         _check_census_deadline(deadline, timeout)
                         if self._owned(child, deadline=deadline):
                             self.processes[pid] = child
+                        inspected[pid] = created
                     except self.psutil.NoSuchProcess:
                         pass
                 self._check_unlisted_descendants(
-                    set(candidates), deadline=deadline, timeout=timeout
+                    inspected, deadline=deadline, timeout=timeout
                 )
                 _check_census_deadline(deadline, timeout)
                 return
