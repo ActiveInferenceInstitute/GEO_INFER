@@ -214,6 +214,10 @@ class _DescendantCensus:
             _annotate_ownership_denial(
                 error, pid=process.pid, phase="environment", relation=relation
             )
+            # A denied read can itself consume the remaining census budget.
+            # Preserve that failure without starting a late diagnostic.
+            if deadline is not None and time.monotonic() >= deadline:
+                raise
             # Observe the denied state now: a short-lived task may be gone
             # by the time the bounded observation below ends.
             facts = _kernel_denial_facts(process.pid)
@@ -227,16 +231,20 @@ class _DescendantCensus:
             stop = (
                 min(deadline, time.monotonic() + _EXIT_OBSERVATION_SECONDS)
                 if deadline is not None
-                else time.monotonic()
+                else None
             )
-            while True:
+            while stop is None or time.monotonic() < stop:
                 phase = "identity"
                 try:
                     if not process.is_running():
                         return False
+                    if stop is not None and time.monotonic() >= stop:
+                        break
                     phase = "status"
                     if process.status() == self.psutil.STATUS_ZOMBIE:
                         return False
+                    if stop is not None and time.monotonic() >= stop:
+                        break
                     # Between exit_mm() and exit_notify() the environment is
                     # denied but the task is not yet a zombie; under load
                     # that window can outlast the observation budget.
@@ -258,6 +266,8 @@ class _DescendantCensus:
                             f" (initial environment denial, {facts})"
                         )
                     raise
+                if stop is None:
+                    break
                 remaining = stop - time.monotonic()
                 if remaining <= 0:
                     break
@@ -310,6 +320,7 @@ class _DescendantCensus:
                 if not child.is_running():
                     continue
                 if previous is None:
+                    _check_census_deadline(deadline, timeout)
                     child.create_time()
             except self.psutil.NoSuchProcess:
                 continue
@@ -384,6 +395,7 @@ class _DescendantCensus:
                     try:
                         try:
                             child = self.psutil.Process(pid)
+                            _check_census_deadline(deadline, timeout)
                             created = child.create_time()
                         except self.psutil.AccessDenied as error:
                             _annotate_ownership_denial(error, pid=pid, phase="identity")

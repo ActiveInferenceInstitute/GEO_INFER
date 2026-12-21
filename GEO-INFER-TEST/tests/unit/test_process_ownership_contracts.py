@@ -139,8 +139,9 @@ def test_denied_live_or_unknown_state_remains_fatal(state):
         ("status", RuntimeError("state unavailable")),
     ],
 )
-def test_identity_or_status_inspection_failure_remains_fatal(step, error):
-    denied = psutil.AccessDenied(4321)
+def test_identity_or_status_inspection_failure_remains_fatal(monkeypatch, step, error):
+    denied = psutil.AccessDenied(4321, name="PRIVATE_NAME", msg="PRIVATE_INPUT")
+    monkeypatch.setattr(module, "_kernel_denial_facts", lambda pid: "state=S flags=0x0")
     child = BoundaryProcess(
         environment=denied,
         running=error if step == "running" else True,
@@ -150,6 +151,9 @@ def test_identity_or_status_inspection_failure_remains_fatal(step, error):
         census()._owned(child)
     assert caught.value is error
     assert caught.value.__context__ is denied
+    assert denied.msg.endswith("(state=S flags=0x0)")
+    assert "PRIVATE" not in "".join(traceback.format_exception(error))
+    assert child.calls.count("environ") == 1
 
 
 def native_listing(child):
@@ -439,6 +443,43 @@ def test_persistent_live_denial_respects_existing_deadline_and_grace(
     assert now[0] == pytest.approx(min(deadline, module._EXIT_OBSERVATION_SECONDS))
     assert sleeps and max(sleeps) <= 0.001
     assert child.calls.count("environ") == 1
+    assert child.calls.count("is_running") == len(sleeps)
+
+
+@pytest.mark.parametrize("last", ["environ", "facts", "identity", "status", "exit"])
+def test_denial_starts_no_further_inspection_at_the_deadline(monkeypatch, last):
+    """A slow read must not authorize extra work or erase the original denial."""
+    now, sleeps = observation_clock(monkeypatch)
+    error = psutil.AccessDenied(4321, name="PRIVATE_NAME", msg="PRIVATE_INPUT")
+    child = BoundaryProcess()
+    order = ["environ", "facts", "identity", "status", "exit"]
+
+    def observe(phase, result=None):
+        child.calls.append(phase)
+        if phase == last:
+            now[0] = 1.0
+        return result
+
+    def denied():
+        observe("environ")
+        raise error
+
+    child.environ = denied
+    child.is_running = lambda: observe("identity", True)
+    child.status = lambda: observe("status", psutil.STATUS_RUNNING)
+    monkeypatch.setattr(
+        module,
+        "_kernel_denial_facts",
+        lambda pid: observe("facts", "state=S flags=0x0"),
+    )
+    monkeypatch.setattr(module, "_kernel_exiting", lambda pid: observe("exit", False))
+    with pytest.raises(psutil.AccessDenied) as caught:
+        census()._owned(child, deadline=1)
+    assert caught.value is error
+    assert "environment inspection denied" in str(error) and "PRIVATE" not in str(error)
+    assert child.calls == order[: order.index(last) + 1]
+    assert ("state=S flags=0x0" in str(error)) == (last != "environ")
+    assert sleeps == []
 
 
 def test_unknown_status_during_exit_observation_stays_fatal(monkeypatch):
@@ -759,6 +800,7 @@ def test_malformed_stat_never_supplies_an_exit_or_discloses_content(
 
 
 def test_secondary_status_denial_keeps_the_initial_kernel_observation(monkeypatch):
+    observation_clock(monkeypatch)
     initial = psutil.AccessDenied(4321, name="PRIVATE_NAME")
     secondary = psutil.AccessDenied(4321, name="PRIVATE_STATUS")
     child = BoundaryProcess(environment=initial, status=secondary)
@@ -992,6 +1034,34 @@ def test_linux_ancestry_inspection_error_stays_fatal_and_private(monkeypatch):
     assert caught.value is error
     assert "ancestry inspection denied" in str(error)
     assert "PRIVATE" not in str(error)
+    assert owned.processes == {}
+
+
+@pytest.mark.parametrize("listed", [True, False])
+def test_census_skips_creation_time_after_a_slow_identity_check(monkeypatch, listed):
+    now, _ = observation_clock(monkeypatch)
+    child = BoundaryProcess(environment=AssertionError("too late"))
+    if listed:
+        owned = posix_boundary(monkeypatch, child)
+
+        def slow_lookup(pid):
+            assert pid == child.pid
+            now[0] = 1.0
+            return child
+
+        monkeypatch.setattr(owned.psutil, "Process", slow_lookup)
+    else:
+        owned, _ = linux_census(monkeypatch, child)
+
+        def slow_running():
+            now[0] = 1.0
+            return True
+
+        child.is_running = slow_running
+    with pytest.raises(subprocess.TimeoutExpired) as caught:
+        owned.refresh(timeout=1)
+    assert caught.value.timeout == 1 and now[0] == 1
+    assert child.calls == []
     assert owned.processes == {}
 
 
