@@ -27,6 +27,9 @@ def test_direct_backends_keeps_shared_tools_and_direct_sampler_requirements():
     assert legacy - direct == {"bayeux-ml>=0.0.1", "jax>=0.4.38,<0.5"}
     assert direct - legacy == sampler
     assert len(direct) == len(extras["direct-backends"])
+    # A cold import with the workspace's older Torch cannot catch a wheel
+    # resolving to 2.16, where Pyro's torch.jit.script lookup fails.
+    assert {"torch>=1.9.0,<2.16", "pyro-ppl>=1.7.0"} <= legacy & direct
 
 
 @pytest.mark.parametrize("surface", ["generative", "integration_hub"])

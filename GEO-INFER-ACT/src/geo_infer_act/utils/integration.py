@@ -340,7 +340,8 @@ class ModernToolsIntegration:
         """
         if not self.available_tools.get("pyro", False):
             raise RuntimeError(
-                "Pyro not available. Please install: uv pip install pyro-ppl"
+                "Pyro is unavailable. Install geo-infer-act[direct-backends] "
+                "or geo-infer-act[backends] to select compatible Pyro and PyTorch versions."
             )
 
         try:
