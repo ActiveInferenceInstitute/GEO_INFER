@@ -20,6 +20,7 @@ import hashlib
 import json
 import re
 import runpy
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -30,6 +31,10 @@ REWRITTEN_PREFIX = "output/figures/"
 REWRITE_RESULT = "../figures/"
 # Pandoc image syntax: the only place the rewrite is wanted.
 IMAGE_TARGET = re.compile(r"!\[[^\]]*\]\(([^)]*)\)")
+STAGED_IMAGE = re.compile(r"!\[.*?\]\(([^)\n]+)\)(?:\{#([\w:-]+)[^}\n]*\})?")
+TEX_IMAGE = re.compile(r"\\includegraphics(?:\[[^\n]*?\])?\{([^{}\n]+)\}")
+TEX_FIGURE = re.compile(r"\\begin\{figure\}(.*?)\\end\{figure\}", re.DOTALL)
+TEX_LABEL = re.compile(r"\\label\{(fig:[\w:-]+)\}")
 PUBLISHED = ("[0-9][0-9]_*.md", "S[0-9][0-9]_*.md")
 
 
@@ -54,6 +59,117 @@ def _outside_image_targets(text: str, needle: str) -> list[str]:
     return offenders
 
 
+def _tex_figure_links(text: str) -> list[tuple[str, str]]:
+    """Pair each active Pandoc inclusion with its own figure label."""
+    active = re.sub(r"(?<!\\)(?:\\\\)*%[^\n]*", "", text)
+    links = []
+    for block in TEX_FIGURE.findall(active):
+        targets = TEX_IMAGE.findall(block)
+        labels = TEX_LABEL.findall(block)
+        assert len(targets) == len(labels) == 1, (
+            "expected one active image and label per figure",
+            targets,
+            labels,
+        )
+        links.append((targets[0], labels[0]))
+    assert [path for path, _ in links] == TEX_IMAGE.findall(active)
+    return links
+
+
+def _check_staged_figures(
+    root: Path, pages: list[Path], expected: dict[str, tuple[str, str]]
+) -> None:
+    """Follow every image from the file that actually references it."""
+    cited = []
+    for relative in pages:
+        page = root / relative
+        text = page.read_text(encoding="utf-8")
+        if page.suffix == ".tex":
+            links = _tex_figure_links(text)
+        else:
+            links = STAGED_IMAGE.findall(text)
+        for target, label in links:
+            name = Path(target).name
+            assert name in expected and target == f"../figures/{name}", (page, target)
+            figure_label, digest = expected[name]
+            assert label == figure_label, ("wrong figure label", page, target, label)
+            image = page.parent / target
+            assert image.resolve() == root / "output/figures" / name, (page, target)
+            if not image.is_file():
+                raise FileNotFoundError(f"{page.name} -> {target}")
+            assert hashlib.sha256(image.read_bytes()).hexdigest() == digest, image
+            cited.append(name)
+    assert sorted(cited) == sorted(expected), pages
+
+
+def _check_rendered_targets(repo_root: Path, tmp_path: Path) -> None:
+    """Check delivered files first, then withhold one PNG at a time in a copy."""
+    figures = repo_root / "output/figures"
+    registry = json.loads((figures / "figure_registry.json").read_bytes())
+    records = registry["figures"]
+    expected = {row["filename"]: (row["label"], row["sha256"]) for row in records}
+    assert len(expected) == len(records) > 0
+    assert all(Path(name).name == name and name.endswith(".png") for name in expected)
+    sections = []
+    for source in _published_sources(repo_root):
+        relative = Path("output/manuscript") / source.name
+        resolved = STAGED_IMAGE.findall(
+            (repo_root / relative).read_text(encoding="utf-8")
+        )
+        authored = STAGED_IMAGE.findall(source.read_text(encoding="utf-8"))
+        assert authored == [
+            (f"../../output/figures/{Path(target).name}", label)
+            for target, label in resolved
+        ], source
+        sections.append(relative)
+    tex = Path("output/pdf/_combined_manuscript.tex")
+    groups = [
+        sections,
+        [Path("output/pdf/_combined_manuscript.md")],
+        [tex],
+    ]
+    for group in groups:
+        _check_staged_figures(repo_root, group, expected)
+        for relative in group:
+            copy = tmp_path / relative
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(repo_root / relative, copy)
+
+    staged = tmp_path / "output/figures"
+    staged.mkdir()
+    for name in expected:
+        shutil.copyfile(figures / name, staged / name)
+    for group in groups:
+        _check_staged_figures(tmp_path, group, expected)
+
+    original = (tmp_path / tex).read_text(encoding="utf-8")
+    first, second, *_ = (target for target, _ in _tex_figure_links(original))
+    before, rest = original.split(first, 1)
+    between, after = rest.split(second, 1)
+    swapped = before + second + between + first + after
+    commented = original.replace(r"\includegraphics", r"%\includegraphics", 1)
+    for broken, reason in (
+        (swapped, "wrong figure label"),
+        (commented, "one active image"),
+    ):
+        (tmp_path / tex).write_text(broken, encoding="utf-8")
+        with pytest.raises(AssertionError, match=reason):
+            _check_staged_figures(tmp_path, [tex], expected)
+        (tmp_path / tex).write_text(original, encoding="utf-8")
+        _check_staged_figures(tmp_path, [tex], expected)
+
+    for name in expected:
+        (staged / name).unlink()
+        for group in groups:
+            with pytest.raises(
+                FileNotFoundError, match=re.escape(f"-> ../figures/{name}")
+            ):
+                _check_staged_figures(tmp_path, group, expected)
+        shutil.copyfile(figures / name, staged / name)
+        for group in groups:
+            _check_staged_figures(tmp_path, group, expected)
+
+
 class TestFigurePathLiterals:
     def test_no_published_section_writes_the_rewritten_prefix_in_prose(
         self, repo_root: Path
@@ -74,7 +190,7 @@ class TestFigurePathLiterals:
         )
 
     def test_the_combined_document_keeps_the_rewrite_inside_image_targets(
-        self, repo_root: Path
+        self, repo_root: Path, tmp_path: Path
     ) -> None:
         combined = repo_root / "output" / "pdf" / "_combined_manuscript.md"
         if not combined.is_file():
@@ -87,6 +203,7 @@ class TestFigurePathLiterals:
         assert not offenders, (
             f"the renderer rewrote prose to {REWRITE_RESULT!r}: {offenders}"
         )
+        _check_rendered_targets(repo_root, tmp_path.resolve())
 
 
 def test_default_render_receipt_binds_source_and_pdf_bytes(

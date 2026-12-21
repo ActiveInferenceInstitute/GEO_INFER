@@ -6,6 +6,8 @@ unified test suite across all GEO-INFER modules.
 """
 
 import json
+import os
+import subprocess
 import sys
 import time
 from datetime import datetime, timedelta
@@ -78,6 +80,29 @@ class PerformanceMonitor:
 
 # Global performance monitor
 _global_performance_monitor = PerformanceMonitor()
+
+
+@pytest.fixture
+def docs_git(tmp_path, monkeypatch):
+    """Keep each documentation test's index inside its temporary directory."""
+    for key in ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        monkeypatch.delenv(key, raising=False)
+
+    def git(*args):
+        subprocess.run(
+            ["git", *args],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            env={
+                "PATH": os.environ["PATH"],
+                "HOME": str(tmp_path),
+                "GIT_CONFIG_NOSYSTEM": "1",
+            },
+        )
+
+    git("init", "-q")
+    return git
 
 
 @pytest.fixture(scope="session")
