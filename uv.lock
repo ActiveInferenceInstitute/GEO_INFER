@@ -931,9 +931,45 @@ sdist = { url = "https://files.pythonhosted.org/packages/85/ae/7f2031ea76140444b
 name = "babel"
 version = "2.17.0"
 source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version == '3.12.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version == '3.12.*' and sys_platform == 'win32'",
+    "python_full_version == '3.12.*' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.12.*' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version == '3.12.*' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+    "python_full_version < '3.12' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version < '3.12' and sys_platform == 'win32'",
+    "python_full_version < '3.12' and sys_platform == 'emscripten'",
+    "(python_full_version < '3.12' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version < '3.12' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+]
 sdist = { url = "https://files.pythonhosted.org/packages/7d/6b/d52e42361e1aa00709585ecc30b3f9684b3ab62530771402248b1b1d6240/babel-2.17.0.tar.gz", hash = "sha256:0c54cffb19f690cdcc52a3b50bcbf71e07a808d1c80d549f2459b9d2cf0afb9d", size = 9951852, upload-time = "2025-02-01T15:17:41.026Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b7/b8/3fe70c75fe32afc4bb507f75563d39bc5642255d1d94f1f23604725780bf/babel-2.17.0-py3-none-any.whl", hash = "sha256:4d0b53093fdfb4b21c92b5213dba5a1b23885afa8383709427046b21c366e5f2", size = 10182537, upload-time = "2025-02-01T15:17:37.39Z" },
+]
+
+[[package]]
+name = "babel"
+version = "2.19.0"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.15' and sys_platform == 'darwin'",
+    "python_full_version >= '3.15' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version >= '3.15' and sys_platform == 'win32'",
+    "python_full_version >= '3.15' and sys_platform == 'emscripten'",
+    "(python_full_version >= '3.15' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version >= '3.15' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+    "python_full_version == '3.14.*' and sys_platform == 'darwin'",
+    "python_full_version == '3.14.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version == '3.14.*' and sys_platform == 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.14.*' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version == '3.14.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+    "python_full_version == '3.13.*' and sys_platform == 'darwin'",
+    "python_full_version == '3.13.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32'",
+    "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.13.*' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+]
+sdist = { url = "https://files.pythonhosted.org/packages/32/44/744169ce3677a541439bc9506ef08bd85674e9d6e3895ebe5a87ff65fb7a/babel-2.19.0.tar.gz", hash = "sha256:fddd2cbbbac7c299af3c2880be23609c331bd94f0912baca6cb0abfe054dfc27", size = 10695455, upload-time = "2026-11-24T20:14:32.427Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/71/3b/ddf4b07be846bfa361683729b5948c9c61a87fbdf09e69540d8e586bb7c5/babel-2.19.0-py3-none-any.whl", hash = "sha256:6d49734aed1d595b2c065d012174df8c83964692f26fc461702281634dd7555b", size = 10983582, upload-time = "2026-11-24T20:14:30.163Z" },
 ]
 
 [[package]]
@@ -2341,11 +2377,11 @@ wheels = [
 
 [[package]]
 name = "docutils"
-version = "0.21.2"
+version = "0.23.2"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ae/ed/aefcc8cd0ba62a0560c3c18c33925362d46c6075480bfa4df87b28e169a9/docutils-0.21.2.tar.gz", hash = "sha256:3a6b18732edf182daa3cd12775bbb338cf5691468f91eeeb109deff6ebfa986f", size = 2204444, upload-time = "2024-04-23T18:57:18.24Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7b/23/ea3a45c92502f5ce03735e02bbd9ce2f140817a0768f728cfa7307f7acc5/docutils-0.23.2.tar.gz", hash = "sha256:fec9e0c783ddf63dd47727924e28382f5ba2ceae089eb68f150781cd8c4a8bee", size = 2305517, upload-time = "2026-12-17T21:28:22.487Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8f/d7/9322c609343d929e75e7e5e6255e614fcc67572cfd083959cdef3b7aad79/docutils-0.21.2-py3-none-any.whl", hash = "sha256:dafca5b9e384f0e419294eb4d2ff9fa826435bf15f15b7bd45723e8ad76811b2", size = 587408, upload-time = "2024-04-23T18:57:14.835Z" },
+    { url = "https://files.pythonhosted.org/packages/47/c2/147f3302953496a8cd6e4ae53f51b8d1633e684f3bf2f298507a7e9cf5eb/docutils-0.23.2-py3-none-any.whl", hash = "sha256:6a1fd7a2f948c0f79c004e7667a1e33a7bd201c3eacdcdede797bf5d5ac23d57", size = 635073, upload-time = "2026-12-17T21:28:13.77Z" },
 ]
 
 [[package]]
@@ -3158,10 +3194,11 @@ direct-backends = [
     { name = "torch", version = "2.13.0+cu126", source = { registry = "https://download.pytorch.org/whl/cu126" }, marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 examples = [
     { name = "pydantic", version = "2.11.7", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14'" },
@@ -3186,6 +3223,7 @@ requires-dist = [
     { name = "arviz", marker = "extra == 'backends'", specifier = ">=0.11.0" },
     { name = "arviz", marker = "extra == 'direct-backends'", specifier = ">=0.11.0" },
     { name = "bayeux-ml", marker = "extra == 'backends'", specifier = ">=0.0.1" },
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "flowmc", marker = "extra == 'backends'", specifier = ">=0.3.0,<0.4" },
     { name = "flowmc", marker = "extra == 'direct-backends'", specifier = ">=0.3.0,<0.4" },
     { name = "geo-infer-ai", marker = "extra == 'dev'", editable = "GEO-INFER-AI" },
@@ -3204,8 +3242,8 @@ requires-dist = [
     { name = "jax", marker = "extra == 'numpyro'", specifier = ">=0.4.38" },
     { name = "matplotlib", specifier = ">=3.4.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "networkx", marker = "extra == 'backends'", specifier = ">=2.6.0" },
     { name = "networkx", marker = "extra == 'direct-backends'", specifier = ">=2.6.0" },
     { name = "numpy", specifier = ">=1.20.0" },
@@ -3233,8 +3271,8 @@ requires-dist = [
     { name = "seaborn", specifier = ">=0.11.0" },
     { name = "shapely", marker = "extra == 'backends'", specifier = ">=2.0.0" },
     { name = "shapely", marker = "extra == 'direct-backends'", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "torch", marker = "platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'backends'", specifier = ">=1.9.0,<2.16", index = "https://download.pytorch.org/whl/cu126" },
     { name = "torch", marker = "platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'direct-backends'", specifier = ">=1.9.0,<2.16", index = "https://download.pytorch.org/whl/cu126" },
     { name = "torch", marker = "(platform_machine != 'x86_64' and extra == 'backends') or (sys_platform != 'linux' and extra == 'backends')", specifier = ">=1.9.0,<2.16" },
@@ -3272,10 +3310,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 integrations = [
     { name = "requests" },
@@ -3283,12 +3322,13 @@ integrations = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "geopandas", specifier = ">=0.13.0" },
     { name = "joblib", specifier = ">=1.0.0" },
     { name = "matplotlib", specifier = ">=3.3.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "pyproj", specifier = ">=3.0.0" },
@@ -3301,8 +3341,8 @@ requires-dist = [
     { name = "scikit-learn", specifier = ">=1.0.0" },
     { name = "scipy", specifier = ">=1.6.0" },
     { name = "shapely", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "xarray", specifier = ">=0.18.0" },
 ]
 provides-extras = ["integrations", "dev", "docs"]
@@ -3337,10 +3377,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 integrations = [
     { name = "psutil" },
@@ -3348,12 +3389,13 @@ integrations = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "fastapi", specifier = ">=0.104.0" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.24.0" },
     { name = "matplotlib", marker = "extra == 'dev'", specifier = ">=3.7.1" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.23.5" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "psutil", marker = "extra == 'integrations'", specifier = ">=5.9.0" },
@@ -3364,8 +3406,8 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "requests", specifier = ">=2.28.2" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "torch", marker = "platform_machine != 'x86_64' or sys_platform != 'linux'", specifier = ">=2.0.0" },
     { name = "torch", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", specifier = ">=2.0.0", index = "https://download.pytorch.org/whl/cu126" },
     { name = "uvicorn", specifier = ">=0.24.0" },
@@ -3396,10 +3438,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 mlops = [
     { name = "mlflow" },
@@ -3407,13 +3450,14 @@ mlops = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "geo-infer-test", marker = "extra == 'dev'", editable = "GEO-INFER-TEST" },
     { name = "h3", specifier = ">=4.5.0,<5" },
     { name = "matplotlib", marker = "extra == 'dev'", specifier = ">=3.5.0" },
     { name = "mlflow", marker = "extra == 'mlops'", specifier = ">=2.0.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
@@ -3421,8 +3465,8 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=2.12.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
     { name = "scikit-learn", specifier = ">=1.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
 ]
 provides-extras = ["mlops", "dev", "docs"]
 
@@ -3451,10 +3495,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 integrations = [
     { name = "geo-infer-act" },
@@ -3465,6 +3510,7 @@ integrations = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "geo-infer-act", marker = "extra == 'integrations'", editable = "GEO-INFER-ACT" },
     { name = "geo-infer-agent", marker = "extra == 'integrations'", editable = "GEO-INFER-AGENT" },
     { name = "geo-infer-math", marker = "extra == 'integrations'", editable = "GEO-INFER-MATH" },
@@ -3472,8 +3518,8 @@ requires-dist = [
     { name = "h3", marker = "extra == 'dev'", specifier = ">=4.5.0,<5" },
     { name = "jsonschema", specifier = ">=4.0.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "networkx", specifier = ">=2.8" },
     { name = "numpy", specifier = ">=1.21.0" },
     { name = "psutil", marker = "extra == 'dev'", specifier = ">=5.9.0" },
@@ -3484,8 +3530,8 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
     { name = "scikit-learn", specifier = ">=1.1.0" },
     { name = "scipy", specifier = ">=1.7.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
 ]
 provides-extras = ["integrations", "dev", "docs"]
 
@@ -3512,10 +3558,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 examples = [
     { name = "requests" },
@@ -3534,13 +3581,14 @@ scientific = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "fastapi", specifier = ">=0.100.0" },
     { name = "geopandas", marker = "extra == 'scientific'", specifier = ">=0.12.0" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.24.0" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.28,<2" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", marker = "extra == 'scientific'", specifier = ">=1.24.0" },
     { name = "pandas", marker = "extra == 'scientific'", specifier = ">=1.5.0" },
     { name = "pydantic", specifier = ">=2.0.0" },
@@ -3551,8 +3599,8 @@ requires-dist = [
     { name = "requests", marker = "extra == 'examples'", specifier = ">=2.28.2" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
     { name = "shapely", marker = "extra == 'scientific'", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "starlette", specifier = ">=0.27.0" },
     { name = "uvicorn", specifier = ">=0.21.0" },
     { name = "xarray", marker = "extra == 'scientific'", specifier = ">=2023.1.0" },
@@ -3573,23 +3621,25 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24.0" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=2.12.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
 ]
 provides-extras = ["dev", "docs"]
 
@@ -3620,10 +3670,11 @@ dev = [
     { name = "shapely" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 integrations = [
     { name = "folium" },
@@ -3639,13 +3690,14 @@ viz3d = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "folium", marker = "extra == 'integrations'", specifier = ">=0.12.0" },
     { name = "geopandas", specifier = ">=0.13.0" },
     { name = "matplotlib", specifier = ">=3.4.0" },
     { name = "mayavi", marker = "python_full_version < '3.12' and extra == 'viz3d'", specifier = ">=4.7.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.21.0" },
     { name = "pandas", marker = "extra == 'dev'", specifier = ">=1.3.0" },
     { name = "pillow", specifier = ">=8.3.0" },
@@ -3658,8 +3710,8 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
     { name = "scipy", specifier = ">=1.7.0" },
     { name = "shapely", marker = "extra == 'dev'", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "tensorflow", marker = "extra == 'neural'", specifier = ">=2.6.0" },
 ]
 provides-extras = ["neural", "integrations", "viz3d", "dev", "docs"]
@@ -3690,10 +3742,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 integrations = [
     { name = "pymc", version = "5.25.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -3709,12 +3762,13 @@ test = [
 requires-dist = [
     { name = "arviz", specifier = ">=0.23" },
     { name = "arviz-plots", marker = "python_full_version < '3.12'", specifier = ">=0.8" },
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "geopandas", marker = "extra == 'test'", specifier = ">=0.13.0" },
     { name = "matplotlib", marker = "python_full_version < '3.12'", specifier = ">=3.5.0,<3.11" },
     { name = "matplotlib", marker = "python_full_version >= '3.12'", specifier = ">=3.5.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.24" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "pymc", marker = "extra == 'integrations'", specifier = ">=5.0.0" },
@@ -3724,8 +3778,8 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
     { name = "scipy", specifier = ">=1.7.0" },
     { name = "shapely", marker = "extra == 'test'", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "tqdm", specifier = ">=4.60.0" },
     { name = "xarray", specifier = ">=2026.4.0" },
 ]
@@ -3765,10 +3819,11 @@ dev = [
     { name = "setuptools" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 geo-infer = [
     { name = "geo-infer-ai" },
@@ -3783,6 +3838,7 @@ integrations = [
 [package.metadata]
 requires-dist = [
     { name = "biopython", specifier = ">=1.79" },
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "fastapi", specifier = ">=0.100.0" },
     { name = "geo-infer-ai", marker = "extra == 'geo-infer'", editable = "GEO-INFER-AI" },
     { name = "geo-infer-space", marker = "extra == 'geo-infer'", editable = "GEO-INFER-SPACE" },
@@ -3791,8 +3847,8 @@ requires-dist = [
     { name = "graphql-core", specifier = ">=3.1.0" },
     { name = "matplotlib", specifier = ">=3.4.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.21.0" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "pydantic", specifier = ">=2.0.0" },
@@ -3806,8 +3862,8 @@ requires-dist = [
     { name = "seaborn", specifier = ">=0.11.0" },
     { name = "setuptools", marker = "extra == 'dev'", specifier = ">=77.0" },
     { name = "shapely", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "strawberry-graphql", specifier = ">=0.96.0" },
     { name = "uvicorn", specifier = ">=0.15.0" },
 ]
@@ -3827,23 +3883,25 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24.0" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=2.12.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
 ]
 provides-extras = ["dev", "docs"]
 
@@ -3916,21 +3974,23 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "flask", marker = "extra == 'api'", specifier = ">=2.0" },
     { name = "flask", marker = "extra == 'dev'", specifier = ">=2.0" },
     { name = "flask-cors", marker = "extra == 'api'", specifier = ">=3.0" },
     { name = "flask-cors", marker = "extra == 'dev'", specifier = ">=3.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "networkx", specifier = ">=2.6" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
@@ -3938,8 +3998,8 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=2.12.0" },
     { name = "pyyaml", specifier = ">=5.4" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
 ]
 provides-extras = ["api", "dev", "docs"]
 
@@ -3966,18 +4026,20 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "fastapi", specifier = ">=0.100.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "pydantic", specifier = ">=2.0.0" },
     { name = "pyjwt", specifier = ">=2.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
@@ -3985,8 +4047,8 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=2.12.0" },
     { name = "requests", specifier = ">=2.31.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "uvicorn", specifier = ">=0.23.0" },
     { name = "websockets", specifier = ">=12.0" },
 ]
@@ -4142,10 +4204,11 @@ dev = [
     { name = "starlette" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 econometrics = [
     { name = "esda" },
@@ -4159,6 +4222,7 @@ visualization = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "esda", marker = "extra == 'econometrics'", specifier = ">=2.5.0" },
     { name = "fastapi", marker = "extra == 'api'", specifier = ">=0.100.0" },
     { name = "folium", marker = "extra == 'visualization'", specifier = ">=0.14.0" },
@@ -4167,8 +4231,8 @@ requires-dist = [
     { name = "libpysal", marker = "extra == 'econometrics'", specifier = ">=4.6.0" },
     { name = "matplotlib", specifier = ">=3.5.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "plotly", marker = "extra == 'visualization'", specifier = ">=5.14.0" },
@@ -4182,8 +4246,8 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.7.0" },
     { name = "seaborn", specifier = ">=0.12.0" },
     { name = "shapely", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "spreg", marker = "extra == 'econometrics'", specifier = ">=1.2.0" },
     { name = "starlette", marker = "extra == 'dev'", specifier = ">=0.27.0" },
     { name = "uvicorn", marker = "extra == 'api'", specifier = ">=0.23.0" },
@@ -4482,6 +4546,7 @@ all = [
     { name = "corner" },
     { name = "cupy", marker = "sys_platform != 'darwin'" },
     { name = "dask", extra = ["complete"] },
+    { name = "docutils" },
     { name = "duckdb" },
     { name = "emcee" },
     { name = "ete3" },
@@ -4493,8 +4558,8 @@ all = [
     { name = "lightgbm" },
     { name = "mesa" },
     { name = "mypy" },
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
     { name = "networkx" },
     { name = "numba", version = "0.68.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "numba", version = "0.68.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -4516,8 +4581,8 @@ all = [
     { name = "ruptures" },
     { name = "scikit-bio" },
     { name = "simpy" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
     { name = "srai" },
     { name = "starlette" },
     { name = "tensorflow" },
@@ -4558,10 +4623,11 @@ data = [
     { name = "xarray" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 health = [
     { name = "lifelines" },
@@ -4633,6 +4699,8 @@ requires-dist = [
     { name = "dask", specifier = ">=2021.9.0" },
     { name = "dask", extras = ["complete"], marker = "extra == 'all'", specifier = ">=2021.9.0" },
     { name = "dask", extras = ["complete"], marker = "extra == 'performance'", specifier = ">=2021.9.0" },
+    { name = "docutils", marker = "extra == 'all'", specifier = ">=0.23.1" },
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "duckdb", marker = "extra == 'all'", specifier = ">=0.9.0" },
     { name = "duckdb", marker = "extra == 'data'", specifier = ">=0.9.0" },
     { name = "emcee", marker = "extra == 'all'", specifier = ">=3.1.0" },
@@ -4663,10 +4731,10 @@ requires-dist = [
     { name = "mesa", marker = "extra == 'simulation'", specifier = ">=0.8.9" },
     { name = "mypy", marker = "extra == 'all'", specifier = ">=0.910" },
     { name = "mypy", marker = "extra == 'quality'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'all'", specifier = ">=0.15.0" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'all'", specifier = ">=0.8.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'all'", specifier = ">=4.0.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'all'", specifier = ">=0.8.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "netcdf4", specifier = ">=1.5.7" },
     { name = "networkx", marker = "extra == 'all'", specifier = ">=2.6.0" },
     { name = "networkx", marker = "extra == 'simulation'", specifier = ">=2.6.0" },
@@ -4721,10 +4789,10 @@ requires-dist = [
     { name = "shapely", specifier = ">=2.0.0" },
     { name = "simpy", marker = "extra == 'all'", specifier = ">=3.0.0" },
     { name = "simpy", marker = "extra == 'simulation'", specifier = ">=3.0.0" },
-    { name = "sphinx", marker = "extra == 'all'", specifier = ">=4.2.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'all'", specifier = ">=1.0.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'all'", specifier = ">=9.2.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'all'", specifier = ">=1.3.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "srai", marker = "extra == 'all'", specifier = ">=0.10.2" },
     { name = "srai", marker = "extra == 'quality'", specifier = ">=0.10.2" },
     { name = "starlette", marker = "extra == 'all'", specifier = ">=0.14.0" },
@@ -4787,10 +4855,11 @@ dev = [
     { name = "shapely" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 integrations = [
     { name = "geo-infer-test" },
@@ -4799,14 +4868,15 @@ integrations = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "fastapi", specifier = ">=0.104.0" },
     { name = "geo-infer-test", marker = "extra == 'integrations'", editable = "GEO-INFER-TEST" },
     { name = "geopandas", marker = "extra == 'dev'", specifier = ">=0.13.0" },
     { name = "gitpython", specifier = ">=3.1.0" },
     { name = "jsonschema", specifier = ">=4.17.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", marker = "extra == 'dev'", specifier = ">=1.20.0" },
     { name = "pydantic", specifier = ">=2.5.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.3.1" },
@@ -4818,8 +4888,8 @@ requires-dist = [
     { name = "requests", specifier = ">=2.28.1" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
     { name = "shapely", marker = "extra == 'dev'", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "starlette", specifier = ">=0.27.0" },
     { name = "tqdm", specifier = ">=4.65.0" },
     { name = "urllib3", specifier = ">=2.0.6" },
@@ -4855,10 +4925,11 @@ dev = [
     { name = "shapely" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 integrations = [
     { name = "geo-infer-test" },
@@ -4871,14 +4942,15 @@ test = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "fastapi", specifier = ">=0.104.0" },
     { name = "geo-infer-test", marker = "extra == 'integrations'", editable = "GEO-INFER-TEST" },
     { name = "geopandas", specifier = ">=0.13.0" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.25.0" },
     { name = "loguru", specifier = ">=0.7.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", marker = "extra == 'dev'", specifier = ">=1.20.0" },
     { name = "pandas", marker = "extra == 'dev'", specifier = ">=1.3.0" },
     { name = "pydantic", specifier = ">=2.5.0" },
@@ -4888,8 +4960,8 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=4.1.0" },
     { name = "pyyaml", specifier = ">=6.0.0" },
     { name = "shapely", marker = "extra == 'dev'", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "uvicorn", specifier = ">=0.24.0" },
 ]
 provides-extras = ["dev", "docs", "integrations"]
@@ -4916,9 +4988,10 @@ dev = [
     { name = "requests" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 integrations = [
     { name = "geo-infer-risk" },
@@ -4927,9 +5000,10 @@ integrations = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "geo-infer-risk", marker = "extra == 'integrations'", editable = "GEO-INFER-RISK" },
     { name = "geo-infer-space", marker = "extra == 'integrations'", editable = "GEO-INFER-SPACE" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
@@ -4937,8 +5011,8 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=2.12.0" },
     { name = "pytest-timeout", marker = "extra == 'dev'", specifier = ">=2.1.0" },
     { name = "requests", marker = "extra == 'dev'", specifier = ">=2.28.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
 ]
 provides-extras = ["integrations", "dev", "docs"]
 
@@ -4967,10 +5041,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 integrations = [
     { name = "geo-infer-api" },
@@ -4982,6 +5057,7 @@ integrations = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "geo-infer-api", marker = "extra == 'integrations'", editable = "GEO-INFER-API" },
     { name = "geo-infer-data", extras = ["integrations"], marker = "extra == 'integrations'", editable = "GEO-INFER-DATA" },
     { name = "geo-infer-space", marker = "extra == 'integrations'", editable = "GEO-INFER-SPACE" },
@@ -4991,8 +5067,8 @@ requires-dist = [
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.26.0" },
     { name = "jsonschema", specifier = ">=4.0.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", marker = "extra == 'dev'", specifier = ">=1.24.0" },
     { name = "pandas", marker = "extra == 'dev'", specifier = ">=2.0.0" },
     { name = "pillow", specifier = ">=10.0.0" },
@@ -5002,8 +5078,8 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=2.12.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
 ]
 provides-extras = ["dev", "docs", "integrations"]
 
@@ -5053,10 +5129,11 @@ dev = [
     { name = "shapely" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 kafka = [
     { name = "confluent-kafka" },
@@ -5094,6 +5171,7 @@ requires-dist = [
     { name = "arviz", marker = "extra == 'advanced'", specifier = ">=0.12.0" },
     { name = "chirpstack-api", marker = "extra == 'lorawan'", specifier = ">=3.12.0" },
     { name = "confluent-kafka", marker = "extra == 'kafka'", specifier = ">=1.8.0" },
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "fastapi", specifier = ">=0.100.0" },
     { name = "folium", marker = "extra == 'visualization'", specifier = ">=0.12.0" },
     { name = "geo-infer-bayes", editable = "GEO-INFER-BAYES" },
@@ -5106,8 +5184,8 @@ requires-dist = [
     { name = "lora", marker = "extra == 'lorawan'", specifier = ">=0.2.0" },
     { name = "matplotlib", marker = "extra == 'visualization'", specifier = ">=3.5.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "networkx", specifier = ">=2.6" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "paho-mqtt", specifier = ">=1.6.0" },
@@ -5127,8 +5205,8 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.7.0" },
     { name = "sgp4", marker = "extra == 'satellite'", specifier = ">=2.20" },
     { name = "shapely", marker = "extra == 'dev'", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "uvicorn", specifier = ">=0.15.0" },
     { name = "websockets", specifier = ">=10.0" },
 ]
@@ -5165,10 +5243,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 solver = [
     { name = "ortools" },
@@ -5176,13 +5255,14 @@ solver = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "fastapi", specifier = ">=0.100.0" },
     { name = "folium", specifier = ">=0.14.0" },
     { name = "geopandas", specifier = ">=0.13.0" },
     { name = "matplotlib", specifier = ">=3.5.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "networkx", specifier = ">=2.6.0" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "ortools", marker = "extra == 'solver'", specifier = ">=9.0" },
@@ -5195,8 +5275,8 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
     { name = "scipy", specifier = ">=1.9.0" },
     { name = "shapely", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "starlette", specifier = ">=0.27.0" },
 ]
 provides-extras = ["dev", "solver", "docs"]
@@ -5251,10 +5331,11 @@ dev = [
     { name = "shapely" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 examples = [
     { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -5271,12 +5352,13 @@ web = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "flask", marker = "extra == 'web'", specifier = ">=2.3.0" },
     { name = "geopandas", marker = "extra == 'dev'", specifier = ">=0.13.0" },
     { name = "matplotlib", marker = "extra == 'examples'", specifier = ">=3.5.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
@@ -5286,8 +5368,8 @@ requires-dist = [
     { name = "scikit-learn", specifier = ">=1.0.0" },
     { name = "scipy", specifier = ">=1.7.0" },
     { name = "shapely", marker = "extra == 'dev'", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "sympy", specifier = ">=1.9.0" },
     { name = "sympy", marker = "extra == 'theorem-proving'", specifier = ">=1.9.0" },
     { name = "werkzeug", marker = "extra == 'web'", specifier = ">=2.3.0" },
@@ -5309,10 +5391,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 integrations = [
     { name = "geo-infer-norms" },
@@ -5323,19 +5406,20 @@ integrations = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "geo-infer-norms", marker = "extra == 'integrations'", editable = "GEO-INFER-NORMS" },
     { name = "geo-infer-org", marker = "extra == 'integrations'", editable = "GEO-INFER-ORG" },
     { name = "geo-infer-sec", marker = "extra == 'integrations'", editable = "GEO-INFER-SEC" },
     { name = "geo-infer-space", marker = "extra == 'integrations'", editable = "GEO-INFER-SPACE" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24.0" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=2.12.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
 ]
 provides-extras = ["dev", "docs", "integrations"]
 
@@ -5367,20 +5451,22 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "fastapi", specifier = ">=0.95.0,<1" },
     { name = "geopandas", specifier = ">=0.13.0,<2" },
     { name = "matplotlib", specifier = ">=3.7.0,<4" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "networkx", specifier = ">=2.6.0,<4" },
     { name = "numpy", specifier = ">=1.24.0,<3" },
     { name = "pandas", specifier = ">=2.0.0,<4" },
@@ -5390,8 +5476,8 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=2.12.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
     { name = "shapely", specifier = ">=2.0.0,<3" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "starlette", specifier = ">=0.27.0" },
 ]
 provides-extras = ["dev", "docs"]
@@ -5426,10 +5512,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 test = [
     { name = "pytest" },
@@ -5454,11 +5541,12 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "cryptography", specifier = ">=40.0.0" },
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "fastapi", specifier = ">=0.100.0" },
     { name = "kubernetes", specifier = ">=29.0.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "prometheus-client", specifier = ">=0.20.0" },
     { name = "prometheus-fastapi-instrumentator", specifier = ">=5.7.0" },
     { name = "psutil", specifier = ">=5.9.0" },
@@ -5475,8 +5563,8 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.0" },
     { name = "redis", specifier = ">=4.5.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "structlog", specifier = ">=21.1.0" },
     { name = "uvicorn", specifier = ">=0.23.0" },
 ]
@@ -5510,24 +5598,26 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "networkx", marker = "extra == 'dev'", specifier = ">=3.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24.0" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=2.12.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
 ]
 provides-extras = ["dev", "docs"]
 
@@ -5556,19 +5646,21 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "fastapi", specifier = ">=0.100.0" },
     { name = "matplotlib", specifier = ">=3.7.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "pandas", specifier = ">=2.0" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
@@ -5576,8 +5668,8 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=2.12.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
     { name = "seaborn", specifier = ">=0.13.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "starlette", specifier = ">=0.27.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.23.2" },
 ]
@@ -5674,10 +5766,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 full = [
     { name = "geo-infer-data" },
@@ -5696,6 +5789,7 @@ requires-dist = [
     { name = "colorcet", marker = "extra == 'cascadia'", specifier = ">=3.0.0" },
     { name = "contextily", marker = "extra == 'cascadia'", specifier = ">=1.2.0" },
     { name = "datashader", marker = "extra == 'cascadia'", specifier = ">=0.14.0" },
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "fastapi", marker = "extra == 'cascadia'", specifier = ">=0.100.0" },
     { name = "fiona", marker = "extra == 'cascadia'", specifier = ">=1.8.0" },
     { name = "folium", specifier = ">=0.14.0" },
@@ -5725,8 +5819,8 @@ requires-dist = [
     { name = "matplotlib", specifier = ">=3.5.0" },
     { name = "matplotlib", marker = "extra == 'cascadia'", specifier = ">=3.4.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "networkx", specifier = ">=2.6.0" },
     { name = "networkx", marker = "extra == 'cascadia'", specifier = ">=2.6.0" },
     { name = "numpy", specifier = ">=1.20.0" },
@@ -5758,8 +5852,8 @@ requires-dist = [
     { name = "selenium", marker = "extra == 'cascadia'", specifier = ">=4.0.0" },
     { name = "shapely", specifier = ">=2.0.0" },
     { name = "shapely", marker = "extra == 'cascadia'", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "tqdm", marker = "extra == 'cascadia'", specifier = ">=4.62.0" },
     { name = "urllib3", specifier = ">=2.0.6" },
     { name = "urllib3", marker = "extra == 'cascadia'", specifier = ">=1.26.0" },
@@ -5782,23 +5876,25 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24.0" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=2.12.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
 ]
 provides-extras = ["dev", "docs"]
 
@@ -5826,10 +5922,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 integrations = [
     { name = "geo-infer-bayes" },
@@ -5846,6 +5943,7 @@ ml = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "geo-infer-bayes", marker = "extra == 'integrations'", editable = "GEO-INFER-BAYES" },
     { name = "geo-infer-data", marker = "extra == 'integrations'", editable = "GEO-INFER-DATA" },
     { name = "geo-infer-math", marker = "extra == 'integrations'", editable = "GEO-INFER-MATH" },
@@ -5856,8 +5954,8 @@ requires-dist = [
     { name = "joblib", marker = "extra == 'ml'", specifier = ">=1.0" },
     { name = "jsonschema", specifier = ">=4.17.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
@@ -5868,8 +5966,8 @@ requires-dist = [
     { name = "scikit-learn", marker = "extra == 'ml'", specifier = ">=1.0" },
     { name = "scipy", specifier = ">=1.7.0" },
     { name = "shapely", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
 ]
 provides-extras = ["integrations", "ml", "dev", "docs"]
 
@@ -5901,10 +5999,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 integrations = [
     { name = "geo-infer-data" },
@@ -5919,6 +6018,7 @@ ml = [
 [package.metadata]
 requires-dist = [
     { name = "cryptography", specifier = ">=36.0.0" },
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "flask", specifier = ">=2.0" },
     { name = "geo-infer-data", marker = "extra == 'integrations'", editable = "GEO-INFER-DATA" },
     { name = "geo-infer-git", marker = "extra == 'integrations'", editable = "GEO-INFER-GIT" },
@@ -5928,8 +6028,8 @@ requires-dist = [
     { name = "joblib", marker = "extra == 'ml'", specifier = ">=1.0" },
     { name = "minio", marker = "extra == 'dev'", specifier = ">=7.1.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "pyjwt", specifier = ">=2.3.0" },
@@ -5941,8 +6041,8 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
     { name = "scikit-learn", marker = "extra == 'ml'", specifier = ">=1.0" },
     { name = "shapely", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
 ]
 provides-extras = ["dev", "docs", "ml", "integrations"]
 
@@ -5965,10 +6065,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 mesa = [
     { name = "mesa" },
@@ -5976,18 +6077,19 @@ mesa = [
 
 [package.metadata]
 requires-dist = [
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "mesa", marker = "extra == 'mesa'", specifier = ">=0.8.9" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24.0" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=2.12.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
 ]
 provides-extras = ["dev", "docs", "mesa"]
 
@@ -6023,6 +6125,7 @@ dependencies = [
 [package.optional-dependencies]
 all = [
     { name = "dask", extra = ["dataframe"] },
+    { name = "docutils" },
     { name = "fiona" },
     { name = "folium" },
     { name = "geo-infer-math" },
@@ -6031,8 +6134,8 @@ all = [
     { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "matplotlib", version = "3.11.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "mypy" },
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
     { name = "numba", version = "0.68.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "numba", version = "0.68.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "osmnx" },
@@ -6044,8 +6147,8 @@ all = [
     { name = "rioxarray" },
     { name = "ruff" },
     { name = "seaborn" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
     { name = "srai" },
     { name = "xarray" },
 ]
@@ -6057,10 +6160,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 fiona = [
     { name = "fiona" },
@@ -6094,6 +6198,8 @@ requires-dist = [
     { name = "dask", marker = "extra == 'optional'", specifier = ">=2021.10.0" },
     { name = "dask", extras = ["dataframe"], marker = "extra == 'all'", specifier = ">=2021.10.0" },
     { name = "dask", extras = ["dataframe"], marker = "extra == 'optional'", specifier = ">=2021.10.0" },
+    { name = "docutils", marker = "extra == 'all'", specifier = ">=0.23.1" },
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "fastapi", specifier = ">=0.100.0" },
     { name = "fiona", marker = "extra == 'all'", specifier = ">=1.8.21" },
     { name = "fiona", marker = "extra == 'fiona'", specifier = ">=1.8.21" },
@@ -6113,10 +6219,10 @@ requires-dist = [
     { name = "matplotlib", marker = "extra == 'viz'", specifier = ">=3.5.0" },
     { name = "mypy", marker = "extra == 'all'", specifier = ">=0.910" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'all'", specifier = ">=0.15.0" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'all'", specifier = ">=0.8.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'all'", specifier = ">=4.0.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'all'", specifier = ">=0.8.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "networkx", specifier = ">=2.6.0" },
     { name = "numba", marker = "extra == 'all'", specifier = ">=0.56.0" },
     { name = "numba", marker = "extra == 'optional'", specifier = ">=0.56.0" },
@@ -6150,10 +6256,10 @@ requires-dist = [
     { name = "seaborn", marker = "extra == 'all'", specifier = ">=0.11.0" },
     { name = "seaborn", marker = "extra == 'viz'", specifier = ">=0.11.0" },
     { name = "shapely", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'all'", specifier = ">=4.2.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'all'", specifier = ">=1.0.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'all'", specifier = ">=9.2.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'all'", specifier = ">=1.3.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "srai", marker = "extra == 'all'", specifier = ">=0.10.2" },
     { name = "srai", marker = "extra == 'optional'", specifier = ">=0.10.2" },
     { name = "uvicorn", specifier = ">=0.15.0" },
@@ -6203,21 +6309,23 @@ dev = [
     { name = "statsmodels" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "arviz", marker = "extra == 'bayesian'", specifier = ">=0.12.0" },
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "geopandas", specifier = ">=0.13.0" },
     { name = "h5py", specifier = ">=3.6.0" },
     { name = "matplotlib", specifier = ">=3.5.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "plotly", specifier = ">=5.0.0" },
@@ -6234,8 +6342,8 @@ requires-dist = [
     { name = "scikit-learn", specifier = ">=1.0.0" },
     { name = "scipy", specifier = ">=1.7.0" },
     { name = "shapely", marker = "extra == 'dev'", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "statsmodels", marker = "extra == 'dev'", specifier = ">=0.13.0" },
     { name = "xarray", specifier = ">=0.20.0" },
 ]
@@ -6282,10 +6390,11 @@ dev = [
     { name = "shapely" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 integrations = [
     { name = "geo-infer-act" },
@@ -6357,6 +6466,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "coverage", extras = ["toml"], specifier = ">=7.0.0" },
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "factory-boy", marker = "extra == 'synthetic'", specifier = ">=3.2.0" },
     { name = "faker", marker = "extra == 'synthetic'", specifier = ">=18.0.0" },
     { name = "geo-infer-act", marker = "extra == 'integrations'", editable = "GEO-INFER-ACT" },
@@ -6385,8 +6495,8 @@ requires-dist = [
     { name = "matplotlib", specifier = ">=3.5.0" },
     { name = "memory-profiler", marker = "extra == 'profiling'", specifier = ">=0.60.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "psutil", specifier = ">=5.9.0" },
@@ -6408,8 +6518,8 @@ requires-dist = [
     { name = "seaborn", marker = "extra == 'reporting'", specifier = ">=0.11.0" },
     { name = "selenium", marker = "extra == 'browser'", specifier = ">=4.0.0" },
     { name = "shapely", marker = "extra == 'dev'", specifier = ">=2.0.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "tabulate", marker = "extra == 'reporting'", specifier = ">=0.9.0" },
 ]
 provides-extras = ["load", "browser", "reporting", "synthetic", "profiling", "dev", "docs", "integrations"]
@@ -6468,10 +6578,11 @@ dev = [
     { name = "ruff" },
 ]
 docs = [
-    { name = "myst-parser" },
-    { name = "nbsphinx" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
+    { name = "docutils" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13'" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 streaming = [
     { name = "aiokafka" },
@@ -6485,11 +6596,12 @@ visualization = [
 [package.metadata]
 requires-dist = [
     { name = "aiokafka", marker = "extra == 'streaming'", specifier = ">=0.12,<1" },
+    { name = "docutils", marker = "extra == 'docs'", specifier = ">=0.23.1" },
     { name = "matplotlib", marker = "extra == 'dev'", specifier = ">=3.5.0" },
     { name = "matplotlib", marker = "extra == 'visualization'", specifier = ">=3.5.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.910" },
-    { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=0.15.0" },
-    { name = "nbsphinx", marker = "extra == 'docs'", specifier = ">=0.8.0" },
+    { name = "myst-parser", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=4.0.0" },
+    { name = "nbsphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=0.8.0" },
     { name = "numpy", specifier = ">=1.20.0" },
     { name = "pandas", specifier = ">=1.3.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=6.2.0" },
@@ -6498,8 +6610,8 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.6,<0.16" },
     { name = "scikit-learn", specifier = ">=1.6.1" },
     { name = "scipy", specifier = ">=1.7.0" },
-    { name = "sphinx", marker = "extra == 'docs'", specifier = ">=4.2.0" },
-    { name = "sphinx-rtd-theme", marker = "extra == 'docs'", specifier = ">=1.0.0" },
+    { name = "sphinx", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=9.2.0" },
+    { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13' and extra == 'docs'", specifier = ">=1.3.0" },
     { name = "statsmodels", specifier = ">=0.13.0" },
     { name = "websockets", marker = "extra == 'streaming'", specifier = ">=13,<16" },
 ]
@@ -7808,7 +7920,8 @@ name = "jupyterlab-server"
 version = "2.28.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "babel" },
+    { name = "babel", version = "2.17.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
+    { name = "babel", version = "2.19.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "jinja2" },
     { name = "json5" },
     { name = "jsonschema" },
@@ -8403,12 +8516,51 @@ wheels = [
 name = "markdown-it-py"
 version = "3.0.0"
 source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version == '3.12.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version == '3.12.*' and sys_platform == 'win32'",
+    "python_full_version == '3.12.*' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.12.*' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version == '3.12.*' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+    "python_full_version < '3.12' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version < '3.12' and sys_platform == 'win32'",
+    "python_full_version < '3.12' and sys_platform == 'emscripten'",
+    "(python_full_version < '3.12' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version < '3.12' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+]
 dependencies = [
     { name = "mdurl" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/38/71/3b932df36c1a044d397a1f92d1cf91ee0a503d91e470cbd670aa66b07ed0/markdown-it-py-3.0.0.tar.gz", hash = "sha256:e3f60a94fa066dc52ec76661e37c851cb232d92f9886b15cb560aaada2df8feb", size = 74596, upload-time = "2023-06-03T06:41:14.443Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/42/d7/1ec15b46af6af88f19b8e5ffea08fa375d433c998b8a7639e76935c14f1f/markdown_it_py-3.0.0-py3-none-any.whl", hash = "sha256:355216845c60bd96232cd8d8c40e8f9765cc86f46880e43a8fd22dc1a1a8cab1", size = 87528, upload-time = "2023-06-03T06:41:11.019Z" },
+]
+
+[[package]]
+name = "markdown-it-py"
+version = "4.4.0"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.15' and sys_platform == 'darwin'",
+    "python_full_version >= '3.15' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version >= '3.15' and sys_platform == 'win32'",
+    "python_full_version >= '3.15' and sys_platform == 'emscripten'",
+    "(python_full_version >= '3.15' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version >= '3.15' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+    "python_full_version == '3.14.*' and sys_platform == 'darwin'",
+    "python_full_version == '3.14.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version == '3.14.*' and sys_platform == 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.14.*' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version == '3.14.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+    "python_full_version == '3.13.*' and sys_platform == 'darwin'",
+    "python_full_version == '3.13.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32'",
+    "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.13.*' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+]
+dependencies = [
+    { name = "mdurl" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d6/42/7307c420a8571c10f5a10ecc9f5cccbb433093f4ba69e03f32efb09e05e6/markdown_it_py-4.4.0.tar.gz", hash = "sha256:fd3818d620986c906b06e15cd8d2013a55fe58c948ce1fe6f2ebf926145a0503", size = 266697, upload-time = "2026-12-16T14:30:19.294Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/18/9e/fe8e0e95757f448e97099819bdfcd0efeea28b85abb4944c13fa9165fe16/markdown_it_py-4.4.0-py3-none-any.whl", hash = "sha256:54aabf22be5c222fb6267aa11bed4c616658c7cee1ba0dc9bd87a1e3258395ad", size = 100181, upload-time = "2026-12-16T14:30:17.97Z" },
 ]
 
 [[package]]
@@ -8700,12 +8852,51 @@ wheels = [
 name = "mdit-py-plugins"
 version = "0.4.2"
 source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version == '3.12.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version == '3.12.*' and sys_platform == 'win32'",
+    "python_full_version == '3.12.*' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.12.*' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version == '3.12.*' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+    "python_full_version < '3.12' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version < '3.12' and sys_platform == 'win32'",
+    "python_full_version < '3.12' and sys_platform == 'emscripten'",
+    "(python_full_version < '3.12' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version < '3.12' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+]
 dependencies = [
-    { name = "markdown-it-py" },
+    { name = "markdown-it-py", version = "3.0.0", source = { registry = "https://pypi.org/simple" } },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/19/03/a2ecab526543b152300717cf232bb4bb8605b6edb946c845016fa9c9c9fd/mdit_py_plugins-0.4.2.tar.gz", hash = "sha256:5f2cd1fdb606ddf152d37ec30e46101a60512bc0e5fa1a7002c36647b09e26b5", size = 43542, upload-time = "2024-09-09T20:27:49.564Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a7/f7/7782a043553ee469c1ff49cfa1cdace2d6bf99a1f333cf38676b3ddf30da/mdit_py_plugins-0.4.2-py3-none-any.whl", hash = "sha256:0c673c3f889399a33b95e88d2f0d111b4447bdfea7f237dab2d488f459835636", size = 55316, upload-time = "2024-09-09T20:27:48.397Z" },
+]
+
+[[package]]
+name = "mdit-py-plugins"
+version = "0.8.0"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.15' and sys_platform == 'darwin'",
+    "python_full_version >= '3.15' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version >= '3.15' and sys_platform == 'win32'",
+    "python_full_version >= '3.15' and sys_platform == 'emscripten'",
+    "(python_full_version >= '3.15' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version >= '3.15' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+    "python_full_version == '3.14.*' and sys_platform == 'darwin'",
+    "python_full_version == '3.14.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version == '3.14.*' and sys_platform == 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.14.*' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version == '3.14.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+    "python_full_version == '3.13.*' and sys_platform == 'darwin'",
+    "python_full_version == '3.13.*' and platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32'",
+    "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
+    "(python_full_version == '3.13.*' and platform_machine != 'x86_64' and sys_platform == 'linux') or (python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32')",
+]
+dependencies = [
+    { name = "markdown-it-py", version = "4.4.0", source = { registry = "https://pypi.org/simple" } },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/29/89/fdbd5e6b47375564709eacb00d1c546e5f707d2a4e834e40ba8e7f77460d/mdit_py_plugins-0.8.0.tar.gz", hash = "sha256:7a6e8cfb7e01906ea60ac6d81b2375090a06e32484fcf2f6aa55dd56b00c3c26", size = 56997, upload-time = "2026-12-16T17:23:38.819Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/14/48/4e237c2bdf843b527a6f5ef23681974335ff92653b5729290d9d44539916/mdit_py_plugins-0.8.0-py3-none-any.whl", hash = "sha256:f8a0ef23a46fd7f647512f9df77b66aefeabd9909ac0fa384ccfa5619c06f31d", size = 78930, upload-time = "2026-12-16T17:23:37.525Z" },
 ]
 
 [[package]]
@@ -8853,7 +9044,8 @@ name = "mkdocs-material"
 version = "9.7.7"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "babel" },
+    { name = "babel", version = "2.17.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
+    { name = "babel", version = "2.19.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "backrefs" },
     { name = "colorama" },
     { name = "jinja2" },
@@ -9253,19 +9445,19 @@ wheels = [
 
 [[package]]
 name = "myst-parser"
-version = "4.0.1"
+version = "5.2.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "docutils" },
     { name = "jinja2" },
-    { name = "markdown-it-py" },
-    { name = "mdit-py-plugins" },
+    { name = "markdown-it-py", version = "4.4.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "mdit-py-plugins", version = "0.8.0", source = { registry = "https://pypi.org/simple" } },
     { name = "pyyaml" },
     { name = "sphinx" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/66/a5/9626ba4f73555b3735ad86247a8077d4603aa8628537687c839ab08bfe44/myst_parser-4.0.1.tar.gz", hash = "sha256:5cfea715e4f3574138aecbf7d54132296bfd72bb614d31168f48c477a830a7c4", size = 93985, upload-time = "2025-02-12T10:53:03.833Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/17/10/972ea332ed342ca106eb492a4d540beb92d4e19f47e64626f4bbd4657f31/myst_parser-5.2.1.tar.gz", hash = "sha256:abafc07e5ed7f78f1fe4d47281bbae5a0fcce28adeb5ba751203a0f38214fc09", size = 95994, upload-time = "2026-12-17T15:23:57.958Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5f/df/76d0321c3797b54b60fef9ec3bd6f4cfd124b9e422182156a1dd418722cf/myst_parser-4.0.1-py3-none-any.whl", hash = "sha256:9134e88959ec3b5780aedf8a99680ea242869d012e8821db3126d427edc9c95d", size = 84579, upload-time = "2025-02-12T10:53:02.078Z" },
+    { url = "https://files.pythonhosted.org/packages/fa/5c/cea001df25d444919aa4eadc5c4a81fe2f921af73ae91639e5e254f3f2a3/myst_parser-5.2.1-py3-none-any.whl", hash = "sha256:7fa3531303efc8f8818d0f9fddc3dc0b674979ecade48d7de4ff11e8390ea077", size = 107059, upload-time = "2026-12-17T15:23:56.573Z" },
 ]
 
 [[package]]
@@ -9352,7 +9544,7 @@ wheels = [
 
 [[package]]
 name = "nbsphinx"
-version = "0.9.7"
+version = "0.9.8"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "docutils" },
@@ -9362,9 +9554,9 @@ dependencies = [
     { name = "sphinx" },
     { name = "traitlets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1e/84/b1856b7651ac34e965aa567a158714c7f3bd42a1b1ce76bf423ffb99872c/nbsphinx-0.9.7.tar.gz", hash = "sha256:abd298a686d55fa894ef697c51d44f24e53aa312dadae38e82920f250a5456fe", size = 180479, upload-time = "2025-03-03T19:46:08.069Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e7/d1/82081750f8a78ad0399c6ed831d42623b891904e8e7b8a75878225cf1dce/nbsphinx-0.9.8.tar.gz", hash = "sha256:d0765908399a8ee2b57be7ae881cf2ea58d66db3af7bbf33e6eb48f83bea5495", size = 417469, upload-time = "2025-11-28T17:41:02.336Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/49/2d/8c8e635bcc6757573d311bb3c5445426382f280da32b8cd6d82d501ef4a4/nbsphinx-0.9.7-py3-none-any.whl", hash = "sha256:7292c3767fea29e405c60743eee5393682a83982ab202ff98f5eb2db02629da8", size = 31660, upload-time = "2025-03-03T19:46:06.581Z" },
+    { url = "https://files.pythonhosted.org/packages/03/78/843bcf0cf31f88d2f8a9a063d2d80817b1901657d83d65b89b3aa835732e/nbsphinx-0.9.8-py3-none-any.whl", hash = "sha256:92d95ee91784e56bc633b60b767a6b6f23a0445f891e24641ce3c3f004759ccf", size = 31961, upload-time = "2025-11-28T17:41:00.796Z" },
 ]
 
 [[package]]
@@ -10696,8 +10888,10 @@ dependencies = [
     { name = "bokeh" },
     { name = "linkify-it-py" },
     { name = "markdown" },
-    { name = "markdown-it-py" },
-    { name = "mdit-py-plugins" },
+    { name = "markdown-it-py", version = "3.0.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
+    { name = "markdown-it-py", version = "4.4.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
+    { name = "mdit-py-plugins", version = "0.4.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
+    { name = "mdit-py-plugins", version = "0.8.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "narwhals" },
     { name = "packaging" },
     { name = "pandas" },
@@ -12665,7 +12859,8 @@ name = "rich"
 version = "14.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "markdown-it-py" },
+    { name = "markdown-it-py", version = "3.0.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
+    { name = "markdown-it-py", version = "4.4.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "pygments" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/fe/75/af448d8e52bf1d8fa6a9d089ca6c07ff4453d86c65c145d0a300bb073b9b/rich-14.1.0.tar.gz", hash = "sha256:e497a48b844b0320d45007cdebfeaeed8db2a4f4bcf49f15e455cfc4af11eaa8", size = 224441, upload-time = "2025-07-25T07:32:58.125Z" }
@@ -12689,6 +12884,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/3d/8e/fe4e87460f8c62d8d5c683e09f19fbde5d9cfcfd0342d02df1f452999b5d/rioxarray-0.19.0.tar.gz", hash = "sha256:7819a0036fd874c8c8e280447cbbe43d8dc72fc4a14ac7852a665b1bdb7d4b04", size = 54600, upload-time = "2025-04-21T17:46:54.183Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2a/2f/63d2cacc0e525f8e3398bcf32bd3620385f22cd1600834ec49d7f3597a7b/rioxarray-0.19.0-py3-none-any.whl", hash = "sha256:494ee4fff1781072d55ee5276f5d07b63d93b05093cb33b926a12186ba5bb8ef", size = 62151, upload-time = "2025-04-21T17:46:52.801Z" },
+]
+
+[[package]]
+name = "roman-numerals"
+version = "4.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ae/f9/41dc953bbeb056c17d5f7a519f50fdf010bd0553be2d630bc69d1e022703/roman_numerals-4.1.0.tar.gz", hash = "sha256:1af8b147eb1405d5839e78aeb93131690495fe9da5c91856cb33ad55a7f1e5b2", size = 9077, upload-time = "2025-12-17T18:25:34.381Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/04/54/6f679c435d28e0a568d8e8a7c0a93a09010818634c3c3907fc98d8983770/roman_numerals-4.1.0-py3-none-any.whl", hash = "sha256:647ba99caddc2cc1e55a51e4360689115551bf4476d90e8162cf8c345fe233c7", size = 7676, upload-time = "2025-12-17T18:25:33.098Z" },
 ]
 
 [[package]]
@@ -13409,11 +13613,11 @@ wheels = [
 
 [[package]]
 name = "sphinx"
-version = "8.1.3"
+version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alabaster" },
-    { name = "babel" },
+    { name = "babel", version = "2.19.0", source = { registry = "https://pypi.org/simple" } },
     { name = "colorama", marker = "sys_platform == 'win32'" },
     { name = "docutils" },
     { name = "imagesize" },
@@ -13421,6 +13625,7 @@ dependencies = [
     { name = "packaging" },
     { name = "pygments" },
     { name = "requests" },
+    { name = "roman-numerals" },
     { name = "snowballstemmer" },
     { name = "sphinxcontrib-applehelp" },
     { name = "sphinxcontrib-devhelp" },
@@ -13429,23 +13634,23 @@ dependencies = [
     { name = "sphinxcontrib-qthelp" },
     { name = "sphinxcontrib-serializinghtml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6f/6d/be0b61178fe2cdcb67e2a92fc9ebb488e3c51c4f74a36a7824c0adf23425/sphinx-8.1.3.tar.gz", hash = "sha256:43c1911eecb0d3e161ad78611bc905d1ad0e523e4ddc202a58a821773dc4c927", size = 8184611, upload-time = "2024-10-13T20:27:13.93Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/64/d4/413466f0be8b1cb0e3e43893a148b96d7462d0923d82b4166b21afc5f30c/sphinx-9.2.0.tar.gz", hash = "sha256:90470459f3cab15d9dfed146c71cf77694b0445df17b2e0e69059cb9f7fc9ee4", size = 8782438, upload-time = "2026-10-21T00:05:15.019Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/26/60/1ddff83a56d33aaf6f10ec8ce84b4c007d9368b21008876fceda7e7381ef/sphinx-8.1.3-py3-none-any.whl", hash = "sha256:09719015511837b76bf6e03e42eb7595ac8c2e41eeb9c29c5b755c6b677992a2", size = 3487125, upload-time = "2024-10-13T20:27:10.448Z" },
+    { url = "https://files.pythonhosted.org/packages/c4/28/a0c50761cd215b7042f4bc617a6bc5c0cd7be62f75bc908e169e28a4d21e/sphinx-9.2.0-py3-none-any.whl", hash = "sha256:4c3ec13b612712c0d3ce4cbdd9e3eb91e68577e07a8e31f32f21cf178453578c", size = 3925388, upload-time = "2026-10-21T00:05:12.241Z" },
 ]
 
 [[package]]
 name = "sphinx-rtd-theme"
-version = "3.0.2"
+version = "3.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "docutils" },
     { name = "sphinx" },
     { name = "sphinxcontrib-jquery" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/91/44/c97faec644d29a5ceddd3020ae2edffa69e7d00054a8c7a6021e82f20335/sphinx_rtd_theme-3.0.2.tar.gz", hash = "sha256:b7457bc25dda723b20b086a670b9953c859eab60a2a03ee8eb2bb23e176e5f85", size = 7620463, upload-time = "2024-11-13T11:06:04.545Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/86/61/a26cca0071a03c114b2337fb84436a6b0369b71e4f3db06770fc9af94382/sphinx_rtd_theme-3.1.1.tar.gz", hash = "sha256:a075b2114163d74050edb00c8b693d8ef29090ec0c3766ae729283520c4eb777", size = 2783731, upload-time = "2026-12-17T17:52:43.62Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/85/77/46e3bac77b82b4df5bb5b61f2de98637724f246b4966cfc34bc5895d852a/sphinx_rtd_theme-3.0.2-py2.py3-none-any.whl", hash = "sha256:422ccc750c3a3a311de4ae327e82affdaf59eb695ba4936538552f3b00f4ee13", size = 7655561, upload-time = "2024-11-13T11:06:02.094Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/28/a482e27d81a195f65ca9dcdaeb6ad3fd0ac2b181bd44951cc30bde6691ce/sphinx_rtd_theme-3.1.1-py2.py3-none-any.whl", hash = "sha256:32a12af425b82d688459d0bec5ce5822fff7e72550afa06c53d131edfa173cbf", size = 2822873, upload-time = "2026-12-17T17:52:42.292Z" },
 ]
 
 [[package]]
