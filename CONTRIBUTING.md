@@ -22,6 +22,22 @@ uv sync --all-packages --all-extras --all-groups
 uv run python -c "import geo_infer_space, geo_infer_act; print('workspace ready')"
 ```
 
+## Documentation toolchain
+
+Every module's `docs` extra, and the root `docs` and `all` extras, install
+Sphinx, the RTD theme, nbsphinx and MyST only on Python 3.13-3.14. No Sphinx
+release that admits the `docutils>=0.23.1` security floor (GHSA-c3cf-rq9c-2hg9,
+GHSA-v94f-35v7-v735) supports 3.11-3.12, so those interpreters get `docutils`
+alone from the same extra. Application, test and wheel support stays on
+3.11-3.12, and every gate arm runs in that default environment.
+
+Build or preview documentation in a separate 3.13 environment:
+
+```bash
+uv sync --python 3.13 --extra docs                          # root extras
+uv sync --python 3.13 --package geo-infer-intra --extra docs # one module
+```
+
 ## Implementation workflow
 
 1. Inspect `git status --short` and the owning module before editing.
