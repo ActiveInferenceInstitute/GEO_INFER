@@ -96,18 +96,44 @@ class TestCredentialValidation:
 
         assert error.value.status_code == 401
 
-    def test_hash_fallback_applies_without_jwt_secret(
+    def test_missing_secret_rejects_unverified_token(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        import hashlib
-
         monkeypatch.delenv("COMMS_JWT_SECRET", raising=False)
         api = _api()
 
-        user_id = api._validate_credentials(self._credentials("raw-opaque-token"))
+        with pytest.raises(HTTPException) as error:
+            api._validate_credentials(self._credentials("raw-opaque-token"))
 
-        expected = "user_" + hashlib.sha256(b"raw-opaque-token").hexdigest()[:8]
-        assert user_id == expected
+        assert error.value.status_code == 401
+        assert "not configured" in error.value.detail
+
+
+def test_cors_wildcard_does_not_allow_credentials() -> None:
+    system = GeospatialCommunicationSystem(config={"enable_persistence": False})
+    api = CommunicationAPI(system, enable_auth=False, enable_cors=True)
+    cors = next(
+        middleware
+        for middleware in api.app.user_middleware
+        if middleware.cls.__name__ == "CORSMiddleware"
+    )
+    assert cors.kwargs["allow_credentials"] is False
+
+
+def test_cors_explicit_origin_allows_credentials() -> None:
+    system = GeospatialCommunicationSystem(config={"enable_persistence": False})
+    api = CommunicationAPI(
+        system,
+        enable_auth=False,
+        enable_cors=True,
+        cors_origins=["https://example.org"],
+    )
+    cors = next(
+        middleware
+        for middleware in api.app.user_middleware
+        if middleware.cls.__name__ == "CORSMiddleware"
+    )
+    assert cors.kwargs["allow_credentials"] is True
 
 
 class TestAuthenticatedHttpContract:
