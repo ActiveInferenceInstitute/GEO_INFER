@@ -75,6 +75,25 @@ class TestConstructionBindsNoPorts:
         tcp.bind(("", coordinator.coordination_port))
         tcp.close()
 
+    def test_denied_address_probe_closes_socket(self, monkeypatch):
+        """A denied UDP route lookup must release its socket before fallback."""
+        probes: list[socket.socket] = []
+
+        def deny_connect(probe: socket.socket, address: object) -> None:
+            probes.append(probe)
+            raise PermissionError("address lookup denied")
+
+        try:
+            with monkeypatch.context() as patch:
+                patch.setattr(socket.socket, "connect", deny_connect)
+                coordinator = DistributedCoordinator()
+            assert coordinator.current_node.ip_address == "127.0.0.1"
+            assert len(probes) == 1
+            assert probes[0].fileno() == -1
+        finally:
+            for probe in probes:
+                probe.close()
+
     def test_construction_spawns_no_threads(self):
         for role in ("worker", "coordinator", "master"):
             coordinator = _make_coordinator(role=role)

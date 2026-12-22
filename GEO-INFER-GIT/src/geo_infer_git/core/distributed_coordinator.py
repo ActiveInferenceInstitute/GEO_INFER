@@ -223,11 +223,9 @@ class DistributedCoordinator:
         """Get local IP address."""
         try:
             # Create a socket to determine local IP
-            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            s.connect(("8.8.8.8", 80))
-            ip = s.getsockname()[0]
-            s.close()
-            return cast(str, ip)
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect(("8.8.8.8", 80))
+                return cast(str, s.getsockname()[0])
         except Exception:
             logger.debug(
                 "Local IP detection failed; defaulting to 127.0.0.1", exc_info=True
