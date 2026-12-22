@@ -331,9 +331,9 @@ class TestLocalFileBackend:
     """Test cases for LocalFileBackend."""
 
     @pytest.fixture
-    def backend_config(self):
+    def backend_config(self, tmp_path):
         """Create test backend configuration."""
-        return {"base_path": "/tmp/test_geo_data"}
+        return {"base_path": str(tmp_path / "test_geo_data")}
 
     @pytest.fixture
     def backend(self, backend_config):

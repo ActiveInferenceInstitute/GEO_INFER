@@ -19,6 +19,22 @@ from typing import Any
 
 
 @pytest.fixture(autouse=True)
+def isolated_local_storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep real local storage private to each test and parallel worker."""
+    from geo_infer_data.core.storage import AdaptiveDataStorage
+
+    original = AdaptiveDataStorage._get_backend_configs
+
+    def private_configs(storage: AdaptiveDataStorage) -> dict[str, dict[str, Any]]:
+        configs = original(storage)
+        if "local" in configs:
+            configs["local"]["base_path"] = str(tmp_path / "geo_infer_data")
+        return configs
+
+    monkeypatch.setattr(AdaptiveDataStorage, "_get_backend_configs", private_configs)
+
+
+@pytest.fixture(autouse=True)
 def owned_event_loop() -> Iterator[None]:
     """Give each test an explicitly closed current-thread event loop.
 
