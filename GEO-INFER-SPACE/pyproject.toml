@@ -66,10 +66,14 @@ dev = [
     "mypy>=0.910",
 ]
 docs = [
-    "sphinx>=4.2.0",
-    "sphinx-rtd-theme>=1.0.0",
-    "nbsphinx>=0.8.0",
-    "myst-parser>=0.15.0",
+    # Sphinx tools require Python 3.13+: no Sphinx release that admits the
+    # docutils advisory floor supports 3.11-3.12, so those interpreters get
+    # docutils alone from this extra.
+    "docutils>=0.23.1",
+    "sphinx>=9.2.0; python_version >= '3.13'",
+    "sphinx-rtd-theme>=1.3.0; python_version >= '3.13'",
+    "nbsphinx>=0.8.0; python_version >= '3.13'",
+    "myst-parser>=4.0.0; python_version >= '3.13'",
 ]
 optional = [
     "laspy>=2.0.0",
@@ -89,6 +93,8 @@ viz = [
     "folium>=0.12.0"
 ]
 all = [
+    # Sphinx tools require Python 3.13+ (docutils>=0.23.1 floor).
+    "docutils>=0.23.1",
     "fiona>=1.8.21",
     "dask>=2021.10.0",
     "dask[dataframe]>=2021.10.0",
@@ -98,8 +104,8 @@ all = [
     "laspy>=2.0.0",
     "matplotlib>=3.5.0",
     "mypy>=0.910",
-    "myst-parser>=0.15.0",
-    "nbsphinx>=0.8.0",
+    "myst-parser>=4.0.0; python_version >= '3.13'",
+    "nbsphinx>=0.8.0; python_version >= '3.13'",
     "numba>=0.56.0",
     "osmnx>=1.2.0",
     "plotly>=5.0.0",
@@ -110,8 +116,8 @@ all = [
     "rioxarray>=0.11.0",
     "ruff<0.16,>=0.15.6",
     "seaborn>=0.11.0",
-    "sphinx-rtd-theme>=1.0.0",
-    "sphinx>=4.2.0",
+    "sphinx-rtd-theme>=1.3.0; python_version >= '3.13'",
+    "sphinx>=9.2.0; python_version >= '3.13'",
     "srai>=0.10.2",
     "xarray>=0.20.0",
 ]
