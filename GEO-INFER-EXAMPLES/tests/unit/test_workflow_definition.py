@@ -211,10 +211,10 @@ class TestWorkflowFileIO:
         assert loaded.id == "yaml_io"
         assert len(loaded.steps) == 3
 
-    def test_unsupported_format_save_raises(self):
+    def test_unsupported_format_save_raises(self, tmp_path):
         wf = _make_workflow()
         with pytest.raises(ValueError, match="Unsupported format"):
-            save_workflow_to_file(wf, "/tmp/test.txt", format="txt")
+            save_workflow_to_file(wf, tmp_path / "test.txt", format="txt")
 
     def test_unsupported_format_load_raises(self):
         with tempfile.NamedTemporaryFile(suffix=".csv", delete=False, mode="w") as f:

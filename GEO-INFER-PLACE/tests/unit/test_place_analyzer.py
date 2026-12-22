@@ -8,6 +8,7 @@ location management, analysis workflows, and integration capabilities.
 
 import os
 import sys
+import tempfile
 import unittest
 
 import yaml
@@ -180,7 +181,7 @@ class TestForestHealthMonitor(unittest.TestCase):
                 config=self.config,
                 data_integrator=self.data_integrator,
                 spatial_processor=self.spatial_processor,
-                output_dir="/tmp/test_output",
+                output_dir=self.enterContext(tempfile.TemporaryDirectory()),
             )
 
         except ImportError as e:
