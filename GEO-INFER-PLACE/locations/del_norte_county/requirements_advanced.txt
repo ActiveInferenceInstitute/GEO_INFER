@@ -108,7 +108,6 @@ geopy>=2.2.0                # Geocoding and distance calculations
 
 # Machine learning for geospatial analysis
 xgboost>=1.6.0              # Gradient boosting (optional)
-lightgbm>=3.3.0             # Light gradient boosting (optional)
 tensorflow>=2.10.0          # Deep learning (optional, large dependency)
 torch>=1.12.0               # PyTorch (optional, alternative to TensorFlow)
 
