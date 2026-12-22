@@ -68,7 +68,6 @@ mkdocs-material>=9.0.0
 # Optional: Advanced analysis features
 networkx>=3.1.0  # For social network analysis
 statsmodels>=0.14.0  # For statistical modeling
-lightgbm>=4.0.0  # For machine learning
 xgboost>=2.0.0  # For machine learning
 
 # Optional: Real-time data processing
