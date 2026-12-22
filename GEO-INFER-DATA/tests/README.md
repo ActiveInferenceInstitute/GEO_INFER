@@ -13,6 +13,7 @@ Tests workspace within `GEO-INFER-DATA`.
 
 ## Public Interface
 
+- `conftest.py:isolated_local_storage` (function)
 - `conftest.py:owned_event_loop` (function)
 - `conftest.py:sample_coordinates` (function)
 - `conftest.py:sample_geodataframe` (function)
