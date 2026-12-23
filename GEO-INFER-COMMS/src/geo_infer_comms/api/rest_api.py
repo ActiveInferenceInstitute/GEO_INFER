@@ -80,7 +80,7 @@ class CommunicationAPI:
             self.app.add_middleware(
                 CORSMiddleware,
                 allow_origins=cors_origins,
-                allow_credentials=True,
+                allow_credentials=bool(cors_origins) and "*" not in cors_origins,
                 allow_methods=["*"],
                 allow_headers=["*"],
             )
@@ -618,14 +618,14 @@ class CommunicationAPI:
                 )
             return str(user_id)
 
-        # Fallback: derive a deterministic user identifier from the token
-        import hashlib
-
-        digest = hashlib.sha256(token.encode()).hexdigest()[:8]
-        user_id = f"user_{digest}"
-
-        self.logger.debug("Token validated via hash fallback for %s", user_id)
-        return user_id
+        # No signing secret means no token can be verified. Fail closed rather
+        # than deriving an identity from unverified input.
+        self.logger.warning("Rejected token: COMMS_JWT_SECRET is not configured")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication is not configured",
+            headers=BEARER_CHALLENGE,
+        )
 
     def start_server(self) -> None:
         """Start the API server."""

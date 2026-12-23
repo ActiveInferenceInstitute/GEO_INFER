@@ -185,11 +185,13 @@ class EconomicAnalysisAPI:
 
     def _setup_middleware(self) -> None:
         """Setup API middleware for security and performance."""
-        # CORS middleware
+        # CORS middleware. Credentials are only safe with an explicit,
+        # wildcard-free origin list.
+        cors_origins = self.config.get("cors_origins", ["*"])
         self.app.add_middleware(
             CORSMiddleware,
-            allow_origins=self.config.get("cors_origins", ["*"]),
-            allow_credentials=True,
+            allow_origins=cors_origins,
+            allow_credentials=bool(cors_origins) and "*" not in cors_origins,
             allow_methods=["GET", "POST", "PUT", "DELETE"],
             allow_headers=["*"],
         )
