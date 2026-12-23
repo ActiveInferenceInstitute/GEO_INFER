@@ -256,10 +256,11 @@ class WebSocketConnection:
             user_id = str(user_id)
 
         if user_id is None:
-            import hashlib
-
-            digest = hashlib.sha256(str(token).encode()).hexdigest()[:8]
-            user_id = f"user_{digest}"
+            self.logger.warning(
+                "Rejected websocket token: COMMS_JWT_SECRET is not configured"
+            )
+            await self.send_error("Authentication is not configured")
+            return
 
         self.authenticated = True
         self.user_id = user_id
