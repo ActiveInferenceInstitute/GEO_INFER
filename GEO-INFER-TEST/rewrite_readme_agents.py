@@ -708,6 +708,10 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve -
 - Full method, limits, study design and cross-repository ownership:
   [`docs/cascadia_river_homing.md`](../../docs/cascadia_river_homing.md); the
   results page: [`docs/cascadia_dashboard.md`](../../docs/cascadia_dashboard.md).
+- `planning_depth_study.py` asks how many moves ahead the agent must plan on
+  rivers with up to 20,000 cells. It runs on a CPU, starts with `--part smoke`
+  and does not use the GNN fixtures. Method and results:
+  [`docs/planning_depth_study.md`](../../docs/planning_depth_study.md).
 - A page-by-page walk-through of the simulation, the generative model and how
   active inference is used:
   [`docs/examples/homeward`](../../../docs/examples/homeward/README.md).
@@ -1009,6 +1013,9 @@ services separately before using the optional streaming tools.
   expectations. The offline builder's only third-party import is `h3`.
 - Keep claims at the strength of a finite illustrative model: no ecological,
   float32 or Lean claim follows from a local run.
+- `planning_depth_study.py` writes to a new file and never to `data/` itself.
+  `data/planning_depth_20261222.json` is a retained edition; publish changed
+  runs under a new date.
 """,
     "GEO-INFER-ACT/tests/integration": """
 ## Cascadia Test Contracts
@@ -1329,6 +1336,23 @@ it does not authenticate the source or change matrices, axes, explicit units or
 inference methods. Explicit space options remain authoritative over recorded
 declarations. Factored artifacts retain their existing provenance contract.
 See [GNN interchange](docs/gnn_interchange.md) for released producer commands.
+
+## Large Grids and Multi-step Planning
+
+- `geo_infer_act.core.flow_planning.LookaheadPlanner` scores every action
+  sequence of a chosen depth on a `SparseFlowModel` with thousands of states.
+  It groups states that no remaining action sequence can tell apart, so results
+  are exact and the deepest layers do not grow with the network. At depth one it
+  equals pymdp @PYMDP@.
+- `geo_infer_act.models.river_homing_sparse.compile_sparse_river_homing`
+  compiles an `H3FlowNetwork` without a dense transition table;
+  `branching_river_homing` declares an abstract river of any size.
+- `geo_infer_act.runners.planning_depth.run_planning_depth` compares depths with
+  shared random numbers and keeps every seed, including runs that never arrive.
+- `geo_infer_act.core.h3_belief_field.H3BeliefField` updates one belief per H3
+  cell when all cells share a model. `SpatialActiveInferenceAgent` keeps a
+  separate pymdp agent per cell and stops at about 1,000 cells.
+- All of these use float64 on the CPU. See `docs/planning_depth_study.md`.
 
 ## Cascadia River Homing Example
 
@@ -1780,6 +1804,24 @@ generated output with `uv run --frozen python scripts/gate.py docs`.
   library call cannot mutate the caller's matplotlib or seaborn configuration.
 - H3 visualization writers must create output directories and handle constant
   metric ranges without emitting invalid colorbar limits.
+
+## Large-scale Planning Contracts
+
+- `LookaheadPlanner` and `H3BeliefField` evaluate pymdp's equations directly in
+  float64 instead of building pymdp agents. Keep
+  `test_flow_planning.py::test_depth_one_equals_pymdp` and
+  `test_h3_belief_field.py::test_steps_match_the_pymdp_agent` as their link to
+  pymdp @PYMDP@. Other H3 runtime paths still go through the adapter.
+- `models/river_homing.py` stays free of NumPy and SciPy imports so the study
+  command line can parse and reject designs quickly. Array code belongs in
+  `models/river_homing_sparse.py`.
+- State grouping compares values exactly. Do not add a tolerance: merging states
+  that differ slightly makes the plan approximate without saying so.
+- Report planning studies with every seed, the step limit and the comparison on
+  shared random numbers. Never drop runs that do not arrive.
+- `FlowNetworkSelection.outlet="largest"` and `max_sea_gap` above one are
+  declared choices for fine resolutions. Keep the defaults for the reference
+  example.
 
 ## Cascadia Example Contracts
 
