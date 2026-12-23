@@ -37,6 +37,7 @@
 - `homeward_study.py`
 - `homeward_views.py`
 - `local_check.py`
+- `planning_depth_study.py`
 - `plot_model_pairs.py`
 - `run_model_matrix.py`
 - `run_model_pair.py`
@@ -121,6 +122,9 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
   expectations. The offline builder's only third-party import is `h3`.
 - Keep claims at the strength of a finite illustrative model: no ecological,
   float32 or Lean claim follows from a local run.
+- `planning_depth_study.py` writes to a new file and never to `data/` itself.
+  `data/planning_depth_20261222.json` is a retained edition; publish changed
+  runs under a new date.
 
 ## Integration Notes
 

@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- ACT plans several moves ahead on networks with thousands of states.
+  `core.flow_planning.LookaheadPlanner` scores every action sequence exactly by
+  grouping states that the remaining moves cannot tell apart. Its results equal
+  pymdp 1.0.5 at depth one and dense evaluation at greater depths.
+  `models.river_homing_sparse.compile_sparse_river_homing` compiles river-homing
+  networks without a dense transition table, and `branching_river_homing`
+  declares abstract rivers of any size.
+- `core.h3_belief_field.H3BeliefField` updates one belief per H3 cell for large
+  grids that share a model. It matches `SpatialActiveInferenceAgent`, which is
+  limited to about 1,000 cells and now names the alternative in its size error.
+- `runners.planning_depth.run_planning_depth` compares planning depths on shared
+  random numbers. `examples/cascadia/planning_depth_study.py` runs the study in
+  `GEO-INFER-ACT/docs/planning_depth_study.md` on a CPU.
+- `FlowNetworkSelection` accepts `outlet="largest"` and `max_sea_gap` for fine H3
+  resolutions, where the retained lower Smith River lines leave a second sink
+  and end short of the coast. The defaults and the reference network are
+  unchanged.
+
 - Homeward supports reproducible paired seed studies, a sensitivity design,
   a guided replay of the agent and environment laws, cumulative arrival
   curves and per-seed outcomes. The opt-in app resumes interrupted studies.

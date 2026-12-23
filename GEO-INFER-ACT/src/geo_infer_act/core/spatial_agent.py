@@ -243,7 +243,10 @@ class SpatialActiveInferenceAgent:
             )
             > self.max_entries
         ):
-            raise ValueError("Spatial agent exceeds max_entries allocation budget")
+            raise ValueError(
+                "Spatial agent exceeds max_entries allocation budget; "
+                "H3BeliefField handles large grids that share one model"
+            )
         self.cells = candidate_cells
         self.cell_to_idx = {cell: idx for idx, cell in enumerate(self.cells)}
         self._build_neighbor_map()
