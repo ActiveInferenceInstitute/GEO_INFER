@@ -610,13 +610,13 @@ class TestPerformanceErrorHandling:
             pass
 
     def test_disk_space_error_handling(self):
-        """Test handling of disk space limitations."""
-        # Test with very limited disk space scenario
-        # This would typically be tested in a controlled environment
-        pass
+        """Disk-space exhaustion needs a controlled volume; not measured here."""
+        pytest.skip(
+            "requires a controlled disk-space-limited host; this suite has no such fixture"
+        )
 
     def test_cpu_limit_handling(self):
-        """Test handling of CPU limitations."""
-        # Test with CPU-intensive operations
-        # Should handle CPU constraints gracefully
-        pass
+        """CPU throttling needs a controlled host; not measured here."""
+        pytest.skip(
+            "requires a controlled CPU-limited host; this suite has no such fixture"
+        )
