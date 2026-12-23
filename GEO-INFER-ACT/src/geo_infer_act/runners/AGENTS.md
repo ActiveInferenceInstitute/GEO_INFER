@@ -34,6 +34,7 @@
 - `model_pair.py`
 - `model_pair_explorer.py`
 - `model_pair_plot.py`
+- `planning_depth.py`
 - `scenarios.py`
 - `study_diagnostics.py`
 - `study_visualization.py`

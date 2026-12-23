@@ -233,6 +233,23 @@ inference methods. Explicit space options remain authoritative over recorded
 declarations. Factored artifacts retain their existing provenance contract.
 See [GNN interchange](docs/gnn_interchange.md) for released producer commands.
 
+## Large Grids and Multi-step Planning
+
+- `geo_infer_act.core.flow_planning.LookaheadPlanner` scores every action
+  sequence of a chosen depth on a `SparseFlowModel` with thousands of states.
+  It groups states that no remaining action sequence can tell apart, so results
+  are exact and the deepest layers do not grow with the network. At depth one it
+  equals pymdp 1.0.5.
+- `geo_infer_act.models.river_homing_sparse.compile_sparse_river_homing`
+  compiles an `H3FlowNetwork` without a dense transition table;
+  `branching_river_homing` declares an abstract river of any size.
+- `geo_infer_act.runners.planning_depth.run_planning_depth` compares depths with
+  shared random numbers and keeps every seed, including runs that never arrive.
+- `geo_infer_act.core.h3_belief_field.H3BeliefField` updates one belief per H3
+  cell when all cells share a model. `SpatialActiveInferenceAgent` keeps a
+  separate pymdp agent per cell and stops at about 1,000 cells.
+- All of these use float64 on the CPU. See `docs/planning_depth_study.md`.
+
 ## Cascadia River Homing Example
 
 - `examples/cascadia/cascadia_homing.py` compiles the retained NHDPlus HR

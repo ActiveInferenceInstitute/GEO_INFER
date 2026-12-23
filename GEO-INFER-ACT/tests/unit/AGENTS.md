@@ -34,6 +34,7 @@
 - `test_dynamic_causal_model.py`
 - `test_ecological_model.py`
 - `test_efe_decomposition.py`
+- `test_flow_planning.py`
 - `test_free_energy.py`
 - `test_gaussian_contract.py`
 - `test_generative_efe.py`
@@ -48,6 +49,7 @@
 - `test_h3_active_inference.py`
 - `test_h3_adapter.py`
 - `test_h3_adapter_nested_grid_resolution.py`
+- `test_h3_belief_field.py`
 - `test_h3_flow_network.py`
 - `test_h3_grid_independence.py`
 - `test_h3_validation_logging.py`
@@ -60,6 +62,7 @@
 - `test_models.py`
 - `test_nested_h3_active_inference.py`
 - `test_perception_policy_timing.py`
+- `test_planning_depth.py`
 - `test_policy_decomposition.py`
 - `test_policy_selection.py`
 - `test_pymdp_h3_backend.py`

@@ -21,6 +21,7 @@ Data workspace within `GEO-INFER-ACT`.
 - `model_pairs_20261013.html`
 - `model_pairs_20261013.svg`
 - `model_pairs_20261013.zip`
+- `planning_depth_20261222.json`
 - `smith_river_homing.domain.json`
 - `smith_river_homing.export.json`
 - `smith_river_homing.geo-infer.json`

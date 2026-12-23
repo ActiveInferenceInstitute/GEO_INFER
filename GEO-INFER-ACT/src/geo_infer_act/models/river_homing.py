@@ -242,18 +242,21 @@ class RiverHomingModel:
         }
 
 
-def compile_river_homing(
-    network: H3FlowNetwork, parameters: RiverHomingParameters | None = None
-) -> RiverHomingModel:
-    """Compile habitat/odor fields and exact A-E matrices for a typed network.
+def log_preferences(parameters: RiverHomingParameters) -> tuple[float, ...]:
+    """Return log preferences ``C`` over habitat-odor observations."""
+    return tuple(
+        parameters.home_preference
+        if HABITATS[h] == "creek" and ODORS[d] == "strong"
+        else parameters.odor_preference[d]
+        for h in range(len(HABITATS))
+        for d in range(len(ODORS))
+    )
 
-    Habitat: the sea cell is marine; main-stem cells within ``estuary_hops`` of
-    the outlet and slough cells are estuary; other main-stem cells are river;
-    natal and tributary cells are creek. Odor: natal cells, the natal
-    confluence and ``strong_plume_hops`` main-stem cells below it are strong;
-    the remaining plume down to the sea is faint; every other cell has none.
-    """
-    parameters = parameters or RiverHomingParameters()
+
+def cue_fields(
+    network: H3FlowNetwork, parameters: RiverHomingParameters
+) -> tuple[list[int], list[int], dict[str, str]]:
+    """Return habitat class, odor level and landmark cells of a typed network."""
     cells = network.cells
     index = network.index()
     hops = network.hop_distance()
@@ -299,6 +302,38 @@ def compile_river_homing(
         if network.roles[cell] == "natal":
             odor[index[cell]] = 2
 
+    landmarks = {
+        "sea": sea,
+        "outlet": outlet,
+        "natal_confluence": natal_confluence,
+        "home": home,
+    }
+    for cell in cells:
+        if (
+            network.roles[cell] == "tributary"
+            and network.successor[cell] is not None
+            and network.roles[network.successor[cell]] == "main"
+        ):
+            landmarks.setdefault("decoy_confluence", network.successor[cell])
+    return habitat, odor, landmarks
+
+
+def compile_river_homing(
+    network: H3FlowNetwork, parameters: RiverHomingParameters | None = None
+) -> RiverHomingModel:
+    """Compile habitat/odor fields and exact A-E matrices for a typed network.
+
+    Habitat: the sea cell is marine; main-stem cells within ``estuary_hops`` of
+    the outlet and slough cells are estuary; other main-stem cells are river;
+    natal and tributary cells are creek. Odor: natal cells, the natal
+    confluence and ``strong_plume_hops`` main-stem cells below it are strong;
+    the remaining plume down to the sea is faint; every other cell has none.
+    """
+    parameters = parameters or RiverHomingParameters()
+    cells = network.cells
+    index = network.index()
+    habitat, odor, landmarks = cue_fields(network, parameters)
+
     habitat_table, odor_table = (
         parameters.habitat_likelihood,
         parameters.odor_likelihood,
@@ -334,29 +369,10 @@ def compile_river_homing(
             if target:
                 put(target, cell, action, move)
 
-    C = tuple(
-        parameters.home_preference
-        if HABITATS[h] == "creek" and ODORS[d] == "strong"
-        else parameters.odor_preference[d]
-        for h in range(len(HABITATS))
-        for d in range(len(ODORS))
-    )
+    C = log_preferences(parameters)
     D = [_F(0)] * n
-    D[index[sea]] = parameters.initial_sea
-    D[index[outlet]] += 1 - parameters.initial_sea
-    landmarks = {
-        "sea": sea,
-        "outlet": outlet,
-        "natal_confluence": natal_confluence,
-        "home": home,
-    }
-    for cell in cells:
-        if (
-            network.roles[cell] == "tributary"
-            and network.successor[cell] is not None
-            and network.roles[network.successor[cell]] == "main"
-        ):
-            landmarks.setdefault("decoy_confluence", network.successor[cell])
+    D[index[landmarks["sea"]]] = parameters.initial_sea
+    D[index[landmarks["outlet"]]] += 1 - parameters.initial_sea
     model = RiverHomingModel(
         network=network,
         parameters=parameters,

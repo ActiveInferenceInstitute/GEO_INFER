@@ -128,6 +128,24 @@ uv run python GEO-INFER-TEST/run_unified_tests.py --module ACT
 - H3 visualization writers must create output directories and handle constant
   metric ranges without emitting invalid colorbar limits.
 
+## Large-scale Planning Contracts
+
+- `LookaheadPlanner` and `H3BeliefField` evaluate pymdp's equations directly in
+  float64 instead of building pymdp agents. Keep
+  `test_flow_planning.py::test_depth_one_equals_pymdp` and
+  `test_h3_belief_field.py::test_steps_match_the_pymdp_agent` as their link to
+  pymdp 1.0.5. Other H3 runtime paths still go through the adapter.
+- `models/river_homing.py` stays free of NumPy and SciPy imports so the study
+  command line can parse and reject designs quickly. Array code belongs in
+  `models/river_homing_sparse.py`.
+- State grouping compares values exactly. Do not add a tolerance: merging states
+  that differ slightly makes the plan approximate without saying so.
+- Report planning studies with every seed, the step limit and the comparison on
+  shared random numbers. Never drop runs that do not arrive.
+- `FlowNetworkSelection.outlet="largest"` and `max_sea_gap` above one are
+  declared choices for fine resolutions. Keep the defaults for the reference
+  example.
+
 ## Cascadia Example Contracts
 
 - Keep every river-homing probability an exact dyadic fraction; floats and
