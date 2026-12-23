@@ -609,14 +609,3 @@ class TestPerformanceErrorHandling:
             # Should handle memory errors gracefully
             pass
 
-    def test_disk_space_error_handling(self):
-        """Disk-space exhaustion needs a controlled volume; not measured here."""
-        pytest.skip(
-            "requires a controlled disk-space-limited host; this suite has no such fixture"
-        )
-
-    def test_cpu_limit_handling(self):
-        """CPU throttling needs a controlled host; not measured here."""
-        pytest.skip(
-            "requires a controlled CPU-limited host; this suite has no such fixture"
-        )
