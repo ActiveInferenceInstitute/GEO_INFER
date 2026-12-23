@@ -22,6 +22,7 @@ Docs workspace within `GEO-INFER-ACT`.
 - `gnn_interchange.md`
 - `mathematical_framework.md`
 - `method_inventory.md`
+- `planning_depth_study.md`
 - `references.md`
 - `world_systems_modeling.md`
 

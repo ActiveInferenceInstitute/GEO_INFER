@@ -20,6 +20,7 @@ Cascadia workspace within `GEO-INFER-ACT`.
 - `homeward_study.py`
 - `homeward_views.py`
 - `local_check.py`
+- `planning_depth_study.py`
 - `plot_model_pairs.py`
 - `run_model_matrix.py`
 - `run_model_pair.py`
@@ -172,6 +173,10 @@ uv run --no-sync python GEO-INFER-ACT/examples/cascadia/local_check.py --serve -
 - Full method, limits, study design and cross-repository ownership:
   [`docs/cascadia_river_homing.md`](../../docs/cascadia_river_homing.md); the
   results page: [`docs/cascadia_dashboard.md`](../../docs/cascadia_dashboard.md).
+- `planning_depth_study.py` asks how many moves ahead the agent must plan on
+  rivers with up to 20,000 cells. It runs on a CPU, starts with `--part smoke`
+  and does not use the GNN fixtures. Method and results:
+  [`docs/planning_depth_study.md`](../../docs/planning_depth_study.md).
 - A page-by-page walk-through of the simulation, the generative model and how
   active inference is used:
   [`docs/examples/homeward`](../../../docs/examples/homeward/README.md).

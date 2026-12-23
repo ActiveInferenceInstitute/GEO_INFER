@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from collections import Counter, deque
 from dataclasses import dataclass
+from functools import cached_property
 import hashlib
 import json
 import math
@@ -166,9 +167,16 @@ class FlowCellGraph:
         """Return every traced cell in sorted order."""
         return tuple(sorted(self.discharge))
 
+    @cached_property
+    def _incoming(self) -> Mapping[str, tuple[str, ...]]:
+        incoming: dict[str, list[str]] = {}
+        for source, target in self.edges:
+            incoming.setdefault(target, []).append(source)
+        return {cell: tuple(sorted(sources)) for cell, sources in incoming.items()}
+
     def predecessors(self, cell: str) -> tuple[str, ...]:
         """Return cells with a traced edge into ``cell``, sorted."""
-        return tuple(sorted(source for source, target in self.edges if target == cell))
+        return self._incoming.get(cell, ())
 
     def sinks(self) -> tuple[str, ...]:
         """Return cells without an outgoing traced edge."""
@@ -177,14 +185,11 @@ class FlowCellGraph:
 
     def hop_distance(self, outlet: str) -> dict[str, int]:
         """Breadth-first hop count from each cell to ``outlet`` along flow edges."""
-        incoming: dict[str, list[str]] = {}
-        for source, target in self.edges:
-            incoming.setdefault(target, []).append(source)
         distance = {outlet: 0}
         queue = deque([outlet])
         while queue:
             current = queue.popleft()
-            for source in sorted(incoming.get(current, [])):
+            for source in self.predecessors(current):
                 if source not in distance:
                     distance[source] = distance[current] + 1
                     queue.append(source)
@@ -243,12 +248,14 @@ def seaward_neighbors(
     coastline: Iterable[Sequence[tuple[float, float]]],
     *,
     seaward: str = "west",
+    ring: int = 1,
 ) -> tuple[str, ...]:
     """Return outlet neighbors whose centers lie seaward of a coastline.
 
     The coastline longitude at a cell-center latitude is interpolated from the
     supplied polylines; ``seaward`` names the open-water side. Cells are ranked
-    by their distance past the coastline, farthest first.
+    by their distance past the coastline, farthest first. ``ring`` selects cells
+    that many H3 steps away instead of direct neighbors.
     """
     if seaward not in {"west", "east"}:
         raise ValueError("seaward must be 'west' or 'east'")
@@ -267,7 +274,7 @@ def seaward_neighbors(
         return min(crossings) if seaward == "west" else max(crossings)
 
     ranked: list[tuple[float, str]] = []
-    for cell in h3.grid_ring(outlet, 1):
+    for cell in h3.grid_ring(outlet, ring):
         latitude, longitude = h3.cell_to_latlng(cell)
         coast = coast_longitude(latitude)
         if coast is None:
@@ -349,12 +356,12 @@ class H3FlowNetwork:
         """Return successor-chain hop counts to the terminal cell."""
         distance: dict[str, int] = {}
         for cell in self.cells:
-            chain: list[str] = []
+            chain: dict[str, None] = {}
             current: str | None = cell
             while current is not None and current not in distance:
-                if current in chain or len(chain) > len(self.cells):
+                if current in chain:
                     raise ValueError("Successor relation contains a cycle")
-                chain.append(current)
+                chain[current] = None
                 current = self.successor.get(current)
             base = -1 if current is None else distance[current]
             for offset, member in enumerate(reversed(chain), start=1):
@@ -452,6 +459,15 @@ class FlowNetworkSelection:
     Every other side channel joining the main stem is walked for
     ``side_channel_cells`` cells, or one cell when its confluence lies within
     ``slough_hops`` hops of the outlet (an estuary slough).
+
+    ``outlet`` decides what happens when tracing leaves more than one sink.
+    ``"only"`` rejects the graph. ``"largest"`` keeps the sink that drains the
+    most cells, which drops short lines that never join the main river.
+
+    ``max_sea_gap`` is how many H3 steps may separate the outlet from the sea
+    cell. At fine resolutions a flow line can end several cells short of the
+    coastline. The missing cells are filled with an H3 grid path and count as
+    main-stem cells; they are declared, not traced.
     """
 
     resolution: int
@@ -463,6 +479,40 @@ class FlowNetworkSelection:
     seaward: str = "west"
     sea_label: str = "Pacific Ocean"
     main_label: str | None = None
+    outlet: str = "only"
+    max_sea_gap: int = 1
+
+    def __post_init__(self) -> None:
+        if self.outlet not in {"only", "largest"}:
+            raise ValueError("outlet must be 'only' or 'largest'")
+        if (
+            isinstance(self.max_sea_gap, bool)
+            or not isinstance(self.max_sea_gap, int)
+            or self.max_sea_gap < 1
+        ):
+            raise ValueError("max_sea_gap must be a positive integer")
+
+
+def _bridge_to_sea(
+    graph: FlowCellGraph,
+    outlet: str,
+    coast: Sequence[Sequence[tuple[float, float]]],
+    selection: FlowNetworkSelection,
+) -> tuple[str, tuple[str, ...]]:
+    """Return the sea cell and the untraced cells between it and ``outlet``.
+
+    The bridge is listed from the sea side towards the outlet.
+    """
+    for ring in range(1, selection.max_sea_gap + 1):
+        for sea in seaward_neighbors(
+            outlet, coast, seaward=selection.seaward, ring=ring
+        ):
+            path = h3.grid_path_cells(sea, outlet)[:-1]
+            if len(path) == ring and (
+                ring == 1 or not any(cell in graph.discharge for cell in path)
+            ):
+                return path[0], tuple(path[1:])
+    raise ValueError("No outlet neighbor lies seaward of the coastline")
 
 
 def compile_flow_network(
@@ -473,21 +523,24 @@ def compile_flow_network(
 ) -> H3FlowNetwork:
     """Trace flow lines and select a typed sea/main/natal/side-channel network.
 
-    The traced graph must have exactly one sink (the outlet). The main stem
+    The traced graph must have exactly one sink (the outlet) unless
+    ``selection.outlet`` is ``"largest"``. The main stem
     follows the largest-discharge predecessor upstream from the outlet while
     discharge stays at least ``main_stem_min_discharge``. One sea cell is the
     outlet neighbor farthest past the coastline (features with the coastline
-    ftype). Cell order: sea, main stem from the outlet upstream, then side
+    ftype), or the nearest untraced seaward cell within
+    ``selection.max_sea_gap`` steps. Cell order: sea, main stem from the outlet upstream, then side
     channels by confluence from the outlet upstream.
     """
     graph = FlowCellGraph.from_features(
         features, selection.resolution, spacing_degrees=spacing_degrees
     )
     sinks = graph.sinks()
-    if len(sinks) != 1:
+    if not sinks or (len(sinks) != 1 and selection.outlet == "only"):
         raise ValueError(f"Expected one outlet sink, found {len(sinks)}")
-    outlet = sinks[0]
-    distance = graph.hop_distance(outlet)
+    drained = {sink: graph.hop_distance(sink) for sink in sinks}
+    outlet = max(sinks, key=lambda sink: (len(drained[sink]), sink))
+    distance = drained[outlet]
     main = [outlet]
     while True:
         candidates = [
@@ -505,16 +558,15 @@ def compile_flow_network(
         if (feature.get("properties") or {}).get("ftype") == COASTLINE_FTYPE
         for vertices in line_parts(feature["geometry"])
     ]
-    seaward = seaward_neighbors(outlet, coast, seaward=selection.seaward)
-    if not seaward:
-        raise ValueError("No outlet neighbor lies seaward of the coastline")
-    sea = seaward[0]
+    sea, bridge = _bridge_to_sea(graph, outlet, coast, selection)
+    traced = tuple(main)
+    main = [*bridge, *traced]
     main_label = selection.main_label or graph.stream_label(main)
 
     roles: dict[str, str] = {sea: "sea"}
     labels: dict[str, str] = {sea: selection.sea_label}
-    successor: dict[str, str | None] = {sea: None, outlet: sea}
-    upstream: dict[str, str | None] = {sea: outlet}
+    successor: dict[str, str | None] = {sea: None, main[0]: sea}
+    upstream: dict[str, str | None] = {sea: main[0]}
     side: dict[str, str | None] = {sea: None}
     for lower, upper in zip(main, main[1:] + [None]):
         roles[lower] = "main"
@@ -526,7 +578,7 @@ def compile_flow_network(
 
     taken = set(main) | {sea}
     channels: list[tuple[str, ...]] = []
-    for confluence in main:
+    for confluence in traced:
         options = [
             cell
             for cell in graph.predecessors(confluence)

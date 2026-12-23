@@ -113,6 +113,10 @@ The adapter retains this module's dependencies and authorization requirements.
   validates the exact installed version, uses explicit RNG-key action sampling,
   and returns normalized posterior, action posterior, negative EFE, and VFE/free
   energy metadata.
+- `core.flow_planning.LookaheadPlanner` scores every action sequence of a chosen
+  depth on networks with thousands of states, exactly and on a CPU.
+  `core.h3_belief_field.H3BeliefField` updates large H3 grids that share one
+  model. Tests tie both to pymdp. See `docs/planning_depth_study.md`.
 - `FreeEnergyCalculator.compute_categorical_free_energy(..., return_breakdown=True)`
   returns `FreeEnergyBreakdown` with `free_energy = complexity - accuracy`.
 - `FreeEnergyCalculator.compute_expected_free_energy(..., return_breakdown=True)`
