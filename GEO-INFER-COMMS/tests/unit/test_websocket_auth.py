@@ -1,13 +1,11 @@
 """Unit tests for WebSocket authentication semantics (M3-04).
 
-Covers the hard-reject contract: when ``COMMS_JWT_SECRET`` is configured, every
-token must validate as an HS256 JWT; a non-JWT token fails closed instead of
-falling back to hash-derived identity (which would let any token string
-authenticate). The hash identity applies only when no secret is configured.
+Covers the hard-reject contract: every token must validate as an HS256 JWT
+when ``COMMS_JWT_SECRET`` is configured, and an unconfigured secret fails
+closed rather than deriving an identity from an unverified token.
 """
 
 import asyncio
-import hashlib
 import json
 from typing import Any
 
@@ -58,16 +56,18 @@ def test_rejects_non_jwt_token_when_secret_configured(monkeypatch):
     assert "Invalid authentication token" in message["message"]
 
 
-def test_hash_identity_fallback_when_no_secret_configured(monkeypatch):
-    """Without a configured secret the documented hash identity still applies."""
+def test_rejects_any_token_when_no_secret_configured(monkeypatch):
+    """Without a secret no token can be verified, so authentication fails closed."""
     monkeypatch.delenv("COMMS_JWT_SECRET", raising=False)
 
     conn = _connection()
     asyncio.run(conn._handle_authentication({"token": "some-token"}))
 
-    expected = "user_" + hashlib.sha256(b"some-token").hexdigest()[:8]
-    assert conn.authenticated is True
-    assert conn.user_id == expected
+    assert conn.authenticated is False
+    assert conn.user_id is None
+    message = _last_message(conn)
+    assert message["type"] == "error"
+    assert "not configured" in message["message"]
 
 
 def test_accepts_valid_jwt_when_secret_configured(monkeypatch):
