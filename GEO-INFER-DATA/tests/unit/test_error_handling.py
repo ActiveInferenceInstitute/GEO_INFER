@@ -608,4 +608,3 @@ class TestPerformanceErrorHandling:
         except MemoryError:
             # Should handle memory errors gracefully
             pass
-
