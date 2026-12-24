@@ -7,7 +7,7 @@ authors:
   - name: Active Inference Institute
     website: https://activeinference.org
 version: 0.5.1
-date-released: "2026-12-01"
+date-released: "2026-12-24"
 license: AGPL-3.0-only
 repository-code: "https://github.com/ActiveInferenceInstitute/GEO_INFER"
 abstract: "GEO-INFER is a comprehensive geospatial inference framework organized as a fleet of 45 domain modules (GEO-INFER-*) applying active-inference principles to geospatial analysis across ecological, civic, and commercial domains."
