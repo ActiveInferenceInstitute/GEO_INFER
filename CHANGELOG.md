@@ -286,6 +286,22 @@ the GNN pin, the later entry gives the released state.
   MLflow is only used by GEO-INFER-AI's `mlops` extra. That module's 221 tests,
   15 of them MLflow tests, pass on 3.18.0, as do all 45 integration suites.
 
+The next three entries were added after publication. The changelog inside the
+0.5.1 source archive does not contain them; the release notes do.
+
+- COMMS rejects every REST and WebSocket token until `COMMS_JWT_SECRET` is set
+  (#233). Before, it accepted any bearer token when the secret was missing.
+  COMMS and ECON allow credentialed cross-origin requests only for an explicit
+  origin list without a wildcard. SPACE, DATA and the HEALTH command-line server
+  no longer allow them.
+- LightGBM is removed from the root `ai` and `all` extras and from three example
+  installs (#232). No code used it, and GHSA-fhjh-xqqj-cjf5 listed no patched
+  version at review.
+- The documentation extras require `docutils>=0.23.1`, which fixes
+  GHSA-c3cf-rq9c-2hg9 and GHSA-v94f-35v7-v735. The Sphinx tools in those extras
+  now need Python 3.13 or later. On 3.11 and 3.12 the extras install docutils
+  alone.
+
 ### Version preparation (2026-12-01, #160)
 
 - BAYES: drop the `numpy<2` cap; cap `arviz<1`, the real constraint (arviz 1.x
