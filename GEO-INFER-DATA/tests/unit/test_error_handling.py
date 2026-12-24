@@ -608,15 +608,3 @@ class TestPerformanceErrorHandling:
         except MemoryError:
             # Should handle memory errors gracefully
             pass
-
-    def test_disk_space_error_handling(self):
-        """Test handling of disk space limitations."""
-        # Test with very limited disk space scenario
-        # This would typically be tested in a controlled environment
-        pass
-
-    def test_cpu_limit_handling(self):
-        """Test handling of CPU limitations."""
-        # Test with CPU-intensive operations
-        # Should handle CPU constraints gracefully
-        pass
