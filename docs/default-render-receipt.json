@@ -1,0 +1,10 @@
+{
+  "schema": "geo-infer-default-render/v1",
+  "source_revision": "72df60b8465c3b583939dc6c02d794736db09b58",
+  "source_commit": "72df60b84",
+  "source_hash": "e792b96beeca3623",
+  "dirty_file_count": 0,
+  "pdf_path": "output/pdf/GEO-INFER_combined.pdf",
+  "pdf_bytes": 984099,
+  "pdf_sha256": "ac881bf0b45a298f5b07c08c04fe09b2bef4d481b6914e96526754a9afedf68e"
+}
