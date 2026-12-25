@@ -12,10 +12,10 @@ import pandas as pd
 import geopandas as gpd
 from shapely.geometry import Polygon
 import requests
-import zipfile
 import os
 
 from .data_sources import CascadianMortgageDataSources
+from geo_infer_place.locations.cascadia.core.safe_archive import safe_extract_zip
 from geo_infer_space.utils.h3_utils import cell_to_latlng_boundary
 from typing import TYPE_CHECKING
 
@@ -79,8 +79,7 @@ class GeoInferMortgageDebt:
                     return gpd.GeoDataFrame()
 
             logger.info(f"Unzipping {zip_path}")
-            with zipfile.ZipFile(zip_path, "r") as zip_ref:
-                zip_ref.extractall(shapefile_dir)
+            safe_extract_zip(zip_path, shapefile_dir)
 
         try:
             gdf = gpd.read_file(shapefile_dir)

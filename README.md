@@ -159,7 +159,7 @@ the exact reproducible exception list.
 | [GEO-INFER-ENERGY](GEO-INFER-ENERGY/) | `geo_infer_energy` | 9 | 9 |
 | [GEO-INFER-EXAMPLES](GEO-INFER-EXAMPLES/) | `geo_infer_examples` | 7 | 11 |
 | [GEO-INFER-FOREST](GEO-INFER-FOREST/) | `geo_infer_forest` | 9 | 8 |
-| [GEO-INFER-GIT](GEO-INFER-GIT/) | `geo_infer_git` | 22 | 19 |
+| [GEO-INFER-GIT](GEO-INFER-GIT/) | `geo_infer_git` | 22 | 20 |
 | [GEO-INFER-HEALTH](GEO-INFER-HEALTH/) | `geo_infer_health` | 18 | 15 |
 | [GEO-INFER-INSURANCE](GEO-INFER-INSURANCE/) | `geo_infer_insurance` | 21 | 12 |
 | [GEO-INFER-INTRA](GEO-INFER-INTRA/) | `geo_infer_intra` | 9 | 10 |
@@ -172,7 +172,7 @@ the exact reproducible exception list.
 | [GEO-INFER-OPS](GEO-INFER-OPS/) | `geo_infer_ops` | 17 | 18 |
 | [GEO-INFER-ORG](GEO-INFER-ORG/) | `geo_infer_org` | 5 | 7 |
 | [GEO-INFER-PEP](GEO-INFER-PEP/) | `geo_infer_pep` | 40 | 16 |
-| [GEO-INFER-PLACE](GEO-INFER-PLACE/) | `geo_infer_place` | 104 | 33 |
+| [GEO-INFER-PLACE](GEO-INFER-PLACE/) | `geo_infer_place` | 105 | 34 |
 | [GEO-INFER-REQ](GEO-INFER-REQ/) | `geo_infer_req` | 5 | 7 |
 | [GEO-INFER-RISK](GEO-INFER-RISK/) | `geo_infer_risk` | 15 | 24 |
 | [GEO-INFER-SEC](GEO-INFER-SEC/) | `geo_infer_sec` | 22 | 20 |
@@ -189,8 +189,8 @@ the exact reproducible exception list.
 | Metric | Value |
 | --- | ---: |
 | Modules | 45 |
-| Python source files | 1052 |
-| Python test files | 844 |
+| Python source files | 1053 |
+| Python test files | 846 |
 | Repository README.md files | 877 |
 | Repository AGENTS.md files | 877 |
 

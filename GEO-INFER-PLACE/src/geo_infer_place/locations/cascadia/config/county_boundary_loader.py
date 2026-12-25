@@ -16,7 +16,7 @@ import geopandas as gpd
 from shapely.geometry import Polygon, MultiPolygon, mapping
 import requests
 import tempfile
-import zipfile
+from geo_infer_place.locations.cascadia.core.safe_archive import safe_extract_zip
 
 logger = logging.getLogger(__name__)
 
@@ -276,8 +276,7 @@ class CountyBoundaryLoader:
                     f.write(content)
 
                 # Extract shapefile
-                with zipfile.ZipFile(zip_path, "r") as zip_ref:
-                    zip_ref.extractall(temp_path)
+                safe_extract_zip(zip_path, temp_path)
 
                 # Find the .shp file
                 shp_files = list(temp_path.glob("*.shp"))

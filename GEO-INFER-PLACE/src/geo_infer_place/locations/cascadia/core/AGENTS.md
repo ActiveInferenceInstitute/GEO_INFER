@@ -35,6 +35,7 @@
 - `geo_infer_integrations.py`
 - `real_data_acquisition.py`
 - `reporting_engine.py`
+- `safe_archive.py`
 - `setup_manager.py`
 
 ## Validation
