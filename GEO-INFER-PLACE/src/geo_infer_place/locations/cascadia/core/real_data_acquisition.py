@@ -22,7 +22,6 @@ from pathlib import Path
 import json
 import time
 import logging
-import zipfile
 from urllib.parse import urlparse
 import subprocess
 import os
@@ -34,6 +33,7 @@ from selenium.webdriver.chrome.options import Options
 
 # Enhanced logging
 from .enhanced_logging import DataSourceLogger, ProcessingLogger
+from .safe_archive import safe_extract_zip
 
 logger = logging.getLogger(__name__)
 
@@ -595,8 +595,7 @@ class RealDataAcquisition:
             # If it's a zip file, extract it and return the first geospatial file found
             if ext == ".zip":
                 try:
-                    with zipfile.ZipFile(output_path, "r") as zip_ref:
-                        zip_ref.extractall(self.output_dir)
+                    safe_extract_zip(output_path, self.output_dir)
                     # Prefer GeoJSON, then shapefile; constrain search to current prefix
                     extracted = None
                     for extracted_file in sorted(

@@ -11,12 +11,13 @@ from datetime import datetime
 from typing import NamedTuple, Any
 from pathlib import Path
 import requests
-import zipfile
 
 import pandas as pd
 import geopandas as gpd
 import numpy as np
 from shapely.geometry import Polygon
+
+from geo_infer_place.locations.cascadia.core.safe_archive import safe_extract_zip
 import rasterio
 from rasterio.mask import mask
 
@@ -270,8 +271,7 @@ class CascadianCurrentUseDataSources:
         # Unzip the file if the directory doesn't exist
         if not unzip_dir.exists():
             logger.info(f"Unzipping {national_zip_filepath}...")
-            with zipfile.ZipFile(national_zip_filepath, "r") as zip_ref:
-                zip_ref.extractall(unzip_dir)
+            safe_extract_zip(national_zip_filepath, unzip_dir)
             logger.info(f"Unzipped to {unzip_dir}")
 
         national_tif_files = list(unzip_dir.glob("*.tif"))
