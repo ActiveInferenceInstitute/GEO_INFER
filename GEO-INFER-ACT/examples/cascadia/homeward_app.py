@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 import json
 import mimetypes
 import os
@@ -295,7 +295,7 @@ class Jobs:
         )
 
 
-class AppServer(ThreadingHTTPServer):
+class AppServer(local_check.LoopbackServer):
     """Serve an augmented copy of the reference entirely from memory."""
 
     def __init__(

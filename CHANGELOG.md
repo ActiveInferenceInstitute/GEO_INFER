@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Homeward dashboard and application servers start without a reverse DNS
+  lookup, which could block them for more than 30 seconds on macOS.
+- The Homeward Evidence tab no longer scrolls sideways on narrow phones with
+  wide system fonts. A long file name in a table caption now wraps, and the
+  browser check also measures every tab at 320 pixels with a wide font.
+
 ## [0.5.1] - 2026-12-24
 
 [PR #160](https://github.com/ActiveInferenceInstitute/GEO_INFER/pull/160)

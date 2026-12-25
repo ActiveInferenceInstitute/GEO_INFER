@@ -105,6 +105,7 @@ import secrets
 from pathlib import Path
 import shlex
 import signal
+import socketserver
 import sys
 import tempfile
 import threading
@@ -666,6 +667,20 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
         return io.BytesIO(data)
 
 
+class LoopbackServer(http.server.ThreadingHTTPServer):
+    """A threading HTTP server that binds without a reverse DNS lookup.
+
+    ``HTTPServer.server_bind`` calls ``socket.getfqdn``, which can block for more
+    than 30 seconds on macOS. Nothing here uses the looked-up name, so the address
+    stands in for it.
+    """
+
+    def server_bind(self) -> None:
+        """Bind the socket and record its address as the server name."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def bind_server(output: Path, port: int) -> http.server.ThreadingHTTPServer:
     """Reserve ``port`` on the loopback interface for a server of ``output``.
 
@@ -675,9 +690,7 @@ def bind_server(output: Path, port: int) -> http.server.ThreadingHTTPServer:
     host is a constant: this function has no way to bind another interface.
     """
     handler = functools.partial(DashboardHandler, directory=str(output))
-    server = http.server.ThreadingHTTPServer(
-        (LOOPBACK_HOST, port), handler, bind_and_activate=False
-    )
+    server = LoopbackServer((LOOPBACK_HOST, port), handler, bind_and_activate=False)
     try:
         server.server_bind()
         server.server_activate()
