@@ -12,9 +12,10 @@ import requests
 import geopandas as gpd
 from pathlib import Path
 import json
-import zipfile
 import tempfile
 from shapely.geometry import Polygon
+
+from geo_infer_place.locations.cascadia.core.safe_archive import safe_extract_zip
 
 # Configure logging
 
@@ -74,8 +75,7 @@ class EmpiricalDataDownloader:
                     f.write(chunk)
 
             # Extract and process
-            with zipfile.ZipFile(zip_path, "r") as zip_ref:
-                zip_ref.extractall(temp_path)
+            safe_extract_zip(zip_path, temp_path)
 
             # Find the shapefile
             shp_files = list(temp_path.glob("*.shp"))

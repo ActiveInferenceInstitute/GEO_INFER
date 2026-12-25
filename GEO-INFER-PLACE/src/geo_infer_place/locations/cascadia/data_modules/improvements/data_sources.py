@@ -18,6 +18,8 @@ from geo_infer_space.utils.h3_utils import (
 )
 from shapely.geometry import Polygon
 
+from geo_infer_place.locations.cascadia.core.safe_archive import safe_extract_zip
+
 logger = logging.getLogger(__name__)
 
 
@@ -87,9 +89,8 @@ class CascadianImprovementsDataSources:
                 with open(zip_path, "wb") as f:
                     f.write(response.content)
 
-                with zipfile.ZipFile(zip_path, "r") as zip_ref:
-                    os.makedirs(zip_boundaries_dir, exist_ok=True)
-                    zip_ref.extractall(zip_boundaries_dir)
+                os.makedirs(zip_boundaries_dir, exist_ok=True)
+                safe_extract_zip(zip_path, zip_boundaries_dir)
                 os.remove(zip_path)  # Clean up the zip file
 
             except requests.exceptions.RequestException as e:
@@ -144,7 +145,7 @@ class CascadianImprovementsDataSources:
                     os.remove(zip_path)
                     return None
                 geojson_filename = geojson_files[0]
-                zip_ref.extract(geojson_filename, path=self.data_dir)
+                safe_extract_zip(zip_path, self.data_dir, members=[geojson_filename])
                 os.rename(os.path.join(self.data_dir, geojson_filename), geojson_path)
             logger.info(f"Unzipped and renamed to {geojson_path}.")
             return geojson_path
