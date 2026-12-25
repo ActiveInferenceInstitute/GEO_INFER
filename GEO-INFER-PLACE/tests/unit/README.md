@@ -14,6 +14,7 @@ Unit workspace within `GEO-INFER-PLACE`.
 - `test_california_monitoring.py`
 - `test_california_robustness.py`
 - `test_cascadia_flowlines.py`
+- `test_cascadia_safe_archive.py`
 - `test_comprehensive_dashboard.py`
 - `test_crescent_city_intel.py`
 - `test_dashboard_advanced.py`
