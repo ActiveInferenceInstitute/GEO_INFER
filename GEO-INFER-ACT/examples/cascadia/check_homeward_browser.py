@@ -281,6 +281,19 @@ def exercise(page: Page) -> None:
             assert page.locator(".masthead nav").evaluate(
                 "nav => nav.scrollWidth <= nav.clientWidth"
             ), (width, tab, "view links clipped")
+            if width == 320:
+                # Linux falls back to wider fonts than macOS; try that width everywhere.
+                overflow = page.evaluate(
+                    """() => {
+                      const root = document.documentElement;
+                      for (const name of ['--font', '--book'])
+                        root.style.setProperty(name, "Verdana, 'DejaVu Sans', sans-serif");
+                      const extra = root.scrollWidth - innerWidth;
+                      for (const name of ['--font', '--book']) root.style.removeProperty(name);
+                      return extra;
+                    }"""
+                )
+                assert overflow <= 0, (width, tab, "wide font", overflow)
             if tab == "Journey":
                 assert page.locator("#map-svg").bounding_box()["y"] < height
                 assert page.locator("#play").bounding_box()["y"] < height

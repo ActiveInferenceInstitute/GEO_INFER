@@ -776,6 +776,7 @@ dl.kv dd {
 }
 .tbl caption {
   text-align: left;
+  overflow-wrap: anywhere;
   color: var(--ink-3);
   font-size: 13px;
   padding-bottom: 6px;
