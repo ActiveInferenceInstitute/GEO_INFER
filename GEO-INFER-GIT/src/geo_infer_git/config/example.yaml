@@ -3,10 +3,14 @@
 
 # API Configuration
 api:
-  host: 0.0.0.0
+  # Bind loopback by default; set an explicit trusted address to expose the API.
+  host: 127.0.0.1
   port: 8010
   workers: 4
   timeout: 30
+  # Mutating routes require GEO_INFER_GIT_API_TOKEN (sent as X-API-Key or
+  # Authorization: Bearer). CORS origins come from
+  # GEO_INFER_GIT_ALLOWED_ORIGINS (comma-separated explicit origins only).
 
 # Git Repository Configuration
 repositories:

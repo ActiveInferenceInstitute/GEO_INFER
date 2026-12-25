@@ -8,12 +8,16 @@ defined in the OpenAPI schema for repository management operations.
 """
 
 from importlib.metadata import version as distribution_version
+import ipaddress
+import os
+import secrets
 import time
 from typing import Any, cast
 from datetime import datetime, UTC
+from urllib.parse import urlparse
 
 import git
-from fastapi import FastAPI, HTTPException, Depends, BackgroundTasks
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 import uvicorn
@@ -33,13 +37,106 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
-# Add CORS middleware
+ALLOWED_ORIGINS_ENV = "GEO_INFER_GIT_ALLOWED_ORIGINS"
+API_TOKEN_ENV = "GEO_INFER_GIT_API_TOKEN"
+ALLOWED_CLONE_HOSTS_ENV = "GEO_INFER_GIT_ALLOWED_CLONE_HOSTS"
+DEFAULT_ALLOWED_ORIGINS = (
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+)
+BLOCKED_CLONE_HOSTNAMES = frozenset(
+    {
+        "metadata",
+        "metadata.google.internal",
+        "metadata.goog",
+        "instance-data",
+        "instance-data.ec2.internal",
+    }
+)
+
+
+def configured_allowed_origins() -> list[str]:
+    """Return explicit trusted CORS origins (never a wildcard)."""
+    raw = os.environ.get(ALLOWED_ORIGINS_ENV)
+    if raw is None:
+        return list(DEFAULT_ALLOWED_ORIGINS)
+    origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
+    if any(origin == "*" for origin in origins):
+        raise ValueError(
+            f"{ALLOWED_ORIGINS_ENV} must list explicit origins; '*' is not allowed"
+        )
+    return origins
+
+
+def configured_api_token() -> str:
+    """Return the API token required for mutating routes (empty if unset)."""
+    return os.environ.get(API_TOKEN_ENV, "").strip()
+
+
+def validate_clone_url(value: str) -> str:
+    """Validate that a repository clone URL is an external HTTPS URL."""
+    candidate = value.strip()
+    parsed = urlparse(candidate)
+    if parsed.scheme.lower() != "https":
+        raise ValueError("clone_url must use the https scheme")
+    if not parsed.hostname:
+        raise ValueError("clone_url must include a hostname")
+    host = parsed.hostname.rstrip(".").lower()
+    if (
+        host in BLOCKED_CLONE_HOSTNAMES
+        or host == "localhost"
+        or host.endswith((".localhost", ".local", ".internal"))
+    ):
+        raise ValueError(f"clone_url host is not allowed: {host}")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None and not address.is_global:
+        raise ValueError(f"clone_url host is not allowed: {host}")
+    allowed_raw = os.environ.get(ALLOWED_CLONE_HOSTS_ENV, "").strip()
+    if allowed_raw:
+        allowed = {
+            entry.strip().rstrip(".").lower()
+            for entry in allowed_raw.split(",")
+            if entry.strip()
+        }
+        if host not in allowed:
+            raise ValueError(f"clone_url host is not in the allowlist: {host}")
+    return candidate
+
+
+async def require_api_token(
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+    authorization: str | None = Header(default=None),
+) -> None:
+    """Require a configured API token on mutating endpoints."""
+    expected = configured_api_token()
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail=f"API authentication is not configured; set {API_TOKEN_ENV}",
+        )
+    provided = (x_api_key or "").strip()
+    if not provided and authorization:
+        scheme, _, token = authorization.partition(" ")
+        if scheme.lower() == "bearer":
+            provided = token.strip()
+    if not provided or not secrets.compare_digest(provided, expected):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing API token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+# Add CORS middleware restricted to explicit trusted origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=configured_allowed_origins(),
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type", "X-API-Key"],
 )
 
 register_error_handlers(app)
@@ -76,6 +173,11 @@ class RepositoryRequest(BaseModel):
                 "Platform must be one of: github, gitlab, bitbucket, local"
             )
         return v
+
+    @field_validator("clone_url")
+    @classmethod
+    def validate_clone_url_field(cls, v: str) -> str:
+        return validate_clone_url(v)
 
 
 class RepositoryResponse(BaseModel):
@@ -286,7 +388,12 @@ async def list_repositories(
         raise
 
 
-@app.post("/repositories", response_model=RepositoryResponse, tags=["repositories"])
+@app.post(
+    "/repositories",
+    response_model=RepositoryResponse,
+    tags=["repositories"],
+    dependencies=[Depends(require_api_token)],
+)
 async def add_repository(
     request: RepositoryRequest,
     background_tasks: BackgroundTasks,
@@ -356,7 +463,10 @@ async def get_repository(
 
 
 @app.post(
-    "/repositories/{repo_id}/clone", response_model=CloneResponse, tags=["repositories"]
+    "/repositories/{repo_id}/clone",
+    response_model=CloneResponse,
+    tags=["repositories"],
+    dependencies=[Depends(require_api_token)],
 )
 async def clone_repository(
     repo_id: str,
@@ -388,7 +498,10 @@ async def clone_repository(
 
 
 @app.post(
-    "/repositories/{repo_id}/sync", response_model=SyncResponse, tags=["repositories"]
+    "/repositories/{repo_id}/sync",
+    response_model=SyncResponse,
+    tags=["repositories"],
+    dependencies=[Depends(require_api_token)],
 )
 async def sync_repository(
     repo_id: str,
@@ -456,7 +569,10 @@ async def list_branches(
 
 
 @app.post(
-    "/repositories/{repo_id}/branches", response_model=BranchResponse, tags=["branches"]
+    "/repositories/{repo_id}/branches",
+    response_model=BranchResponse,
+    tags=["branches"],
+    dependencies=[Depends(require_api_token)],
 )
 async def create_branch(
     repo_id: str,
@@ -484,6 +600,7 @@ async def create_branch(
     "/repositories/{repo_id}/branches/{branch_name}/merge",
     response_model=MergeResponse,
     tags=["branches"],
+    dependencies=[Depends(require_api_token)],
 )
 async def merge_branch(
     repo_id: str,
@@ -640,9 +757,9 @@ def initialize_api(config_path: str | None = None) -> None:
 
 
 def run_api(
-    host: str = "0.0.0.0", port: int = 8000, config_path: str | None = None
+    host: str = "127.0.0.1", port: int = 8000, config_path: str | None = None
 ) -> None:
-    """Run the FastAPI server."""
+    """Run the FastAPI server (loopback-only by default)."""
     initialize_api(config_path)
 
     uvicorn.run(

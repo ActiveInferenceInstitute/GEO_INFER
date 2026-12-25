@@ -12,6 +12,10 @@ Api workspace within `GEO-INFER-GIT`.
 
 - `errors.py:ErrorHandlerMiddleware` (class)
 - `errors.py:register_error_handlers` (function)
+- `rest_api.py:configured_allowed_origins` (function)
+- `rest_api.py:configured_api_token` (function)
+- `rest_api.py:validate_clone_url` (function)
+- `rest_api.py:require_api_token` (function)
 - `rest_api.py:RepositoryRequest` (class)
 - `rest_api.py:RepositoryResponse` (class)
 - `rest_api.py:CloneRequest` (class)
@@ -26,10 +30,6 @@ Api workspace within `GEO-INFER-GIT`.
 - `rest_api.py:SystemStatusResponse` (class)
 - `rest_api.py:get_repo_manager` (function)
 - `rest_api.py:get_github_api` (function)
-- `rest_api.py:get_logger` (function)
-- `rest_api.py:health_check` (function)
-- `rest_api.py:list_repositories` (function)
-- `rest_api.py:add_repository` (function)
 
 ## Module Metadata
 
