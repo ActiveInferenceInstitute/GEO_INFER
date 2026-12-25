@@ -42,10 +42,11 @@ class _StubManager:
 
 
 @pytest.fixture
-def client():
-    """TestClient on the module-level app with a clean override table."""
+def client(monkeypatch):
+    """TestClient on the module-level app with auth and a clean override table."""
+    monkeypatch.setenv(rest_api.API_TOKEN_ENV, "test-api-token")
     rest_api.app.dependency_overrides.clear()
-    test_client = TestClient(rest_api.app)
+    test_client = TestClient(rest_api.app, headers={"X-API-Key": "test-api-token"})
     yield test_client
     rest_api.app.dependency_overrides.clear()
 
