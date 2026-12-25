@@ -15,8 +15,8 @@
  ],
  "gnn_dirty": false,
  "gnn_h3": "4.5.1",
- "gnn_python": "3.14.10",
- "gnn_revision": "2bb42d5b8acc5ccb20709aa83c9f7832933bbfd5",
+ "gnn_python": "3.14.11",
+ "gnn_revision": "20989d4af4b57e8afcce95bf1106c8ccf980c253",
  "gnn_tag": "v2026.12.12",
  "producer_module": "gnn.export.geo_infer",
  "source_sha256": "3ec03c4d1deb89e3d603395596db4b366b208fa090d0012cd0b3c048c4e7c399"

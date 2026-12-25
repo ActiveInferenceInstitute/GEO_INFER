@@ -115,7 +115,7 @@ Loading an artifact does not import GEO-INFER-TIME. Running `run_gnn_inference` 
 | `source_sha256` | SHA-256 of the GNN source bytes |
 | `artifact_canonical_sha256` | SHA-256 of the artifact's canonical JSON |
 
-The record for the committed fixtures names revision `2bb42d5b8acc5ccb20709aa83c9f7832933bbfd5`, tag `v2026.12.12`, and `gnn_dirty` false. The exporter's environment (Python 3.14, its own H3) is deliberately separate from GEO-INFER's; the repository does not import GNN at runtime.
+The record for the committed fixtures names revision `20989d4af4b57e8afcce95bf1106c8ccf980c253`, tag `v2026.12.12`, and `gnn_dirty` false. The exporter's environment (Python 3.14, its own H3) is deliberately separate from GEO-INFER's; the repository does not import GNN at runtime.
 
 ## The pin and what `gnn_pin` compares
 
@@ -125,8 +125,8 @@ The record for the committed fixtures names revision `2bb42d5b8acc5ccb20709aa83c
 {
   "pin_file": ".github/gnn-pair.json",
   "tag": "v2026.12.12",
-  "revision": "2bb42d5b8acc5ccb20709aa83c9f7832933bbfd5",
-  "export_revision": "2bb42d5b8acc5ccb20709aa83c9f7832933bbfd5",
+  "revision": "20989d4af4b57e8afcce95bf1106c8ccf980c253",
+  "export_revision": "20989d4af4b57e8afcce95bf1106c8ccf980c253",
   "export_tag": "v2026.12.12",
   "matches": true,
   "problems": []
