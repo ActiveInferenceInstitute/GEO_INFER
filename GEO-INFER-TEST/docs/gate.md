@@ -136,7 +136,7 @@ The `gnn` arm mirrors the required fleet check, not a new contract:
 
 - Pin file: `.github/gnn-pair.json`, schema `gnn-importer-pin/v1`.
 - Pin: `ActiveInferenceInstitute/Generalized_Notation_Notation` at `v2026.12.12`,
-  revision `2bb42d5b8acc5ccb20709aa83c9f7832933bbfd5`.
+  revision `20989d4af4b57e8afcce95bf1106c8ccf980c253`.
 - Reader: `python -m gnn.importers check --repo . --require-pointer
   --workflow .github/workflows/gnn-interchange.yml --job interchange`, run by
   the pinned checkout's interpreter. It is the estate's single pin reader: the

@@ -108,7 +108,7 @@ interpreter and H3 versions, and digests).
 ## The pinned GNN release
 
 The committed fixtures were exported by GNN v2026.12.12, revision
-`2bb42d5b8acc5ccb20709aa83c9f7832933bbfd5`. That is the revision in
+`20989d4af4b57e8afcce95bf1106c8ccf980c253`. That is the revision in
 `.github/gnn-pair.json` (schema `gnn-importer-pin/v1`), the single pin of the
 repository's GNN companion. `data/smith_river_homing.export.json` records the
 same revision, the tag `v2026.12.12` and `gnn_dirty: false`.
