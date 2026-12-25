@@ -1062,6 +1062,20 @@ def test_reference_values_are_strictly_typed(local_check):
     assert local_check.reference_event_problems(REFERENCE_SUMMARY, "false")
 
 
+def test_servers_bind_without_a_reverse_dns_lookup(local_check, monkeypatch, tmp_path):
+    """The lookup blocked for over 30 seconds on macOS runners."""
+
+    def lookup(*_):
+        raise AssertionError("binding looked up the host name")
+
+    monkeypatch.setattr(socket, "getfqdn", lookup)
+    with local_check.bind_server(tmp_path, 0) as server:
+        assert server.server_name == "127.0.0.1"
+        assert server.server_port == server.socket.getsockname()[1] > 0
+    app = load_example("homeward_app")
+    assert app.AppServer.server_bind is app.local_check.LoopbackServer.server_bind
+
+
 def test_legacy_page_has_an_unverified_warning_and_never_serves_siblings(tmp_path):
     (tmp_path / DASHBOARD_FILE).write_bytes(b"old dashboard")
     (tmp_path / "private.txt").write_bytes(b"private")
