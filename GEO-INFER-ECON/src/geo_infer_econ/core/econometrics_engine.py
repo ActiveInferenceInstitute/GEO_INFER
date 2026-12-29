@@ -20,6 +20,7 @@ import numpy as np
 import geopandas as gpd
 from dataclasses import dataclass
 from scipy import stats, optimize
+from scipy.linalg.lapack import dgetrf
 from scipy.spatial.distance import pdist, squareform, cdist
 from sklearn.base import BaseEstimator, RegressorMixin
 from sklearn.metrics import mean_squared_error, r2_score
@@ -665,9 +666,12 @@ class SpatialEconometricsEngine(BaseEstimator, RegressorMixin):
         parameter = theta * limit
         ll = None
         if converged:
-            # Re-evaluate the selected likelihood with the full spatial filter.
-            sign, log_det = np.linalg.slogdet(identity - parameter * W)
-            if sign == 0 or not np.isfinite(log_det) or not 0 < sigma2 < np.inf:
+            # Check the full filter using pivoted LU. On some Accelerate
+            # builds slogdet raises floating-point warnings even for I_50.
+            # Row swaps only affect the sign, which drops out of log |det|.
+            lu, _, info = dgetrf(identity - parameter * W)
+            log_det = np.log(np.abs(lu.diagonal())).sum() if info == 0 else -np.inf
+            if not np.isfinite(log_det) or not 0 < sigma2 < np.inf:
                 converged, message = False, "No finite profile maximum"
                 parameter = 0.0
                 beta, _, sigma2 = regression(parameter)

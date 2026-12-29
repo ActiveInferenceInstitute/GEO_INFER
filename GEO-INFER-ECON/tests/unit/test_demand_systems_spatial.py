@@ -279,28 +279,30 @@ class TestSpatialCovarianceDocumentation:
 
 @pytest.mark.parametrize("lam", [-0.65, 0.6])
 @pytest.mark.parametrize("transpose", [False, True])
+@pytest.mark.parametrize("repeat", [1, 3])
 def test_sem_exact_mle_on_asymmetric_three_site_blocks(
-    lam: float, transpose: bool
+    lam: float, transpose: bool, repeat: int
 ) -> None:
     # Each block has determinant det(I - lambda W) = 1 - lambda^2.
     # Opposite innovations cancel against the repeated design. Across blocks
     # their second moment is I/3, so the exact population optimum is attained.
-    W = np.kron(np.eye(6), _contiguity_weights(3))
+    # Exercise both small and larger dense factorization paths.
+    W = np.kron(np.eye(6 * repeat), _contiguity_weights(3))
     if transpose:
         # Column-standardized weights still have spectral radius one,
         # even though the largest absolute row sum is two.
         W = W.T
     n = len(W)
-    X = np.column_stack([np.ones(n), np.tile(np.arange(9) - 4, 2)])
+    X = np.column_stack([np.ones(n), np.tile(np.arange(9) - 4, 2 * repeat)])
     beta = np.array([1.5, -0.75])
-    innovations = np.vstack([np.eye(3), -np.eye(3)]).ravel()
+    innovations = np.tile(np.vstack([np.eye(3), -np.eye(3)]).ravel(), repeat)
     y = X @ beta + np.linalg.solve(np.eye(n) - lam * W, innovations)
 
     result = SpatialEconometricsEngine().fit(X, y, W, "sem").results_
     assert result.convergence_info["success"]
     assert result.convergence_info["spatial_parameter_bounds"] == (-0.999, 0.999)
     np.testing.assert_allclose(result.coefficients, [*beta, lam], atol=1e-6)
-    ll = 6 * np.log(1 - lam**2) - n / 2 * (np.log(2 * np.pi / 3) + 1)
+    ll = 6 * repeat * np.log(1 - lam**2) - n / 2 * (np.log(2 * np.pi / 3) + 1)
     assert result.log_likelihood == pytest.approx(ll, abs=1e-9)
     assert result.aic == pytest.approx(2 * 4 - 2 * ll)
     assert result.bic == pytest.approx(np.log(n) * 4 - 2 * ll)
