@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import Enum
 import numpy as np
+from scipy import stats
 import xarray as xr
 
 logger = logging.getLogger(__name__)
@@ -388,13 +389,9 @@ class ExtremeEventAnalyzer:
             exceedance_prob = 1 - np.exp(-np.exp(-z))
             estimated_rp = 1 / exceedance_prob if exceedance_prob > 0 else float("inf")
 
-        else:  # gev fit via method of moments
-            mean = np.mean(values)
-            std = np.std(values)
-
-            # Standard normal approximation
-            z = (value - mean) / std
-            exceedance_prob = 1 - 0.5 * (1 + np.tanh(z * 0.7))
+        else:  # gev fit by maximum likelihood
+            shape, loc, scale = stats.genextreme.fit(values)
+            exceedance_prob = float(stats.genextreme.sf(value, shape, loc, scale))
             estimated_rp = 1 / exceedance_prob if exceedance_prob > 0 else float("inf")
 
         # Classify severity based on return period

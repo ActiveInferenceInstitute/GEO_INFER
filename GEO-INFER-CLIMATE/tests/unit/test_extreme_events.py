@@ -1,5 +1,6 @@
 """Unit tests for extreme events module."""
 
+from scipy import stats
 import numpy as np
 import pytest
 import xarray as xr
@@ -148,6 +149,25 @@ class TestReturnPeriod:
         data = xr.DataArray(np.random.normal(100, 20, 1000), dims=["time"])
         result = analyzer.calculate_return_period(data, value=200, method="gev")
         assert result["severity"] in ["severe", "extreme", "catastrophic"]
+
+    @pytest.mark.parametrize("shape", [-0.2, 0.0, 0.2])
+    def test_gev_return_period_matches_fitted_gev(self, analyzer, shape):
+        """The default gev method must return GEV return periods.
+
+        scipy's genextreme shape c is the negative of the usual GEV shape xi.
+        """
+        rng = np.random.default_rng(7)
+        sample = stats.genextreme.rvs(
+            -shape, loc=10.0, scale=2.0, size=20000, random_state=rng
+        )
+        data = xr.DataArray(sample, dims=["time"])
+        c, loc, scale = stats.genextreme.fit(sample)
+        for quantile, expected in ((0.99, 100.0), (0.999, 1000.0)):
+            value = float(stats.genextreme.ppf(quantile, c, loc, scale))
+            result = analyzer.calculate_return_period(data, value=value, method="gev")
+            fitted_rp = 1.0 / stats.genextreme.sf(value, c, loc, scale)
+            assert result["return_period_years"] == pytest.approx(fitted_rp, rel=1e-6)
+            assert result["return_period_years"] == pytest.approx(expected, rel=0.35)
 
 
 class TestCompoundEvents:
