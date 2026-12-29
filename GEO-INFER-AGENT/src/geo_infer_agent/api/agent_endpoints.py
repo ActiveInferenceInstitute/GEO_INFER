@@ -135,9 +135,13 @@ async def create_agent(
             message=f"Agent {agent_id} created successfully",
             data={"agent_id": agent_id},
         )
-    except Exception as e:
-        logger.error(f"Failed to create agent: {str(e)}")
-        raise HTTPException(status_code=400, detail=str(e)) from e
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400, detail="Invalid agent configuration or ID"
+        ) from exc
+    except Exception as exc:
+        logger.exception("Failed to create agent")
+        raise HTTPException(status_code=500, detail="Internal server error") from exc
 
 
 @app.get("/agents/{agent_id}", response_model=AgentResponse, tags=["Agents"])
@@ -222,8 +226,11 @@ async def agent_action(agent_id: str, action_data: AgentAction) -> AgentResponse
         raise HTTPException(
             status_code=404, detail=f"Agent {agent_id} not found"
         ) from exc
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid agent action") from exc
+    except Exception as exc:
+        logger.exception("Failed to execute agent action")
+        raise HTTPException(status_code=500, detail="Internal server error") from exc
 
 
 @app.get("/agents/{agent_id}/state", response_model=AgentResponse, tags=["State"])
@@ -265,7 +272,7 @@ async def send_message(agent_id: str, message: AgentMessage) -> AgentResponse:
         ) from exc
 
 
-def start_api_server(host: str = "0.0.0.0", port: int = 8000) -> None:
+def start_api_server(host: str = "127.0.0.1", port: int = 8000) -> None:
     """Start the API server."""
     import uvicorn
 

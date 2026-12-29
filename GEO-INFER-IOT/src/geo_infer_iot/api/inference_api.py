@@ -95,12 +95,21 @@ class BayesianInferenceAPI:
                 )
 
                 if "error" in result:
-                    raise HTTPException(status_code=400, detail=result["error"])
+                    # The engine uses the same key for insufficient input and
+                    # caught backend exceptions. Never forward its diagnostic.
+                    if result["error"] == "Insufficient data for spatial inference":
+                        raise HTTPException(
+                            status_code=400, detail="Insufficient sensor data"
+                        )
+                    raise RuntimeError("Spatial inference returned an error")
 
                 # Get posterior map with requested confidence levels
                 posterior_map = self.inference_engine.get_posterior_map(
                     confidence_levels
                 )
+
+                if "error" in posterior_map:
+                    raise RuntimeError("Posterior map generation returned an error")
 
                 # Store in history
                 inference_record = {
@@ -119,11 +128,13 @@ class BayesianInferenceAPI:
                     "inference_id": len(self.inference_history) - 1,
                 }
 
-            except Exception as e:
-                logger.error(f"Error in spatial inference: {e}")
+            except HTTPException:
+                raise
+            except Exception as exc:
+                logger.exception("Error in spatial inference")
                 raise HTTPException(
-                    status_code=500, detail=f"Inference failed: {str(e)}"
-                ) from e
+                    status_code=500, detail="Internal server error"
+                ) from exc
 
         @self.app.get("/inference/{inference_id}")
         async def get_inference_result(inference_id: int) -> dict[str, Any]:
@@ -211,11 +222,11 @@ class BayesianInferenceAPI:
                     "status": "configured",
                 }
 
-            except Exception as e:
-                logger.error(f"Error configuring model: {e}")
+            except Exception as exc:
+                logger.exception("Error configuring model")
                 raise HTTPException(
-                    status_code=500, detail=f"Model configuration failed: {str(e)}"
-                ) from e
+                    status_code=500, detail="Internal server error"
+                ) from exc
 
         @self.app.get("/predictions/spatial")
         async def get_spatial_predictions(
@@ -239,7 +250,11 @@ class BayesianInferenceAPI:
                 )
 
                 if "error" in posterior_map:
-                    raise HTTPException(status_code=404, detail=posterior_map["error"])
+                    if posterior_map["error"] == "No posterior distribution available":
+                        raise HTTPException(
+                            status_code=404, detail="No spatial predictions available"
+                        )
+                    raise RuntimeError("Posterior map retrieval returned an error")
 
                 return {
                     "variable": variable,
@@ -249,11 +264,13 @@ class BayesianInferenceAPI:
                     "generated_at": datetime.now(UTC).isoformat(),
                 }
 
-            except Exception as e:
-                logger.error(f"Error getting spatial predictions: {e}")
+            except HTTPException:
+                raise
+            except Exception as exc:
+                logger.exception("Error getting spatial predictions")
                 raise HTTPException(
-                    status_code=500, detail=f"Prediction retrieval failed: {str(e)}"
-                ) from e
+                    status_code=500, detail="Internal server error"
+                ) from exc
 
         @self.app.post("/inference/batch")
         async def run_batch_inference(
@@ -266,9 +283,8 @@ class BayesianInferenceAPI:
                 )
 
             results: list[dict[str, Any]] = []
-            errors: list[dict[str, Any]] = []
 
-            for request in inference_requests:
+            for request_id, request in enumerate(inference_requests):
                 try:
                     sensor_data = request.get("sensor_data", [])
                     variable = request.get("variable", "default")
@@ -285,30 +301,32 @@ class BayesianInferenceAPI:
 
                     results.append(
                         {
-                            "request_id": len(results),
+                            "request_id": request_id,
                             "variable": variable,
                             "success": "error" not in result,
-                            "result": result,
+                            "result": {"error": "Inference failed"}
+                            if "error" in result
+                            else result,
                         }
                     )
 
-                except Exception as e:
-                    error_result = {
-                        "request_id": len(errors) + len(results),
-                        "variable": request.get("variable", "unknown"),
-                        "success": False,
-                        "error": str(e),
-                    }
-                    errors.append(error_result)
-                    results.append(error_result)
+                except Exception:
+                    logger.exception("Batch inference failed for item %d", request_id)
+                    results.append(
+                        {
+                            "request_id": request_id,
+                            "variable": request.get("variable", "unknown"),
+                            "success": False,
+                            "error": "Inference failed",
+                        }
+                    )
 
+            succeeded = sum(item["success"] for item in results)
             return {
                 "batch_results": results,
                 "total_requests": len(inference_requests),
-                "successful_requests": len(
-                    [r for r in results if r.get("success", False)]
-                ),
-                "failed_requests": len(errors),
+                "successful_requests": succeeded,
+                "failed_requests": len(results) - succeeded,
                 "processed_at": datetime.now(UTC).isoformat(),
             }
 

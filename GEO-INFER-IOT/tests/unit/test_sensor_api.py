@@ -5,12 +5,15 @@ degradation fallback) and the REST flow register sensor -> submit
 measurement -> spatially filtered query response shape.
 """
 
+import inspect
 from datetime import datetime
 from typing import Any
 
 import h3
+import pytest
 from fastapi.testclient import TestClient
 
+from geo_infer_iot.api.inference_api import BayesianInferenceAPI
 from geo_infer_iot.api.sensor_api import SensorAPI
 from geo_infer_iot.core.ingestion import IoTDataIngestion
 from geo_infer_iot.core.registry import SensorRegistry
@@ -192,3 +195,76 @@ def test_measurement_spatial_filter_response_shape() -> None:
         client.get("/measurements", params={"h3_index": "not-a-cell"}).status_code
         == 400
     )
+
+
+def test_sensor_api_defaults_to_loopback():
+    assert inspect.signature(SensorAPI.run).parameters["host"].default == "127.0.0.1"
+
+
+@pytest.mark.parametrize("failure,status", [(ValueError, 400), (RuntimeError, 500)])
+def test_sensor_registration_sanitizes_errors(monkeypatch, failure, status):
+    api = SensorAPI({})
+
+    def fail(data):
+        raise failure("private diagnostic")
+
+    monkeypatch.setattr(api.registry, "register_sensor", fail)
+    response = TestClient(api.get_app()).post("/sensors", json=SENSOR_DATA)
+    assert response.status_code == status
+    assert "private diagnostic" not in response.text
+
+
+def test_measurement_submission_sanitizes_errors(monkeypatch):
+    api = SensorAPI({})
+
+    async def fail(data):
+        raise RuntimeError("private diagnostic")
+
+    monkeypatch.setattr(api.ingestion, "ingest_measurement", fail)
+    response = TestClient(api.get_app()).post("/measurements", json=[MEASUREMENT_DATA])
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal server error"}
+
+
+def test_inference_errors_and_batch_items_do_not_expose_backend_messages(monkeypatch):
+    api = BayesianInferenceAPI()
+
+    def infer(sensor_data, **kwargs):
+        if not sensor_data:
+            raise RuntimeError("private diagnostic")
+        if "bad" in sensor_data[0]:
+            return {"error": "private diagnostic"}
+        return {"success": True, "sensor_count": len(sensor_data)}
+
+    monkeypatch.setattr(api.inference_engine, "infer_spatial_distribution", infer)
+    client = TestClient(api.get_app())
+    for data in ([], [{"bad": True}]):
+        response = client.post(
+            "/inference/spatial", params={"variable": "x"}, json=data
+        )
+        assert response.status_code == 500
+        assert "private diagnostic" not in response.text
+
+    batch = client.post(
+        "/inference/batch",
+        json=[
+            {"sensor_data": []},
+            {"sensor_data": [{"bad": True}]},
+            {"sensor_data": [{}]},
+        ],
+    )
+    assert batch.status_code == 200
+    assert "private diagnostic" not in batch.text
+    assert batch.json()["failed_requests"] == 2
+    assert batch.json()["successful_requests"] == 1
+    assert [item["request_id"] for item in batch.json()["batch_results"]] == [0, 1, 2]
+    assert batch.json()["batch_results"][2]["result"]["sensor_count"] == 1
+    assert api.inference_history == []
+
+
+def test_expected_inference_errors_keep_client_status_codes():
+    client = TestClient(BayesianInferenceAPI().get_app())
+    empty = client.post("/inference/spatial", params={"variable": "x"}, json=[])
+    assert empty.status_code == 400
+    missing = client.get("/predictions/spatial", params={"variable": "x"})
+    assert missing.status_code == 404

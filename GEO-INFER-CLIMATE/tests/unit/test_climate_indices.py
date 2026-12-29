@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 import xarray as xr
-
+from scipy import stats
 
 from geo_infer_climate.core.climate_indices import ClimateIndicesCalculator
 
@@ -14,6 +14,42 @@ def calculator():
 
 
 class TestSPI:
+    @pytest.mark.parametrize("timescale", [1, 3])
+    def test_gamma_mixed_dry_and_wet_windows(self, calculator, timescale):
+        # At scale 3 the six complete windows total 0, 1, 3, 7, 6, 12.
+        rain = np.array([0.0, 0, 0, 1, 2, 4, 0, 8, np.nan])
+        precip = xr.DataArray(
+            np.column_stack([rain, np.zeros_like(rain)]),
+            dims=("time", "site"),
+            coords={"site": ["mixed", "dry"]},
+        )
+        spi = calculator.calculate_spi(precip, timescale=timescale)
+        assert spi.dims == precip.dims
+        assert spi.sel(site="dry").isnull().all()
+        actual = spi.sel(site="mixed").values
+        assert np.isnan(actual[: timescale - 1]).all()
+        assert np.isnan(actual[-1])
+        totals = rain[:-1] if timescale == 1 else np.array([0, 1, 3, 7, 6, 12])
+        q = 4 / 8 if timescale == 1 else 1 / 6
+        shape, _, scale = stats.gamma.fit(totals[totals > 0], floc=0)
+        expected = stats.norm.ppf(
+            q + (1 - q) * stats.gamma.cdf(totals, shape, scale=scale)
+        )
+        np.testing.assert_allclose(actual[timescale - 1 : -1], expected)
+        assert actual[timescale - 1] == pytest.approx(stats.norm.ppf(q))
+
+    def test_gamma_masks_invalid_amounts_before_accumulation(self, calculator):
+        rain = xr.DataArray([1, 2, -1, 4, 2, 5, np.inf, 8], dims="time")
+        result = calculator.calculate_spi(rain, timescale=2)
+        np.testing.assert_array_equal(
+            np.isfinite(result), [False, True, False, False, True, True, False, False]
+        )
+
+    @pytest.mark.parametrize("values", [[0, 0, 0], [0, 3, 3], [np.nan, 1, np.nan]])
+    def test_gamma_unidentifiable_fit(self, calculator, values):
+        precip = xr.DataArray(values, dims="time")
+        assert calculator.calculate_spi(precip, timescale=1).isnull().all()
+
     def test_spi_normal_distribution(self, calculator):
         np.random.seed(42)
         precip = xr.DataArray(
@@ -125,6 +161,43 @@ class TestHeatIndex:
 
 
 class TestExtremeIndices:
+    def test_reference_period_and_missing_baseline(self, calculator):
+        temp = xr.DataArray(
+            [[1.0, 2.0, 3.0, 4.0], [np.nan, np.nan, 5.0, 6.0]],
+            dims=("site", "time"),
+            coords={"time": [2000, 2001, 2002, 2003]},
+        )
+        result = calculator.calculate_extreme_indices(
+            temp, temp, base_period=(2000, 2001)
+        )
+        np.testing.assert_array_equal(result.hot_days, [3, np.nan])
+        np.testing.assert_array_equal(result.cold_days, [1, np.nan])
+        np.testing.assert_array_equal(result.heavy_precip_days, [3, np.nan])
+        np.testing.assert_array_equal(result.total_precip, [10, 11])
+        with pytest.raises(ValueError, match="empty reference"):
+            calculator.calculate_extreme_indices(temp, base_period=(1990, 1995))
+
+    @pytest.mark.parametrize("time_first", [False, True])
+    def test_per_cell_thresholds_keep_coordinates(self, calculator, time_first):
+        # Three disjoint ranges and a constant cell exercise strict comparisons.
+        temp = xr.DataArray(
+            np.arange(20.0) + np.array([[0, 100], [200, 300]])[:, :, None],
+            dims=("lat", "lon", "time"),
+            coords={"lat": [10, 12], "lon": [30, 40]},
+        )
+        temp[1, 1, :] = 300
+        if time_first:
+            temp = temp.transpose("time", "lat", "lon")
+        result = calculator.calculate_extreme_indices(temp, precipitation=2 * temp)
+        assert result.hot_days.dims == ("lat", "lon")
+        assert "quantile" not in result.coords
+        xr.testing.assert_identical(result.lat, temp.lat)
+        xr.testing.assert_identical(result.lon, temp.lon)
+        np.testing.assert_array_equal(result.hot_days, [[2, 2], [2, 0]])
+        np.testing.assert_array_equal(result.cold_days, [[2, 2], [2, 0]])
+        np.testing.assert_array_equal(result.heavy_precip_days, [[1, 1], [1, 0]])
+        xr.testing.assert_equal(result.total_precip, (2 * temp).sum("time"))
+
     def test_temperature_extremes(self, calculator):
         np.random.seed(42)
         temp = xr.DataArray(

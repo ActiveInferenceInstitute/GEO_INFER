@@ -7,10 +7,12 @@ Exercises the real HTTP surface with starlette's TestClient: agent creation,
 listing, lookup, state retrieval, message delivery, stop and delete.
 """
 
+import inspect
+
 import pytest
 from fastapi.testclient import TestClient
 
-from geo_infer_agent.api.agent_endpoints import agent_registry, app
+from geo_infer_agent.api.agent_endpoints import agent_registry, app, start_api_server
 
 
 @pytest.fixture()
@@ -122,3 +124,28 @@ class TestAgentEndpoints:
         acao = response.headers.get("access-control-allow-origin")
         acac = response.headers.get("access-control-allow-credentials")
         assert not (acao == "*" and acac == "true")
+
+
+def test_agent_server_defaults_to_loopback():
+    assert inspect.signature(start_api_server).parameters["host"].default == "127.0.0.1"
+
+
+@pytest.mark.parametrize("failure,status", [(ValueError, 400), (RuntimeError, 500)])
+@pytest.mark.parametrize(
+    "method,path,body",
+    [
+        ("create_agent", "/agents", {"agent_type": "default"}),
+        ("agent_action", "/agents/agent-1/action", {"action": "move"}),
+    ],
+)
+def test_agent_failures_are_sanitized(
+    client, monkeypatch, method, path, body, failure, status
+):
+    async def fail(**kwargs):
+        raise failure("private diagnostic")
+
+    monkeypatch.setattr(agent_registry, method, fail)
+    response = client.post(path, json=body)
+    assert response.status_code == status
+    assert "private diagnostic" not in response.text
+    assert response.json()["detail"]

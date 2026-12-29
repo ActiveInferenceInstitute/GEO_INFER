@@ -95,6 +95,154 @@ def test_clone_url_rejects_local_and_metadata_targets(clone_url):
         rest_api.validate_clone_url(clone_url)
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "",
+        ".",
+        "..",
+        ".hidden",
+        "../outside",
+        "dir/repo",
+        r"dir\repo",
+        "/absolute",
+        r"C:\repos",
+        "a..b",
+        "trailing.",
+        "NUL.txt",
+        "repo\n",
+        "a" * 256,
+    ],
+)
+def test_invalid_clone_name_is_rejected_before_record_or_task(
+    client, monkeypatch, name
+):
+    monkeypatch.setattr(rest_api, "repository_records", {})
+
+    async def unexpected_clone(*args):
+        pytest.fail("invalid request scheduled a clone")
+
+    monkeypatch.setattr(rest_api, "clone_repository_background", unexpected_clone)
+    response = client.post(
+        "/repositories",
+        headers={"X-API-Key": "secret-token"},
+        json={"name": name, "clone_url": "https://github.com/example/repo.git"},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "name"]
+    assert rest_api.repository_records == {}
+
+
+@pytest.mark.parametrize("name", [None, "demo", "Geo_INFER-2.0"])
+def test_repository_request_accepts_optional_and_portable_names(name):
+    request = rest_api.RepositoryRequest(
+        name=name, clone_url="https://github.com/example/repo.git"
+    )
+    assert request.name == name
+
+
+def test_omitted_names_identify_the_record_and_clone_target(client, monkeypatch):
+    manager = _StubManager()
+    targets = []
+
+    def capture_clones(configs, parallel=False):
+        targets.extend(config["name"] for config in configs)
+        return {}
+
+    monkeypatch.setattr(manager, "clone_repositories", capture_clones)
+    monkeypatch.setattr(rest_api, "repo_manager", manager)
+    monkeypatch.setattr(rest_api, "repository_records", {})
+    for remote, name in [
+        ("alpha.git", "alpha"),
+        ("beta.git-tools.git/?view=tree#section", "beta.git-tools"),
+    ]:
+        url = f"https://github.com/example/{remote}"
+        response = client.post(
+            "/repositories",
+            headers={"X-API-Key": "secret-token"},
+            json={"clone_url": url},
+        )
+        assert response.status_code == 200
+        assert response.json()["id"] == f"github_{name}"
+        assert response.json()["full_name"] == f"example/{name}"
+        assert response.json()["name"] == name
+        assert rest_api.RepoManager()._get_repo_name_from_url(url) == name
+    assert set(rest_api.repository_records) == {"github_alpha", "github_beta.git-tools"}
+    assert targets == ["alpha", "beta.git-tools"]
+
+    conflict = client.post(
+        "/repositories",
+        headers={"X-API-Key": "secret-token"},
+        json={"clone_url": "https://github.com/elsewhere/alpha.git"},
+    )
+    assert conflict.status_code == 409
+    assert rest_api.repository_records["github_alpha"]["full_name"] == "example/alpha"
+    assert targets == ["alpha", "beta.git-tools"]
+
+
+@pytest.mark.parametrize(
+    "remote", [".git", "..", ".hidden.git", "NUL.git", "a%2Fb.git"]
+)
+def test_invalid_derived_name_is_rejected_before_record_or_task(
+    client, monkeypatch, remote
+):
+    monkeypatch.setattr(rest_api, "repository_records", {})
+
+    async def unexpected_clone(*args):
+        pytest.fail("invalid derived name scheduled a clone")
+
+    monkeypatch.setattr(rest_api, "clone_repository_background", unexpected_clone)
+    response = client.post(
+        "/repositories",
+        headers={"X-API-Key": "secret-token"},
+        json={"clone_url": f"https://github.com/example/{remote}"},
+    )
+    assert response.status_code == 400
+    assert "repository name" in response.json()["detail"]
+    assert rest_api.repository_records == {}
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"name": "../outside", "url": "https://example.org/repo.git"},
+        {"url": "https://example.org/.."},
+        {"url": "https://example.org/.git"},
+    ],
+)
+def test_manager_rejects_unsafe_explicit_and_derived_names(
+    tmp_path, config, monkeypatch
+):
+    def unexpected_clone(*args, **kwargs):
+        pytest.fail("invalid target reached the Git client")
+
+    monkeypatch.setattr(rest_api.git.Repo, "clone_from", unexpected_clone)
+    manager = rest_api.RepoManager()
+    manager.base_dir = tmp_path / "repos"
+    with pytest.raises(ValueError, match="Invalid repository name"):
+        manager._clone_single_repo(config)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_manager_rejects_redirected_existing_target(tmp_path, monkeypatch):
+    manager = rest_api.RepoManager()
+    manager.base_dir = tmp_path / "repos"
+    target = manager.base_dir.resolve() / "demo"
+    target.mkdir(parents=True)
+    original_resolve = type(target).resolve
+
+    def redirected(path, *args, **kwargs):
+        if path == target:
+            return tmp_path / "outside"
+        return original_resolve(path, *args, **kwargs)
+
+    monkeypatch.setattr(type(target), "resolve", redirected)
+    with pytest.raises(ValueError, match="direct managed directory"):
+        manager._clone_single_repo(
+            {"name": "demo", "url": "https://example.org/demo.git"}
+        )
+
+
 def test_clone_url_allows_public_https():
     assert (
         rest_api.validate_clone_url("https://github.com/example/repo.git")

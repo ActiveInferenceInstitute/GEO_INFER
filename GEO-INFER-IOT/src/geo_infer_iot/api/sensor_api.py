@@ -133,11 +133,11 @@ class SensorAPI:
                     },
                 }
 
-            except Exception as e:
-                logger.error(f"Error listing sensors: {e}")
+            except Exception as exc:
+                logger.exception("Error listing sensors")
                 raise HTTPException(
-                    status_code=500, detail=f"Error retrieving sensors: {str(e)}"
-                ) from e
+                    status_code=500, detail="Internal server error"
+                ) from exc
 
         @self.app.get("/sensors/{sensor_id}")
         async def get_sensor(sensor_id: str) -> dict[str, Any]:
@@ -173,11 +173,16 @@ class SensorAPI:
                     "sensor_id": sensor.sensor_id,
                     "status": "registered",
                 }
-            except Exception as e:
-                logger.error(f"Error registering sensor: {e}")
+            except (TypeError, ValueError) as exc:
+                # SensorMetadata rejects malformed fields and the registry rejects duplicates.
                 raise HTTPException(
-                    status_code=400, detail=f"Error registering sensor: {str(e)}"
-                ) from e
+                    status_code=400, detail="Invalid sensor registration"
+                ) from exc
+            except Exception as exc:
+                logger.exception("Error registering sensor")
+                raise HTTPException(
+                    status_code=500, detail="Internal server error"
+                ) from exc
 
         @self.app.get("/measurements")
         async def query_measurements(
@@ -270,11 +275,11 @@ class SensorAPI:
                     },
                 }
 
-            except Exception as e:
-                logger.error(f"Error querying measurements: {e}")
+            except Exception as exc:
+                logger.exception("Error querying measurements")
                 raise HTTPException(
-                    status_code=500, detail=f"Error querying measurements: {str(e)}"
-                ) from e
+                    status_code=500, detail="Internal server error"
+                ) from exc
 
         @self.app.post("/measurements")
         async def submit_measurements(measurements: list[dict]) -> dict[str, Any]:
@@ -297,11 +302,11 @@ class SensorAPI:
                     "total_submitted": len(measurements),
                 }
 
-            except Exception as e:
-                logger.error(f"Error submitting measurements: {e}")
+            except Exception as exc:
+                logger.exception("Error submitting measurements")
                 raise HTTPException(
-                    status_code=500, detail=f"Error processing measurements: {str(e)}"
-                ) from e
+                    status_code=500, detail="Internal server error"
+                ) from exc
 
         @self.app.get("/networks")
         async def list_networks() -> dict[str, Any]:
@@ -371,7 +376,7 @@ class SensorAPI:
         """Get the FastAPI application instance."""
         return self.app
 
-    def run(self, host: str = "0.0.0.0", port: int = 8000, **kwargs: Any) -> None:
+    def run(self, host: str = "127.0.0.1", port: int = 8000, **kwargs: Any) -> None:
         """Run the API server."""
         import uvicorn
 

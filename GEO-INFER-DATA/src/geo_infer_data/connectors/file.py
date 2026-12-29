@@ -7,12 +7,17 @@ file formats including vector, raster, and tabular data formats.
 
 import logging
 import importlib.util
-from typing import Any, cast
+from typing import Any, Literal, cast
 from collections.abc import Iterator, AsyncGenerator
-from pathlib import Path
+from contextlib import ExitStack, contextmanager
+from pathlib import Path, PureWindowsPath
 import zipfile
 import tarfile
 import gzip
+import bz2
+import shutil
+import stat
+from tempfile import NamedTemporaryFile, TemporaryDirectory, mkdtemp
 
 import geopandas as gpd
 import pandas as pd
@@ -28,36 +33,215 @@ HAS_FIONA = importlib.util.find_spec("fiona") is not None
 
 logger = logging.getLogger(__name__)
 
+_ARCHIVE_SUFFIXES = {
+    "zip": {".zip"},
+    "tar": {".tar"},
+    "gzip": {".gz", ".tgz"},
+    "bz2": {".bz2", ".tbz", ".tbz2"},
+}
 
-def _safe_extract_zip(archive: zipfile.ZipFile, extract_to: Path) -> None:
-    """Extract a zip archive while rejecting path-traversal member names.
 
-    Raises:
-        ValueError: If any member path escapes the target directory.
+def _publish_members(
+    staged: Path, target: Path, directories: list[Path], files: dict[Path, int]
+) -> None:
+    """Publish a complete tree or roll back a failed merge into an existing one."""
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        staged.replace(target)
+        return
+
+    # Back up an existing file under its own relative name. Keep the old
+    # destination in place until its replacement succeeds. A filesystem
+    # without hard links can still provide a byte-for-byte backup.
+    backup = Path(mkdtemp(dir=target, prefix=".archive-backup-"))
+    rollback = ExitStack()
+    try:
+        for relative in directories:
+            directory = target / relative
+            if not directory.exists():
+                directory.mkdir()
+                rollback.callback(directory.rmdir)
+        for relative in files:
+            destination = target / relative
+            previous = backup / relative
+            existed = destination.exists()
+            if existed:
+                previous.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    previous.hardlink_to(destination)
+                except OSError:
+                    shutil.copy2(destination, previous)
+            (staged / relative).replace(destination)
+            if existed:
+                rollback.callback(previous.replace, destination)
+            else:
+                rollback.callback(destination.unlink, missing_ok=True)
+    except BaseException:
+        try:
+            rollback.close()
+        except BaseException as exc:
+            # Leave failed restorations outside the disposable staging tree.
+            exc.add_note(f"Previous files retained for recovery in {backup}")
+            raise
+        shutil.rmtree(backup)
+        raise
+    else:
+        rollback.pop_all()
+        shutil.rmtree(backup)
+
+
+@contextmanager
+def _staged_extraction(
+    source: str | None, extract_to: Path, members: list[tuple[str, int | None]]
+) -> Iterator[Path]:
+    """Preflight all names, stage and verify files, then publish together.
+
+    A member size of None denotes a directory. Archive links and special
+    files must be rejected by the format-specific reader before entry.
     """
     target = extract_to.resolve()
+    declared: set[Path] = set()
+    parents: set[Path] = {Path(".")}
+    files: dict[Path, int] = {}
+    for name, size in members:
+        relative = Path(name)
+        if (
+            not name
+            or relative.is_absolute()
+            or PureWindowsPath(name).drive
+            or "\\" in name
+            or ".." in relative.parts
+        ):
+            raise ValueError(f"Unsafe archive member path: {name!r}")
+        if relative in declared:
+            raise ValueError(f"Duplicate archive member path: {name!r}")
+        declared.add(relative)
+        parents.update(relative.parents)
+        if size is None:
+            parents.add(relative)
+        else:
+            files[relative] = size
+    if parents.intersection(files):
+        raise ValueError("Archive file and directory paths collide")
+
+    directories = sorted(parents, key=lambda path: len(path.parts))
+    paths = [*directories, *files]
+
+    def validate_destinations() -> None:
+        # Check parents before their children. Never follow a member's
+        # symlink, even when it points to another path inside this tree.
+        for relative in paths:
+            output = target / relative
+            if output.is_symlink():
+                raise ValueError(f"Unsafe archive member path: {relative!s}")
+            if output.exists():
+                if source is not None and output.samefile(source):
+                    raise ValueError(
+                        "An archive member cannot overwrite the source archive"
+                    )
+                if not (output.is_dir() if relative in parents else output.is_file()):
+                    raise ValueError(f"Archive destination type conflict: {relative!s}")
+
+    validate_destinations()
+    # Stage on the destination filesystem, even for a new nested directory.
+    parent = (
+        target if target.exists() else next(p for p in target.parents if p.exists())
+    )
+    with TemporaryDirectory(dir=parent, prefix=".archive-stage-") as tmp:
+        staged = Path(tmp) / "members"
+        staged.mkdir()
+        yield staged
+        # Check the actual filesystem too. Different spellings may map to
+        # one inode, for example on a case-insensitive destination volume.
+        identities: set[tuple[int, int]] = set()
+        for relative in paths:
+            info = (staged / relative).lstat()
+            identity = info.st_dev, info.st_ino
+            if identity in identities:
+                raise ValueError(f"Archive member paths collide: {relative!s}")
+            identities.add(identity)
+            if relative in files:
+                if not stat.S_ISREG(info.st_mode) or info.st_size != files[relative]:
+                    raise ValueError(f"Incomplete archive member: {relative!s}")
+            elif not stat.S_ISDIR(info.st_mode):
+                raise ValueError(f"Unsafe archive member path: {relative!s}")
+        # A destination may have changed during a long decode.
+        validate_destinations()
+        _publish_members(staged, target, directories, files)
+
+
+def _safe_extract_zip(archive: zipfile.ZipFile, extract_to: Path) -> None:
+    """Stage regular ZIP members and check every CRC before publication."""
+    members = []
     for member in archive.infolist():
-        member_path = (extract_to / member.filename).resolve()
-        if not member_path.is_relative_to(target):
-            raise ValueError(f"Unsafe archive member path: {member.filename!r}")
-    archive.extractall(extract_to)
+        kind = stat.S_IFMT(member.external_attr >> 16)
+        expected = stat.S_IFDIR if member.is_dir() else stat.S_IFREG
+        if kind not in (0, expected) or (member.is_dir() and member.file_size):
+            raise ValueError(f"Unsafe ZIP member type: {member.filename!r}")
+        members.append((member.filename, None if member.is_dir() else member.file_size))
+    with _staged_extraction(archive.filename, extract_to, members) as staged:
+        archive.extractall(staged)
 
 
 def _safe_extract_tar(archive: tarfile.TarFile, extract_to: Path) -> None:
-    """Extract a tar archive while rejecting path-traversal members.
-
-    Uses Python 3.12+'s ``filter="data"`` (PEP 706) and additionally validates
-    every member path against the target directory.
-
-    Raises:
-        ValueError: If any member path escapes the target directory.
-    """
-    target = extract_to.resolve()
+    """Stage regular tar members and reject links and special files."""
+    members = []
     for member in archive.getmembers():
-        member_path = (extract_to / member.name).resolve()
-        if not member_path.is_relative_to(target):
-            raise ValueError(f"Unsafe archive member path: {member.name!r}")
-    archive.extractall(extract_to, filter="data")
+        if not (member.isfile() or (member.isdir() and not member.size)):
+            raise ValueError(f"Unsafe tar member type: {member.name!r}")
+        members.append((member.name, None if member.isdir() else member.size))
+    with _staged_extraction(archive.name, extract_to, members) as staged:
+        archive.extractall(staged, filter="data")
+        # getmembers() can stop silently at a damaged later header. offset
+        # is where tarfile expected that header, including member padding
+        # and any extension records. Require both tar end blocks there.
+        archive.fileobj.seek(archive.offset)
+        end = bytes(2 * tarfile.BLOCKSIZE)
+        if archive.fileobj.read(len(end)) != end:
+            raise tarfile.ReadError("Invalid or truncated tar header or end marker")
+        # Consume record padding and the compression trailer. A premature
+        # end marker must not hide further members or nonzero payloads.
+        while chunk := archive.fileobj.read(1024 * 1024):
+            if chunk.count(0) != len(chunk):
+                raise tarfile.ReadError("Nonzero data after tar end marker")
+
+
+def _has_tar_members(path: Path) -> bool:
+    """Recognize a tar under a bare compression suffix without extracting it."""
+    try:
+        with tarfile.open(path, "r:*") as archive:
+            # A plain stream starting with a block of zeros looks like an
+            # empty tar. Keep the bytes unless there is a real first member.
+            return archive.next() is not None
+    except tarfile.ReadError:
+        return False
+
+
+def _extract_stream(path: Path, extract_to: Path) -> str:
+    """Expand a plain gzip/bzip2 stream without using its embedded filename."""
+    output = extract_to / path.stem
+    if output.is_symlink() or output.resolve().parent != extract_to.resolve():
+        raise ValueError(f"Unsafe archive member path: {path.stem!r}")
+    if output.exists() and output.samefile(path):
+        raise ValueError("An archive member cannot overwrite the source archive")
+    extract_to.mkdir(parents=True, exist_ok=True)
+    opener = gzip.open if path.suffix.lower() == ".gz" else bz2.open
+    # Finish reading (including the checksum) before replacing an existing file.
+    tmp = NamedTemporaryFile(dir=extract_to, delete=False)
+    temporary = Path(tmp.name)
+    try:
+        with tmp, path.open("rb") as compressed:
+            # gzip accepts EOF before the first member. Check the same file
+            # we decode, since a valid member may itself produce zero bytes.
+            if not compressed.read(1):
+                raise EOFError("Archive contains no compressed member")
+            compressed.seek(0)
+            with opener(compressed, "rb") as source:
+                shutil.copyfileobj(source, tmp)
+        temporary.replace(output)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return str(output)
 
 
 class FileConnector:
@@ -478,7 +662,14 @@ class FileConnector:
         compression: str = "zip",
     ) -> str:
         """
-        Compress multiple files into archive.
+        Compress files into an archive.
+
+        Use .zip for zip, .tar for tar, .gz or .tgz for gzip, and .bz2,
+        .tbz or .tbz2 for bz2. A single bare .gz or .bz2 is a plain stream
+        named after the output stem. Multiple inputs and explicit compressed
+        tar names (including .tar.gz and .tar.bz2) retain each input basename.
+        Inputs must be regular files, with no symbolic links. The destination
+        is replaced only after successful archive creation.
 
         Args:
             file_paths: List of files to compress
@@ -490,27 +681,57 @@ class FileConnector:
         """
         archive_path = Path(archive_path)
 
-        logger.info(f"Creating {compression} archive with {len(file_paths)} files")
+        if compression not in _ARCHIVE_SUFFIXES:
+            raise ValueError(f"Unsupported compression: {compression}")
+        if not file_paths:
+            raise ValueError("At least one input file is required")
+        paths = [Path(path) for path in file_paths]
+        if len({path.name for path in paths}) != len(paths):
+            raise ValueError("Archive members must have distinct file names")
+        for path in paths:
+            if path.is_symlink():
+                raise ValueError(f"Symbolic link inputs are unsupported: {path}")
+            if not path.exists():
+                raise FileNotFoundError(path)
+            if not path.is_file():
+                raise ValueError(f"Expected a regular input file: {path}")
+            if archive_path.exists() and path.samefile(archive_path):
+                raise ValueError("An archive cannot overwrite an input file")
+        if archive_path.suffix.lower() not in _ARCHIVE_SUFFIXES[compression]:
+            raise ValueError(f"Archive suffix does not match {compression} compression")
+
+        logger.info(f"Creating {compression} archive with {len(paths)} files")
 
         try:
-            if compression == "zip":
-                with zipfile.ZipFile(
-                    archive_path, "w", zipfile.ZIP_DEFLATED
-                ) as archive:
-                    for file_path in file_paths:
-                        archive.write(Path(file_path), Path(file_path).name)
-
-            elif compression == "tar":
-                with tarfile.open(archive_path, "w") as archive:
-                    for file_path in file_paths:
-                        archive.add(Path(file_path), arcname=Path(file_path).name)
-
-            elif compression == "gzip":
-                # For single file compression
-                if len(file_paths) == 1:
-                    with open(file_paths[0], "rb") as f_in:
-                        with gzip.open(archive_path, "wb") as f_out:
-                            f_out.writelines(f_in)
+            # Keep the requested basename (also used in gzip headers) and
+            # stage on the destination filesystem for an atomic replacement.
+            with TemporaryDirectory(dir=archive_path.parent) as staging:
+                staged = Path(staging) / archive_path.name
+                if compression == "zip":
+                    with zipfile.ZipFile(staged, "w", zipfile.ZIP_DEFLATED) as archive:
+                        for path in paths:
+                            archive.write(path, path.name)
+                elif (
+                    compression in {"gzip", "bz2"}
+                    and len(paths) == 1
+                    and not archive_path.name.lower().endswith(
+                        (".tar.gz", ".tar.bz2", ".tgz", ".tbz", ".tbz2")
+                    )
+                ):
+                    opener = gzip.open if compression == "gzip" else bz2.open
+                    with paths[0].open("rb") as source, opener(staged, "wb") as output:
+                        shutil.copyfileobj(source, output)
+                else:
+                    mode: Literal["w", "w:gz", "w:bz2"] = "w"
+                    if compression == "gzip":
+                        mode = "w:gz"
+                    elif compression == "bz2":
+                        mode = "w:bz2"
+                    # Store hard-linked inputs as independent regular members.
+                    with tarfile.open(staged, mode, dereference=True) as tar:
+                        for path in paths:
+                            tar.add(path, arcname=path.name)
+                staged.replace(archive_path)
 
             logger.info(f"Archive created: {archive_path}")
             return str(archive_path)
@@ -525,7 +746,13 @@ class FileConnector:
         extract_to: str | Path | None = None,
     ) -> list[str]:
         """
-        Extract files from archive.
+        Extract an archive or decode a plain .gz/.bz2 to its filename stem.
+
+        ZIP and tar accept regular files and directories. Links, duplicate
+        destinations and collisions with the source archive are rejected.
+        A tar must end with two zero blocks followed only by zero padding.
+        Decode and verify all members before replacing existing files.
+        A failed merge rolls back files already installed by this call.
 
         Args:
             archive_path: Path to archive file
@@ -542,30 +769,28 @@ class FileConnector:
 
         logger.info(f"Extracting archive {archive_path} to {extract_to}")
 
-        extracted_files = []
-
+        suffix = archive_path.suffix.lower()
         try:
-            if archive_path.suffix.lower() == ".zip":
+            if suffix == ".zip":
                 with zipfile.ZipFile(archive_path, "r") as archive:
                     _safe_extract_zip(archive, extract_to)
                     extracted_files = [
                         str(extract_to / name) for name in archive.namelist()
                     ]
-
-            elif archive_path.suffix.lower() in [".tar", ".gz", ".bz2", ".xz"]:
-                with tarfile.open(archive_path, "r") as archive:
-                    _safe_extract_tar(archive, extract_to)
+            elif (
+                suffix in {".gz", ".bz2"}
+                and not archive_path.name.lower().endswith((".tar.gz", ".tar.bz2"))
+                and not _has_tar_members(archive_path)
+            ):
+                extracted_files = [_extract_stream(archive_path, extract_to)]
+            elif suffix in {".tar", ".gz", ".bz2", ".xz", ".tgz", ".tbz", ".tbz2"}:
+                with tarfile.open(archive_path, "r:*") as tar:
+                    _safe_extract_tar(tar, extract_to)
                     extracted_files = [
-                        str(extract_to / member.name) for member in archive.getmembers()
+                        str(extract_to / member.name) for member in tar.getmembers()
                     ]
-
-            elif archive_path.suffix.lower() == ".gz":
-                # Single file compression
-                output_path = extract_to / archive_path.stem
-                with gzip.open(archive_path, "rb") as f_in:
-                    with open(output_path, "wb") as f_out:
-                        f_out.write(f_in.read())
-                extracted_files = [str(output_path)]
+            else:
+                raise ValueError(f"Unsupported archive suffix: {suffix}")
 
             logger.info(f"Extracted {len(extracted_files)} files")
             return extracted_files

@@ -26,11 +26,13 @@ from importlib.metadata import version as distribution_version
 import logging
 from typing import Any, cast
 from datetime import datetime
-import traceback
+import re
+from urllib.parse import urlsplit
 
 try:
     from flask import Flask, request, jsonify, Response as Response
     from flask_cors import CORS  # type: ignore[import-untyped]
+    from werkzeug.exceptions import HTTPException
 
     FLASK_AVAILABLE = True
 except ModuleNotFoundError as exc:
@@ -63,7 +65,8 @@ def create_cog_api_app(config: dict[str, Any] | None = None) -> Flask:
     Create and configure the GEO-INFER-COG REST API application.
 
     Args:
-        config: Configuration parameters for the API
+        config: API settings, optionally nested under "api". Set "cors_origins"
+            to a list of explicit HTTP(S) origins to enable browser access.
 
     Returns:
         Configured Flask application.
@@ -75,8 +78,33 @@ def create_cog_api_app(config: dict[str, Any] | None = None) -> Flask:
 
     app: Any = Flask(__name__)
 
-    # Enable CORS for cross-origin requests
-    CORS(app)
+    # Flask-CORS treats some strings as regular expressions. Escape configured
+    # origins and match the entire value, including any non-default port.
+    settings = config or {}
+    settings = settings.get("api", settings)
+    if not isinstance(settings, dict):
+        raise ValueError("Expected a mapping of API settings")
+    origins = settings.get("cors_origins", settings.get("CORS_ORIGINS", []))
+    if not isinstance(origins, (list, tuple)):
+        raise ValueError("cors_origins must be a list of HTTP(S) origins")
+    allowed = []
+    for origin in origins:
+        if not isinstance(origin, str) or "*" in origin or origin.strip() != origin:
+            raise ValueError("Expected an explicit HTTP(S) CORS origin")
+        parsed = urlsplit(origin)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.path
+            or parsed.query
+            or parsed.fragment
+            or parsed.port == 0
+        ):
+            raise ValueError("Expected an explicit HTTP(S) CORS origin")
+        allowed.append(re.compile(r"\A" + re.escape(origin) + r"\Z", re.IGNORECASE))
+    if allowed and settings.get("cors_enabled", True):
+        CORS(app, origins=allowed, methods=["GET", "POST"], always_send=False)
 
     # API configuration
     app.config.update(
@@ -110,8 +138,8 @@ def create_cog_api_app(config: dict[str, Any] | None = None) -> Flask:
 
         logger.info("All COG components initialized successfully")
 
-    except Exception as e:
-        logger.error(f"Error initializing COG components: {str(e)}")
+    except Exception:
+        logger.exception("Error initializing COG components")
         # Continue with limited functionality
 
     # Register API routes
@@ -177,9 +205,8 @@ def register_api_routes(app: Any) -> None:
                 }
             )
 
-        except Exception as e:
-            logger.error(f"Error in text analysis: {str(e)}")
-            return jsonify({"error": str(e)}), 500
+        except Exception as exc:
+            return _error_response(exc)
 
     @app.route("/nlp/entities/extract", methods=["POST"])  # type: ignore[misc]
     def extract_entities() -> Any:
@@ -210,9 +237,8 @@ def register_api_routes(app: Any) -> None:
                 }
             )
 
-        except Exception as e:
-            logger.error(f"Error extracting entities: {str(e)}")
-            return jsonify({"error": str(e)}), 500
+        except Exception as exc:
+            return _error_response(exc)
 
     @app.route("/nlp/sentiment/analyze", methods=["POST"])  # type: ignore[misc]
     def analyze_sentiment() -> Any:
@@ -268,9 +294,8 @@ def register_api_routes(app: Any) -> None:
                 }
             )
 
-        except Exception as e:
-            logger.error(f"Error in sentiment analysis: {str(e)}")
-            return jsonify({"error": str(e)}), 500
+        except Exception as exc:
+            return _error_response(exc)
 
     # Reasoning Routes
     @app.route("/reasoning/infer", methods=["POST"])  # type: ignore[misc]
@@ -310,9 +335,8 @@ def register_api_routes(app: Any) -> None:
                 }
             )
 
-        except Exception as e:
-            logger.error(f"Error in inference: {str(e)}")
-            return jsonify({"error": str(e)}), 500
+        except Exception as exc:
+            return _error_response(exc)
 
     # Knowledge Management Routes
     @app.route("/knowledge/extract", methods=["POST"])  # type: ignore[misc]
@@ -366,9 +390,8 @@ def register_api_routes(app: Any) -> None:
                 }
             )
 
-        except Exception as e:
-            logger.error(f"Error extracting knowledge: {str(e)}")
-            return jsonify({"error": str(e)}), 500
+        except Exception as exc:
+            return _error_response(exc)
 
     # Decision Support Routes
     @app.route("/decision-support/analyze", methods=["POST"])  # type: ignore[misc]
@@ -412,9 +435,8 @@ def register_api_routes(app: Any) -> None:
                 }
             )
 
-        except Exception as e:
-            logger.error(f"Error in decision analysis: {str(e)}")
-            return jsonify({"error": str(e)}), 500
+        except Exception as exc:
+            return _error_response(exc)
 
     # Visualization Routes
     @app.route("/visualization/create", methods=["POST"])  # type: ignore[misc]
@@ -479,9 +501,8 @@ def register_api_routes(app: Any) -> None:
                 }
             )
 
-        except Exception as e:
-            logger.error(f"Error creating visualization: {str(e)}")
-            return jsonify({"error": str(e)}), 500
+        except Exception as exc:
+            return _error_response(exc)
 
     # Cognitive Processing Routes
     @app.route("/cognitive/process", methods=["POST"])  # type: ignore[misc]
@@ -550,9 +571,8 @@ def register_api_routes(app: Any) -> None:
                 }
             )
 
-        except Exception as e:
-            logger.error(f"Error in cognitive processing: {str(e)}")
-            return jsonify({"error": str(e)}), 500
+        except Exception as exc:
+            return _error_response(exc)
 
     # User Profile Routes
     @app.route("/profiles/<user_id>", methods=["GET"])  # type: ignore[misc]
@@ -570,9 +590,8 @@ def register_api_routes(app: Any) -> None:
             else:
                 return jsonify({"error": f"Profile not found for user {user_id}"}), 404
 
-        except Exception as e:
-            logger.error(f"Error getting user profile: {str(e)}")
-            return jsonify({"error": str(e)}), 500
+        except Exception as exc:
+            return _error_response(exc)
 
     @app.route("/profiles/<user_id>", methods=["POST"])  # type: ignore[misc]
     def create_user_profile(user_id: str) -> Any:
@@ -604,9 +623,8 @@ def register_api_routes(app: Any) -> None:
                 }
             )
 
-        except Exception as e:
-            logger.error(f"Error creating user profile: {str(e)}")
-            return jsonify({"error": str(e)}), 500
+        except Exception as exc:
+            return _error_response(exc)
 
     # System Management Routes
     @app.route("/system/status", methods=["GET"])  # type: ignore[misc]
@@ -631,9 +649,8 @@ def register_api_routes(app: Any) -> None:
                 }
             )
 
-        except Exception as e:
-            logger.error(f"Error getting system status: {str(e)}")
-            return jsonify({"error": str(e)}), 500
+        except Exception as exc:
+            return _error_response(exc)
 
     @app.route("/system/metrics", methods=["GET"])  # type: ignore[misc]
     def get_system_metrics() -> Any:
@@ -663,67 +680,42 @@ def register_api_routes(app: Any) -> None:
                 if component and hasattr(component, "get_status"):
                     try:
                         metrics["component_metrics"][name] = component.get_status()
-                    except Exception as e:
-                        logger.warning(f"Error getting metrics for {name}: {str(e)}")
-                        metrics["component_metrics"][name] = {"error": str(e)}
+                    except Exception:
+                        logger.exception("Error getting metrics for %s", name)
+                        metrics["component_metrics"][name] = {
+                            "error": "Metrics unavailable"
+                        }
 
             return jsonify(metrics)
 
-        except Exception as e:
-            logger.error(f"Error getting system metrics: {str(e)}")
-            return jsonify({"error": str(e)}), 500
+        except Exception as exc:
+            return _error_response(exc)
+
+
+def _error_response(error: Exception) -> Any:
+    """Keep framework client status codes without disclosing exception text."""
+    if (
+        isinstance(error, HTTPException)
+        and error.code is not None
+        and 400 <= error.code < 500
+    ):
+        response = error.get_response()
+        response.set_data(jsonify({"error": error.name}).get_data())
+        response.content_type = "application/json"
+        return response
+    logger.exception("COG API request failed", exc_info=error)
+    return jsonify(
+        {"error": "Internal Server Error", "message": "An unexpected error occurred"}
+    ), 500
 
 
 def register_error_handlers(app: Any) -> None:
-    """Register error handlers for the API."""
-
-    @app.errorhandler(400)  # type: ignore[misc]
-    def bad_request(error: Any) -> Any:
-        return jsonify({"error": "Bad Request", "message": str(error)}), 400
-
-    @app.errorhandler(404)  # type: ignore[misc]
-    def not_found(error: Any) -> Any:
-        return jsonify({"error": "Not Found", "message": str(error)}), 404
-
-    @app.errorhandler(405)  # type: ignore[misc]
-    def method_not_allowed(error: Any) -> Any:
-        return jsonify({"error": "Method Not Allowed", "message": str(error)}), 405
-
-    @app.errorhandler(413)  # type: ignore[misc]
-    def payload_too_large(error: Any) -> Any:
-        return jsonify({"error": "Payload Too Large", "message": str(error)}), 413
-
-    @app.errorhandler(500)  # type: ignore[misc]
-    def internal_server_error(error: Any) -> Any:
-        logger.error(f"Internal server error: {str(error)}")
-        logger.error(traceback.format_exc())
-        return (
-            jsonify(
-                {
-                    "error": "Internal Server Error",
-                    "message": "An unexpected error occurred",
-                }
-            ),
-            500,
-        )
-
-    @app.errorhandler(Exception)  # type: ignore[misc]
-    def handle_exception(error: Any) -> Any:
-        logger.error(f"Unhandled exception: {str(error)}")
-        logger.error(traceback.format_exc())
-        return (
-            jsonify(
-                {
-                    "error": "Internal Server Error",
-                    "message": "An unexpected error occurred",
-                }
-            ),
-            500,
-        )
+    """Apply the same JSON error policy to failures outside route bodies."""
+    app.register_error_handler(Exception, _error_response)
 
 
 def run_api_server(
-    host: str = "0.0.0.0", port: int = 8000, debug: bool = False
+    host: str = "127.0.0.1", port: int = 8000, debug: bool = False
 ) -> None:
     """
     Run the COG API server.

@@ -2,8 +2,178 @@
 
 import pytest
 from datetime import datetime
+from pathlib import Path
 import numpy as np
-from geo_infer_risk.core.hazard_model import EnhancedHazardModel
+import pandas as pd
+from geo_infer_risk.core.catastrophe_models import (
+    EnhancedEarthquakeModel as EarthquakeCatastrophe,
+)
+from geo_infer_risk.core.hazard_model import (
+    EnhancedEarthquakeModel,
+    EnhancedHazardModel,
+)
+
+
+class TestGutenbergRichter:
+    @pytest.mark.parametrize("kind", ["base", "earthquake", "catastrophe"])
+    @pytest.mark.parametrize("b, upper", [(1.0, 8.0), (0.6, 5.0)])
+    def test_truncated_exceedance_law(self, kind: str, b: float, upper: float) -> None:
+        lower = 4.0
+        params = {"b_value": b, "min_magnitude": lower, "max_magnitude": upper}
+        if kind == "catastrophe":
+            cat = EarthquakeCatastrophe(random_seed=61)
+            cat.model_parameters = params
+            cat.is_fitted = True
+            draws = np.array(
+                [cat._generate_earthquake_magnitude() for _ in range(6000)]
+            )
+        else:
+            model = (
+                EnhancedHazardModel("earthquake", {"random_seed": 61})
+                if kind == "base"
+                else EnhancedEarthquakeModel({"random_seed": 61})
+            )
+            draws = np.array(
+                [model._generate_earthquake_magnitude(params) for _ in range(6000)]
+            )
+        assert np.all((draws >= lower) & (draws < upper))
+        # Compare the empirical tail with the analytic survival probability,
+        # including a tight upper bound where clipping would create a spike.
+        upper_tail = 10 ** (-b * (upper - lower))
+        for magnitude in [4.1, 4.5, 4.9]:
+            expected = (10 ** (-b * (magnitude - lower)) - upper_tail) / (
+                1 - upper_tail
+            )
+            assert np.mean(draws > magnitude) == pytest.approx(expected, abs=0.02)
+
+    @pytest.mark.parametrize("specialized", [False, True])
+    def test_events_keep_magnitude_before_pga_banding(self, specialized: bool) -> None:
+        params = {"random_seed": 12, "min_magnitude": 4.1, "max_magnitude": 4.9}
+        model = (
+            EnhancedEarthquakeModel(params)
+            if specialized
+            else EnhancedHazardModel("earthquake", params)
+        )
+        events = model.generate_events(32)
+        assert len({event["magnitude"] for event in events}) == 32
+        for event in events:
+            assert 4.1 <= event["magnitude"] < 4.9
+            assert event["intensity"] == 0.05
+            if specialized:
+                assert event["secondary_perils"]["liquefaction"] == 0.1
+
+    @pytest.mark.parametrize(
+        "model_type",
+        [EnhancedHazardModel, EnhancedEarthquakeModel, EarthquakeCatastrophe],
+    )
+    def test_continuous_b_estimator_uses_completeness(self, model_type: type) -> None:
+        # Mean excess 0.2 gives b > 2. A fixed bin correction, reciprocal
+        # natural-log slope or clipping to 2 would each fail this check.
+        observations = np.tile([4.0, 4.1, 4.3, 4.4], 10)
+        expected = np.log10(np.e) / 0.2
+        assert model_type._estimate_b_value(observations) == pytest.approx(expected)
+        incomplete = np.r_[2.5, 3.0, observations, np.nan, np.inf]
+        assert model_type._estimate_b_value(incomplete, 4.0) == pytest.approx(expected)
+        assert model_type._estimate_b_value(np.full(10, 4.0)) == 1.0
+
+    def test_fitted_catalog_threshold_and_event_rate(self) -> None:
+        data = pd.DataFrame(
+            {
+                "event_id": list("abcde"),
+                "timestamp": ["2000-01-01"] * 3 + ["2001-01-01"] * 2,
+                "magnitude": [3.0, 4.0, 4.1, 4.3, 4.4],
+            }
+        )
+        data.attrs["magnitude_completeness"] = 4.0
+        model = EnhancedEarthquakeModel({"random_seed": 7})
+        model.historical_data = data
+        model._validate_historical_data()
+        model._fit_earthquake_parameters()
+        model.is_fitted = True
+        assert model.model_parameters["annual_rate"] == pytest.approx(2)
+        assert model.model_parameters["min_magnitude"] == 4.0
+        assert model.model_parameters["b_value"] == pytest.approx(np.log10(np.e) / 0.2)
+        assert all(4 <= e["magnitude"] < 4.4 for e in model.generate_events(20))
+        cat = EarthquakeCatastrophe(random_seed=7)
+        cat.historical_data = data
+        cat.model_parameters["annual_frequency"] = 5.0
+        cat._fit_model_parameters()
+        assert cat.model_parameters["b_value"] == pytest.approx(
+            model.model_parameters["b_value"]
+        )
+        assert cat.model_parameters["annual_rate"] == pytest.approx(4.0)
+
+    @pytest.mark.parametrize("upper", [None, 5.0, 4.9, np.inf, np.nan])
+    def test_unusable_catalog_range_is_rejected_before_generation(
+        self, upper: float | None
+    ) -> None:
+        data = pd.DataFrame({"magnitude": [5.0, 5.0, 5.0]})
+        if upper is not None:
+            data.attrs["max_magnitude"] = upper
+        model = EnhancedEarthquakeModel({})
+        model.historical_data = data
+        with pytest.raises(ValueError, match="max_magnitude"):
+            model._fit_earthquake_parameters()
+        assert not model.is_fitted
+        assert model.model_parameters == {}
+
+        cat = EarthquakeCatastrophe(random_seed=7)
+        with pytest.raises(ValueError, match="max_magnitude"):
+            cat.fit(data)
+        assert not cat.is_fitted
+
+    @pytest.mark.parametrize("values", [{"magnitude": []}, {"depth": [2.0, 3.0]}])
+    def test_no_magnitude_data_cannot_establish_a_fit(
+        self, values: dict[str, list[float]]
+    ) -> None:
+        data = pd.DataFrame(values)
+        model = EnhancedEarthquakeModel({})
+        model.historical_data = data
+        with pytest.raises(ValueError, match="magnitude"):
+            model._fit_model_parameters()
+        cat = EarthquakeCatastrophe(random_seed=7)
+        with pytest.raises(ValueError, match="magnitude"):
+            cat.fit(data)
+        assert not cat.is_fitted
+
+    def test_catastrophe_constant_catalog_generation_and_failed_refit(self) -> None:
+        dates = pd.date_range("2000-01-01", periods=10, freq="YS")
+        data = pd.DataFrame({"magnitude": np.full(10, 5.0), "timestamp": dates})
+        data.attrs["max_magnitude"] = 5.5
+        cat = EarthquakeCatastrophe(random_seed=7).fit(data)
+        assert cat.is_fitted
+        assert cat.model_parameters["b_value"] == 1.0
+        assert cat.model_parameters["annual_rate"] == pytest.approx(
+            len(data) * 365.25 / (dates[-1] - dates[0]).days
+        )
+        draws = [event["magnitude"] for event in cat.simulate_events(32)]
+        assert len(set(draws)) == 32
+        assert all(5.0 <= magnitude < 5.5 for magnitude in draws)
+
+        del data.attrs["max_magnitude"]
+        with pytest.raises(ValueError, match="max_magnitude"):
+            cat.fit(data)
+        assert not cat.is_fitted
+
+    def test_upper_bound_must_cover_the_complete_catalog(self) -> None:
+        model = EnhancedEarthquakeModel({"max_magnitude": 4.9})
+        model.historical_data = pd.DataFrame({"magnitude": [4.0, 4.5, 5.0]})
+        with pytest.raises(ValueError, match="max_magnitude"):
+            model._fit_earthquake_parameters()
+
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {"b_value": 0},
+            {"b_value": np.nan},
+            {"max_magnitude": 3},
+            {"min_magnitude": np.inf},
+        ],
+    )
+    def test_invalid_sampling_parameters(self, params: dict) -> None:
+        model = EnhancedEarthquakeModel({"random_seed": 4})
+        with pytest.raises(ValueError):
+            model._generate_earthquake_magnitude(params)
 
 
 class TestEnhancedHazardModel:
@@ -159,22 +329,37 @@ class TestEnhancedHazardModel:
         assert "spatial_cluster_neighbours" not in untouched[0]["metadata"]
         assert untouched[0]["intensity"] == 10.0
 
-    def test_base_earthquake_annualization_uses_record_span(self) -> None:
-        """Base-class annual_rate divides by the actual year span, not 50."""
-        import pandas as pd
-
-        model = EnhancedHazardModel("earthquake", params={})
+    @pytest.mark.parametrize("specialized", [False, True])
+    def test_base_earthquake_annualization_uses_record_span(
+        self, specialized: bool, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """Fit the actual year span and exercise the fitted interval through generation."""
         n_years = 10
         n_events = 40
         timestamps = pd.date_range("2000-01-01", periods=n_years, freq="YS")
-        model.historical_data = pd.DataFrame(
+        catalog = tmp_path / "earthquakes.csv"
+        pd.DataFrame(
             {
+                "event_id": range(n_events),
                 "magnitude": np.full(n_events, 5.0),
                 "timestamp": [timestamps[i % n_years] for i in range(n_events)],
             }
-        )
-        model._fit_earthquake_parameters()
+        ).to_csv(catalog, index=False)
+        params = {"historical_data_source": f"file://{catalog}", "random_seed": 11}
+        unfitted = EnhancedHazardModel("earthquake", params)
+        assert not unfitted.is_fitted
+        assert "explicit max_magnitude" in caplog.text
 
+        params["max_magnitude"] = 5.5
+        model = (
+            EnhancedEarthquakeModel(params)
+            if specialized
+            else EnhancedHazardModel("earthquake", params)
+        )
+        assert model.is_fitted
         assert model.model_parameters["annual_rate"] == pytest.approx(
             n_events / n_years
         )
+        draws = [event["magnitude"] for event in model.generate_events(32)]
+        assert len(set(draws)) == 32
+        assert all(5.0 <= magnitude < 5.5 for magnitude in draws)

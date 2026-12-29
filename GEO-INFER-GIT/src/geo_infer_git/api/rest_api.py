@@ -22,7 +22,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 import uvicorn
 
-from ..core.repo_manager import RepoManager
+from ..core.repo_manager import (
+    RepoManager,
+    _repository_path_from_url,
+    _validate_repository_name,
+)
 from ..core.github_api import GitHubAPI
 from ..utils.config_loader import ConfigLoader
 from ..utils.logging_utils import setup_logging
@@ -154,7 +158,10 @@ class RepositoryRequest(BaseModel):
     """Request model for repository operations."""
 
     clone_url: str = Field(..., description="Repository clone URL")
-    name: str | None = Field(None, description="Custom name for the repository")
+    name: str | None = Field(
+        None,
+        description="Managed directory name, defaulting to the remote basename without .git",
+    )
     description: str | None = Field(None, description="Repository description")
     platform: str = Field(
         "github", description="Git platform (github, gitlab, bitbucket)"
@@ -164,6 +171,11 @@ class RepositoryRequest(BaseModel):
     )
     auto_sync: bool = Field(True, description="Enable automatic synchronization")
     sync_interval: int = Field(3600, description="Sync interval in seconds")
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: str | None) -> str | None:
+        return None if v is None else _validate_repository_name(v)
 
     @field_validator("platform")
     @classmethod
@@ -407,15 +419,32 @@ async def add_repository(
         ):
             raise HTTPException(status_code=400, detail="Invalid GitHub repository URL")
 
-        # Create repository entry
-        repo_id = f"{request.platform}_{request.name or 'unknown'}"
+        full_name = _repository_path_from_url(request.clone_url)
+        name = request.name
+        if name is None:
+            try:
+                name = _validate_repository_name(full_name.rsplit("/", 1)[-1])
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=400, detail="Invalid URL-derived repository name"
+                ) from exc
+
+        # All platforms share the manager's clone directory. Do not let a
+        # different remote reuse a name already assigned to a pending clone.
+        if any(
+            record["name"] == name and record["clone_url"] != request.clone_url
+            for record in repository_records.values()
+        ):
+            raise HTTPException(
+                status_code=409, detail="Repository name already in use"
+            )
+
+        repo_id = f"{request.platform}_{name}"
         now = datetime.now(UTC).replace(tzinfo=None)
         repo_data = {
             "id": repo_id,
-            "name": request.name or "unknown",
-            "full_name": request.clone_url.split("/")[-2]
-            + "/"
-            + request.clone_url.split("/")[-1].replace(".git", ""),
+            "name": name,
+            "full_name": full_name,
             "description": request.description,
             "platform": request.platform,
             "clone_url": request.clone_url,

@@ -6,6 +6,7 @@ with automatic documentation, validation, and error handling.
 """
 
 import logging
+import os
 from typing import Any, cast
 import math
 from fastapi import APIRouter, FastAPI, HTTPException, Request
@@ -28,6 +29,7 @@ from .schemas import (
     ErrorResponse,
 )
 from .. import __version__
+from ..models.config_models import APIConfig
 
 from ..analytics import (
     proximity_analysis,
@@ -60,14 +62,23 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
-# Add CORS middleware
+# Cross-origin browser access requires an explicit comma-separated allowlist.
+_api_config = APIConfig(
+    cors_origins=[
+        origin.strip()
+        for origin in os.getenv("GEO_INFER_SPACE_CORS_ORIGINS", "").split(",")
+        if origin.strip()
+    ]
+)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_api_config.cors_origins,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=_api_config.cors_methods,
+    allow_headers=_api_config.cors_headers,
 )
+
+_INTERNAL_ERROR = "An internal server error occurred"
 
 # Create API router
 router = APIRouter(prefix="/api/v1", tags=["spatial"])
@@ -76,14 +87,13 @@ router = APIRouter(prefix="/api/v1", tags=["spatial"])
 @app.exception_handler(Exception)
 async def general_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Handle general exceptions."""
-    logger.error(f"Unhandled exception: {exc}")
+    logger.exception("Unhandled SPACE API exception", exc_info=exc)
     return JSONResponse(
         status_code=500,
         content=ErrorResponse(  # type: ignore[call-arg]
             error="InternalServerError",
-            message="An internal server error occurred",
-            details={"exception": str(exc)},
-        ).model_dump(),
+            message=_INTERNAL_ERROR,
+        ).model_dump(exclude_none=True),
     )
 
 
@@ -101,7 +111,7 @@ def geojson_to_gdf(
             geom = shape(geojson_data)
             return gpd.GeoDataFrame([{"geometry": geom}], crs=crs)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Invalid GeoJSON data: {e}") from e
+        raise HTTPException(status_code=400, detail="Invalid GeoJSON data") from e
 
 
 def gdf_to_geojson(gdf: gpd.GeoDataFrame) -> dict[str, Any]:
@@ -109,9 +119,8 @@ def gdf_to_geojson(gdf: gpd.GeoDataFrame) -> dict[str, Any]:
     try:
         return cast(dict[str, Any], json.loads(gdf.to_json()))
     except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"Failed to convert to GeoJSON: {e}"
-        ) from e
+        logger.exception("Failed to convert result to GeoJSON")
+        raise HTTPException(status_code=500, detail=_INTERNAL_ERROR) from e
 
 
 def _records_to_json(frame: pd.DataFrame) -> list[dict[str, Any]]:
@@ -248,8 +257,8 @@ async def buffer_analysis_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Buffer analysis failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        logger.exception("Buffer analysis failed")
+        raise HTTPException(status_code=500, detail=_INTERNAL_ERROR) from e
 
 
 @router.post("/proximity", response_model=SpatialAnalysisResponse)
@@ -289,8 +298,8 @@ async def proximity_analysis_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Proximity analysis failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        logger.exception("Proximity analysis failed")
+        raise HTTPException(status_code=500, detail=_INTERNAL_ERROR) from e
 
 
 @router.post("/interpolation", response_model=SpatialAnalysisResponse)
@@ -343,8 +352,8 @@ async def interpolation_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Interpolation failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        logger.exception("Interpolation failed")
+        raise HTTPException(status_code=500, detail=_INTERNAL_ERROR) from e
 
 
 @router.post("/clustering", response_model=SpatialAnalysisResponse)
@@ -396,8 +405,8 @@ async def clustering_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Clustering analysis failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        logger.exception("Clustering analysis failed")
+        raise HTTPException(status_code=500, detail=_INTERNAL_ERROR) from e
 
 
 @router.post("/hotspots", response_model=SpatialAnalysisResponse)
@@ -457,8 +466,8 @@ async def hotspot_detection_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Hotspot detection failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        logger.exception("Hotspot detection failed")
+        raise HTTPException(status_code=500, detail=_INTERNAL_ERROR) from e
 
 
 @router.post("/network", response_model=SpatialAnalysisResponse)
@@ -625,8 +634,8 @@ async def network_analysis_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Network analysis failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        logger.exception("Network analysis failed")
+        raise HTTPException(status_code=500, detail=_INTERNAL_ERROR) from e
 
 
 @router.post("/h3", response_model=SpatialAnalysisResponse)
@@ -745,7 +754,7 @@ async def h3_analysis_endpoint(
             except Exception as exc:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"compact_cells could not compact the supplied cells: {exc}",
+                    detail="compact_cells could not compact the supplied cells",
                 ) from exc
             return SpatialAnalysisResponse(
                 success=True,
@@ -789,8 +798,8 @@ async def h3_analysis_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"H3 analysis failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        logger.exception("H3 analysis failed")
+        raise HTTPException(status_code=500, detail=_INTERNAL_ERROR) from e
 
 
 @router.get("/health")
@@ -850,4 +859,4 @@ app.include_router(router)
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host=_api_config.host, port=_api_config.port)

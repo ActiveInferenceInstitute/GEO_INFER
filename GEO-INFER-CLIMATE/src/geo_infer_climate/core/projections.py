@@ -46,66 +46,71 @@ class ClimateProjections:
             historical_data: Historical climate data with a ``time``
                 coordinate (datetime or numeric year values)
             scenario: Climate scenario (ssp126, ssp245, ssp370, ssp585)
-            years: List of future years to project
+            years: Target years, evaluated at January 1. For datetime
+                observations both axes use elapsed days divided by 365.25.
+                Numeric coordinates and targets are already year values.
 
         Returns:
-            Projected climate data
+            Projected climate data with time first and the original spatial
+            coordinates. Each cell needs at least two distinct observation
+            times with finite values, otherwise its projections are NaN.
         """
         if scenario not in self.scenarios:
             raise ValueError(f"Unknown scenario: {scenario}")
 
         years = years or [2050, 2100]
 
-        # Fit the historical trend on a calendar-year axis so the slope is
-        # per year regardless of the sampling frequency (annual, monthly, ...).
+        dates = np.array([f"{year:04d}-01-01" for year in years], dtype="datetime64[D]")
+        dated = np.issubdtype(historical_data["time"].dtype, np.datetime64)
         time_years = self._time_elapsed_years(historical_data)
-        trend = self._calculate_trend(historical_data, time_years)
-
-        # Apply scenario-based scaling
+        target_years = self._time_elapsed_years(
+            historical_data, at=dates if dated else np.asarray(years)
+        )
+        data = historical_data.where(np.isfinite(historical_data))
+        trend = self._calculate_trend(data, time_years)
         scenario_factor = self._get_scenario_factor(scenario)
-
-        # First observation year on the calendar scale (handles datetime or
-        # numeric year coordinates).
-        t_min = historical_data["time"].min().values
-        if np.issubdtype(np.asarray(t_min).dtype, np.datetime64):
-            first_year = (
-                int(np.asarray(t_min, dtype="datetime64[Y]").astype(int)) + 1970
-            )
-        else:
-            first_year = int(t_min)
 
         # The fitted line passes through the historical mean at the mean
         # elapsed time, so project from there (mean + slope * years is the
         # least-squares line evaluated at the target year).
-        mean_time = float(np.mean(time_years))
+        mean_time = (
+            xr.DataArray(time_years, dims="time").where(data.notnull()).mean("time")
+        )
+        mean_data = data.mean("time")
         projections = []
-        for year in years:
-            years_from_first = year - first_year
-            projected = (
-                historical_data.mean(dim="time")
-                + trend * (years_from_first - mean_time) * scenario_factor
-            )
-            projected = projected.expand_dims("time").assign_coords(
-                time=[np.datetime64(f"{year}-01-01")]
-            )
+        for date, elapsed in zip(dates, target_years, strict=True):
+            projected = mean_data + trend * (elapsed - mean_time) * scenario_factor
+            projected = projected.expand_dims(time=[date])
             projections.append(projected)
 
         return cast(xr.DataArray, xr.concat(projections, dim="time"))
 
     @staticmethod
-    def _time_elapsed_years(data: xr.DataArray) -> np.ndarray:
-        """Elapsed years since the first observation on a calendar scale.
+    def _time_elapsed_years(
+        data: xr.DataArray, *, at: np.ndarray | None = None
+    ) -> np.ndarray:
+        """Convert observations or targets to years from one fixed origin.
 
-        Datetime coordinates are converted to fractional 365.25-day years so
-        the trend slope is expressed per calendar year instead of per time
-        step; numeric coordinates are already calendar years.
+        Use the earliest year or the start of the earliest observed day,
+        regardless of row order. Subtract whole days before adding sub-day
+        offsets so long spans do not overflow a nanosecond timedelta.
         """
         times = np.asarray(data["time"].values)
+        if times.size == 0:
+            raise ValueError("historical data requires a nonempty time axis")
         if np.issubdtype(times.dtype, np.datetime64):
-            days = (times - times[0]) / np.timedelta64(1, "D")
-            return days.astype(float) / 365.25
+            if np.isnat(times).any():
+                raise ValueError("time coordinates must be finite")
+            points = times if at is None else at
+            dates = points.astype("datetime64[D]")
+            origin = times.min().astype("datetime64[D]")
+            days = (dates - origin).astype(float)
+            fraction = (points - dates) / np.timedelta64(1, "D")
+            return (days + fraction) / 365.25
         years = times.astype(float)
-        return years - years[0]
+        if not np.isfinite(years).all():
+            raise ValueError("time coordinates must be finite")
+        return (years if at is None else at) - years.min()
 
     def _calculate_trend(
         self, data: xr.DataArray, time_years: np.ndarray | None = None
@@ -113,8 +118,17 @@ class ClimateProjections:
         """Calculate linear trend (per year) from time series."""
         if time_years is None:
             time_years = self._time_elapsed_years(data)
-        trend = np.polyfit(time_years, data.values, 1)[0]
-        return xr.DataArray(trend, dims=data.dims[:-1])
+        # Center the two variables on the same valid observations. Named
+        # reductions keep all non-time dimensions and coordinates intact.
+        y = data.where(np.isfinite(data))
+        x = xr.DataArray(time_years, dims="time").where(y.notnull())
+        # The mean of repeated fractional years can round away from the
+        # common timestamp, leaving a spurious positive sum of squares.
+        distinct = x.fillna(np.inf).min("time") < x.fillna(-np.inf).max("time")
+        dx = x - x.mean("time")
+        numerator = ((y - y.mean("time")) * dx).sum("time")
+        denominator = (dx**2).sum("time")
+        return numerator / denominator.where(distinct & (denominator > 0))
 
     def _get_scenario_factor(self, scenario: str) -> float:
         """Get scenario-specific scaling factor."""

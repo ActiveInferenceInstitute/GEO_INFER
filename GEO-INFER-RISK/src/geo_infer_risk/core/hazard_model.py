@@ -61,6 +61,79 @@ from ..utils.rng import SeedLike, resolve_rng
 logger = logging.getLogger(__name__)
 
 
+def _complete_magnitudes(
+    magnitudes: np.ndarray, completeness: float | None = None
+) -> tuple[np.ndarray, float]:
+    """Use a supplied catalog completeness threshold or assume completeness
+    down to the smallest finite observation. The latter is an assumption,
+    not a statistical determination of the detection limit.
+    """
+    values = np.asarray(magnitudes, dtype=float)
+    values = values[np.isfinite(values)]
+    if not values.size:
+        raise ValueError("earthquake catalog requires finite magnitudes")
+    mc = float(values.min() if completeness is None else completeness)
+    if not math.isfinite(mc) or mc > values.max():
+        raise ValueError("invalid magnitude completeness threshold")
+    return values[values >= mc], mc
+
+
+def _fit_magnitude_range(
+    magnitudes: np.ndarray, completeness: float | None, max_magnitude: float | None
+) -> tuple[np.ndarray, float, float]:
+    """Require a usable sampling interval before accepting a catalog fit.
+
+    A constant catalog cannot establish an upper bound. With an explicit
+    upper bound it can still inform the event rate, using the default b.
+    """
+    complete, mc = _complete_magnitudes(magnitudes, completeness)
+    peak = float(complete.max())
+    if max_magnitude is None:
+        if complete.min() == peak:
+            raise ValueError(
+                "Constant earthquake magnitudes require an explicit max_magnitude"
+            )
+        upper = peak
+    else:
+        upper = float(max_magnitude)
+    if not math.isfinite(upper) or upper <= mc or upper < peak:
+        raise ValueError(
+            "max_magnitude must be finite, exceed magnitude completeness "
+            "and cover all observed magnitudes"
+        )
+    return complete, mc, upper
+
+
+def _gr_b_value(magnitudes: np.ndarray, completeness: float | None) -> float:
+    """Continuous Aki (1965) MLE for a lower-truncated Gutenberg–Richter law.
+
+    The catalog must be complete above Mc. No bin-width correction or
+    upper-truncation correction is inferred from the observations.
+    """
+    complete, mc = _complete_magnitudes(magnitudes, completeness)
+    if complete.size < 2 or complete.min() == complete.max():
+        logger.warning("No magnitude variation for b estimation; using default b=1")
+        return 1.0
+    return math.log10(math.e) / float(np.mean(complete - mc))
+
+
+def _sample_gr_magnitude(
+    rng: np.random.Generator, b: float, lower: float, upper: float
+) -> float:
+    """Invert the conditional Gutenberg–Richter CDF on [lower, upper].
+
+    Event rate cancels on conditioning. Normalizing by the mass inside
+    the interval avoids placing a point mass at the upper bound.
+    """
+    if not math.isfinite(b) or b <= 0:
+        raise ValueError("b_value must be positive and finite")
+    if not (math.isfinite(lower) and math.isfinite(upper) and lower < upper):
+        raise ValueError("min_magnitude must be below max_magnitude, both finite")
+    rate = b * math.log(10.0)
+    mass = -math.expm1(-rate * (upper - lower))
+    return float(lower - math.log1p(-rng.random() * mass) / rate)
+
+
 class EnhancedHazardModel:
     """
     Enhanced hazard model with advanced spatial, temporal, and statistical capabilities.
@@ -276,6 +349,13 @@ class EnhancedHazardModel:
                 f"Historical data contains {missing_data} missing values"
             )
 
+        # File sources supply ISO timestamp strings. Earthquake calibration
+        # needs actual dates for the catalog's annual rate.
+        if self.hazard_type == "earthquake":
+            self.historical_data["timestamp"] = pd.to_datetime(
+                self.historical_data["timestamp"]
+            )
+
         # Check temporal coverage
         if "timestamp" in self.historical_data.columns:
             time_range = (
@@ -304,6 +384,8 @@ class EnhancedHazardModel:
     def _fit_model_parameters(self) -> None:
         """Fit model parameters from historical data."""
         if self.historical_data is None or self.historical_data.empty:
+            if self.hazard_type == "earthquake":
+                raise ValueError("earthquake catalog requires finite magnitudes")
             self.logger.warning("No data available for parameter fitting")
             return
 
@@ -318,35 +400,53 @@ class EnhancedHazardModel:
             self._fit_generic_parameters()
 
     def _fit_earthquake_parameters(self) -> None:
-        """Fit earthquake model parameters."""
+        """Fit a catalog using parameter overrides or DataFrame attributes.
+
+        Set max_magnitude explicitly for a constant catalog.
+        """
         assert self.historical_data is not None
-        if "magnitude" in self.historical_data.columns:
-            magnitudes = self.historical_data["magnitude"].values
+        if "magnitude" not in self.historical_data.columns:
+            raise ValueError("earthquake catalog requires a magnitude column")
+        completeness = self.params.get(
+            "magnitude_completeness",
+            self.historical_data.attrs.get("magnitude_completeness"),
+        )
+        magnitudes, mc, upper = _fit_magnitude_range(
+            self.historical_data["magnitude"].to_numpy(),
+            completeness,
+            self.params.get(
+                "max_magnitude", self.historical_data.attrs.get("max_magnitude")
+            ),
+        )
 
-            # Annualize from the actual record length, mirroring
-            # EnhancedEarthquakeModel: count events per year of coverage.
-            if "timestamp" in self.historical_data.columns:
-                years = (
-                    self.historical_data["timestamp"].max().year
-                    - self.historical_data["timestamp"].min().year
-                    + 1
-                )
-            else:
-                self.logger.warning(
-                    "Historical data has no timestamp column; annual_rate "
-                    "assumes a 50-year record and is likely mis-scaled"
-                )
-                years = 50
+        # Annualize from the actual record length, mirroring
+        # EnhancedEarthquakeModel: count events per year of coverage.
+        if "timestamp" in self.historical_data.columns:
+            years = (
+                self.historical_data["timestamp"].max().year
+                - self.historical_data["timestamp"].min().year
+                + 1
+            )
+        else:
+            self.logger.warning(
+                "Historical data has no timestamp column; annual_rate "
+                "assumes a 50-year record and is likely mis-scaled"
+            )
+            years = 50
 
-            # Fit Gutenberg-Richter parameters
-            self.model_parameters = {
-                "mean_magnitude": np.mean(magnitudes),
-                "std_magnitude": np.std(magnitudes),
-                "min_magnitude": np.min(magnitudes),
-                "max_magnitude": np.max(magnitudes),
-                "b_value": self._estimate_b_value(magnitudes),
-                "annual_rate": len(magnitudes) / max(1, years),
-            }
+        # Fit Gutenberg-Richter parameters
+        self.model_parameters = {
+            "mean_magnitude": np.mean(magnitudes),
+            "std_magnitude": np.std(magnitudes),
+            "min_magnitude": mc,
+            "max_magnitude": upper,
+            "magnitude_completeness": mc,
+            "completeness_source": "specified"
+            if completeness is not None
+            else "catalog_minimum",
+            "b_value": self._estimate_b_value(magnitudes, mc),
+            "annual_rate": len(magnitudes) / max(1, years),
+        }
 
     def _fit_flood_parameters(self) -> None:
         """Fit flood model parameters."""
@@ -385,26 +485,12 @@ class EnhancedHazardModel:
                 "distribution": "exponential",
             }
 
-    def _estimate_b_value(self, magnitudes: np.ndarray) -> float:
-        """Estimate Gutenberg-Richter b-value from magnitude data."""
-        # Simple b-value estimation using maximum likelihood
-        if len(magnitudes) < 10:
-            return 1.0  # Default b-value
-
-        # Use magnitudes above completeness threshold
-        min_mag = np.percentile(magnitudes, 90)  # Use top 10% for b-value estimation
-        complete_mags = magnitudes[magnitudes >= min_mag]
-
-        if len(complete_mags) < 5:
-            return 1.0
-
-        # Maximum likelihood b-value estimation
-        mean_mag = np.mean(complete_mags)
-        b_value = 1.0 / (
-            mean_mag - min_mag + 0.05
-        )  # Add small constant to avoid division by zero
-
-        return float(max(0.5, min(2.0, b_value)))  # Constrain to reasonable range
+    @staticmethod
+    def _estimate_b_value(
+        magnitudes: np.ndarray, magnitude_completeness: float | None = None
+    ) -> float:
+        """Estimate b above the stated Mc, assuming catalog-minimum Mc if omitted."""
+        return _gr_b_value(magnitudes, magnitude_completeness)
 
     def _initialize_climate_factors(self) -> None:
         """Initialize climate change adjustment factors."""
@@ -536,8 +622,16 @@ class EnhancedHazardModel:
         # Generate location
         location = self._generate_event_location(region)
 
-        # Generate intensity based on hazard type
-        intensity = self._generate_event_intensity(climate_multiplier)
+        # PGA is a many-to-one band table. Retain the original magnitude
+        # for both the event record and the secondary-peril calculations.
+        if self.hazard_type == "earthquake":
+            params = self.model_parameters if self.is_fitted else self.params
+            magnitude = self._generate_earthquake_magnitude(params)
+            intensity = self._magnitude_to_intensity(magnitude)
+            properties = self._earthquake_properties(magnitude, location)
+        else:
+            intensity = self._generate_event_intensity(climate_multiplier)
+            properties = self._get_hazard_specific_properties(intensity, location)
 
         # Create event dictionary
         event = {
@@ -559,7 +653,7 @@ class EnhancedHazardModel:
         }
 
         # Add hazard-specific properties
-        event.update(self._get_hazard_specific_properties(intensity, location))
+        event.update(properties)
 
         return event
 
@@ -594,19 +688,19 @@ class EnhancedHazardModel:
 
     def _generate_event_intensity(self, climate_multiplier: float = 1.0) -> float:
         """Generate event intensity based on fitted parameters."""
+        if self.hazard_type == "earthquake":
+            params = self.model_parameters if self.is_fitted else self.params
+            return self._magnitude_to_intensity(
+                self._generate_earthquake_magnitude(params)
+            )
+
         if not self.is_fitted or not self.model_parameters:
             # Use default distributions if not fitted
             return self.rng.exponential(1.0) * climate_multiplier
 
         params = self.model_parameters
 
-        if self.hazard_type == "earthquake":
-            # Generate magnitude using Gutenberg-Richter
-            magnitude = self._generate_earthquake_magnitude(params)
-            # Convert magnitude to intensity measure (PGA)
-            return self._magnitude_to_intensity(magnitude)
-
-        elif self.hazard_type == "flood":
+        if self.hazard_type == "flood":
             # Generate water depth
             if params.get("distribution") == "exponential":
                 depth = self.rng.exponential(params.get("mean_depth", 2.0))
@@ -632,22 +726,13 @@ class EnhancedHazardModel:
             return float(max(0, intensity) * climate_multiplier)
 
     def _generate_earthquake_magnitude(self, params: dict[str, Any]) -> float:
-        """Generate earthquake magnitude using fitted parameters."""
-        # Use inverse transform sampling for Gutenberg-Richter distribution
-        b_value = params.get("b_value", 1.0)
-        min_mag = params.get("min_magnitude", 4.0)
-
-        # Generate uniform random variable
-        u = self.rng.uniform(0, 1)
-
-        # Transform using Gutenberg-Richter relationship
-        # N(M) ∝ 10^(-b*M), so M = (log10(1/u) - a) / (-b)
-        # We use the fitted parameters to estimate 'a'
-        a = 6.0  # Example value - in practice this would be fitted
-        magnitude = (np.log10(1 / u) - a) / (-b_value) + min_mag
-
-        # Ensure magnitude is in reasonable range
-        return float(max(min_mag, min(8.0, magnitude)))
+        """Draw from the bounded Gutenberg–Richter law using the model RNG."""
+        return _sample_gr_magnitude(
+            self.rng,
+            params.get("b_value", 1.0),
+            params.get("min_magnitude", 4.0),
+            params.get("max_magnitude", 8.0),
+        )
 
     def _magnitude_to_intensity(self, magnitude: float) -> float:
         """Convert earthquake magnitude to intensity measure (PGA)."""
@@ -670,17 +755,7 @@ class EnhancedHazardModel:
         """Get hazard-specific properties for the event."""
         properties = {}
 
-        if self.hazard_type == "earthquake":
-            properties.update(
-                {
-                    "magnitude": self._intensity_to_magnitude(intensity),
-                    "depth": location["depth"],
-                    "tectonic_region": self.rng.choice(
-                        ["active", "stable", "subduction"]
-                    ),
-                }
-            )
-        elif self.hazard_type == "flood":
+        if self.hazard_type == "flood":
             properties.update(
                 {
                     "water_depth": intensity,
@@ -709,17 +784,15 @@ class EnhancedHazardModel:
 
         return properties
 
-    def _intensity_to_magnitude(self, intensity: float) -> float:
-        """Convert intensity measure back to magnitude (for earthquakes)."""
-        # Inverse of magnitude_to_intensity
-        if intensity < 0.05:
-            return 4.0
-        elif intensity < 0.15:
-            return 5.0
-        elif intensity < 0.3:
-            return 6.0
-        else:
-            return 7.0
+    def _earthquake_properties(
+        self, magnitude: float, location: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Attach the sampled magnitude and earthquake-specific metadata."""
+        return {
+            "magnitude": magnitude,
+            "depth": location["depth"],
+            "tectonic_region": self.rng.choice(["active", "stable", "subduction"]),
+        }
 
     def _get_hurricane_category(self, wind_speed: float) -> int:
         """Get Saffir-Simpson hurricane category from wind speed."""
@@ -1293,27 +1366,10 @@ class EnhancedEarthquakeModel(EnhancedHazardModel):
         )
 
     def _fit_earthquake_parameters(self) -> None:
-        """Fit earthquake-specific model parameters."""
+        """Use the same catalog and likelihood as the base hazard model."""
+        super()._fit_earthquake_parameters()
         assert self.historical_data is not None
-        if "magnitude" in self.historical_data.columns:
-            magnitudes = self.historical_data["magnitude"].values
-
-            # Fit Gutenberg-Richter parameters
-            self.model_parameters = {
-                "mean_magnitude": np.mean(magnitudes),
-                "std_magnitude": np.std(magnitudes),
-                "min_magnitude": np.min(magnitudes),
-                "max_magnitude": np.max(magnitudes),
-                "b_value": self._estimate_b_value(magnitudes),
-                "annual_rate": len(magnitudes)
-                / max(
-                    1,
-                    self.historical_data["timestamp"].max().year
-                    - self.historical_data["timestamp"].min().year
-                    + 1,
-                ),
-                "magnitude_distribution": "gutenberg_richter",
-            }
+        self.model_parameters["magnitude_distribution"] = "gutenberg_richter"
 
         # Fit depth distribution
         if "depth" in self.historical_data.columns:
@@ -1322,31 +1378,10 @@ class EnhancedEarthquakeModel(EnhancedHazardModel):
                 {"mean_depth": np.mean(depths), "depth_distribution": "exponential"}
             )
 
-    def _generate_earthquake_magnitude(self, params: dict[str, Any]) -> float:
-        """Generate earthquake magnitude using Gutenberg-Richter distribution."""
-        b_value = params.get("b_value", 1.0)
-        min_mag = params.get("min_magnitude", 4.0)
-        max_mag = params.get("max_magnitude", 8.0)
-
-        # Generate using inverse transform sampling
-        u = self.rng.uniform(0, 1)
-
-        # Gutenberg-Richter: N(M) ∝ 10^(-b*M)
-        # M = (log10(1/u) - a) / (-b) + M_min
-        # We solve for 'a' using the maximum magnitude
-        a = -b_value * max_mag + np.log10(
-            len(self.historical_data) if self.historical_data is not None else 100
-        )
-        magnitude = (np.log10(1 / u) - a) / (-b_value) + min_mag
-
-        return float(max(min_mag, min(8.5, magnitude)))
-
-    def _get_hazard_specific_properties(
-        self, intensity: float, location: dict[str, Any]
+    def _earthquake_properties(
+        self, magnitude: float, location: dict[str, Any]
     ) -> dict[str, Any]:
-        """Get earthquake-specific properties."""
-        magnitude = self._intensity_to_magnitude(intensity)
-
+        """Use the original draw for the earthquake and its secondary perils."""
         properties = {
             "magnitude": magnitude,
             "depth": location["depth"],

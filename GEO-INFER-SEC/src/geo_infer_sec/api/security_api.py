@@ -9,12 +9,16 @@ from typing import Any
 from collections.abc import Callable
 from flask import Flask, request, jsonify, Blueprint, g, current_app
 import json
+import logging
 import geopandas as gpd
 import functools
 
 from geo_infer_sec.core.anonymization import GeospatialAnonymizer
 from geo_infer_sec.core.access_control import GeospatialAccessManager
 from geo_infer_sec.core.compliance import ComplianceFramework, ComplianceRegime
+
+
+logger = logging.getLogger(__name__)
 
 
 # Create a Blueprint for security API endpoints
@@ -112,12 +116,11 @@ def token_required(f: Callable[..., Any]) -> Callable[..., Any]:
             g.user_id = payload["user_id"]
             g.roles = payload["roles"]
 
-        except RuntimeError as e:
-            # Security API never initialized for this app.
-            return jsonify({"error": str(e)}), 503
-        except Exception as e:
+        except RuntimeError:
+            return jsonify({"error": "Security service unavailable"}), 503
+        except Exception:
             return (
-                jsonify({"error": f"Token validation error: {str(e)}"}),
+                jsonify({"error": "Invalid or expired token"}),
                 401,
                 BEARER_CHALLENGE,
             )
@@ -142,8 +145,8 @@ def get_token() -> Any:
         access_manager: GeospatialAccessManager | None = _security_state()[
             "access_manager"
         ]
-    except RuntimeError as e:
-        return jsonify({"error": str(e)}), 503
+    except RuntimeError:
+        return jsonify({"error": "Security service not initialized"}), 503
     if access_manager is None:
         return jsonify({"error": "Security service unavailable"}), 503
     user_roles = access_manager.user_roles.get(user_id, [])
@@ -193,8 +196,8 @@ def anonymize_data() -> Any:
     """Anonymize geospatial data."""
     try:
         anonymizer: GeospatialAnonymizer | None = _security_state()["anonymizer"]
-    except RuntimeError as e:
-        return jsonify({"error": str(e)}), 503
+    except RuntimeError:
+        return jsonify({"error": "Security service not initialized"}), 503
     if anonymizer is None:
         return jsonify({"error": "Anonymization service not enabled"}), 503
 
@@ -237,8 +240,9 @@ def anonymize_data() -> Any:
             {"anonymized_data": result_geojson, "method": method, "parameters": params}
         )
 
-    except Exception as e:
-        return jsonify({"error": f"Anonymization error: {str(e)}"}), 500
+    except Exception:
+        logger.exception("Anonymization error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @security_api.route("/check-access", methods=["POST"])
@@ -273,8 +277,8 @@ def check_compliance() -> Any:
         compliance_framework: ComplianceFramework | None = _security_state()[
             "compliance_framework"
         ]
-    except RuntimeError as e:
-        return jsonify({"error": str(e)}), 503
+    except RuntimeError:
+        return jsonify({"error": "Security service not initialized"}), 503
     if compliance_framework is None:
         return jsonify({"error": "Compliance service not enabled"}), 503
 
@@ -313,8 +317,9 @@ def check_compliance() -> Any:
             }
         )
 
-    except Exception as e:
-        return jsonify({"error": f"Compliance check error: {str(e)}"}), 500
+    except Exception:
+        logger.exception("Compliance check error")
+        return jsonify({"error": "Internal server error"}), 500
 
 
 @security_api.route("/filter-data", methods=["POST"])
@@ -350,5 +355,6 @@ def filter_data() -> Any:
             }
         )
 
-    except Exception as e:
-        return jsonify({"error": f"Data filtering error: {str(e)}"}), 500
+    except Exception:
+        logger.exception("Data filtering error")
+        return jsonify({"error": "Internal server error"}), 500

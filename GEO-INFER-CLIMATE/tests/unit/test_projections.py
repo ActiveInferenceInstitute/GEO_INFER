@@ -29,6 +29,80 @@ def _historical_linear(
 
 
 class TestProjectFutureClimate:
+    @pytest.mark.parametrize(
+        "dims", [("time", "lat", "lon"), ("lat", "time", "lon"), ("lat", "lon", "time")]
+    )
+    def test_gridded_linear_trend_and_missing_cells(self, projector, dims):
+        years = np.array([2000, 2001, 2005, 2010])
+        slopes = np.array([[1.0, -0.2, 0.0], [2.0, 0.1, np.nan]])
+        historical = xr.DataArray(
+            15.0 + (years - 2000)[:, None, None] * slopes,
+            dims=("time", "lat", "lon"),
+            coords={"time": years, "lat": [20, 10], "lon": [-2, 0, 2]},
+        )
+        historical[0, 0, 0] = np.nan
+        historical[1:, 1, 2] = np.nan
+        historical[0, 1, 2] = 42
+        historical = historical.transpose(*dims)
+        trend = projector._calculate_trend(historical)
+        assert trend.dims == ("lat", "lon")
+        np.testing.assert_allclose(trend, slopes, equal_nan=True)
+        result = projector.project_future_climate(historical, years=[2020, 2030])
+        xr.testing.assert_identical(result.lat, historical.lat)
+        xr.testing.assert_identical(result.lon, historical.lon)
+        for i, elapsed in enumerate([20, 30]):
+            np.testing.assert_allclose(
+                result.isel(time=i), 15 + elapsed * slopes, equal_nan=True
+            )
+
+    def test_distinct_observation_times_are_required_per_cell(self, projector):
+        # Three copies of 11 / 365.25 need not average to the same float.
+        dates = pd.to_datetime(["2000-01-01"] + ["2000-01-12"] * 3)
+        data = xr.DataArray(
+            [
+                [np.nan, 15.2, 15.2, 15.2],
+                [np.inf, 1.0, 2.0, 3.0],
+                [np.nan] * 4,
+                [0.0, 11.0, 11.0, 11.0],
+            ],
+            dims=("site", "time"),
+            coords={"time": dates},
+        )
+        # Only the final site supplies two distinct days, rising one unit
+        # per day throughout a leap year. Its repeated observations are valid.
+        trend = projector._calculate_trend(data)
+        np.testing.assert_allclose(trend, [np.nan, np.nan, np.nan, 365.25])
+        projected = projector.project_future_climate(data, years=[2001])
+        np.testing.assert_allclose(projected, [[np.nan, np.nan, np.nan, 366.0]])
+
+    def test_site_series_and_reverse_fractional_years(self, projector):
+        years = np.array([2002.5, 2001.5, 2000.5])
+        data = xr.DataArray(
+            (years - 2000)[:, None] * [1.0, -1.0],
+            dims=("time", "site"),
+            coords={"time": years, "site": ["a", "b"]},
+        )
+        projected = projector.project_future_climate(data, years=[2010])
+        np.testing.assert_allclose(projected, [[10.0, -10.0]])
+
+    @pytest.mark.parametrize("order", [[0, 1], [1, 0]])
+    def test_elapsed_days_from_leap_year_are_order_invariant(self, projector, order):
+        data = xr.DataArray(
+            [0.0, 366.0],
+            dims="time",
+            coords={"time": pd.to_datetime(["2000-01-01", "2001-01-01"])},
+        ).isel(time=order)
+        projected = projector.project_future_climate(data, "ssp245", years=[2002])
+        assert projected.item() == pytest.approx(731.0, abs=1e-10)
+
+    def test_subdaily_observations_project_to_january_midnight(self, projector):
+        dates = pd.to_datetime(
+            ["2001-01-01 06:00", "2000-12-31 12:00", "2000-12-30 00:00"]
+        )
+        data = xr.DataArray([2.25, 1.5, 0.0], dims="time", coords={"time": dates})
+        projected = projector.project_future_climate(data, years=[2002, 2001])
+        np.testing.assert_allclose(projected, [367.0, 2.0], atol=1e-10)
+
     def test_known_trend_extrapolates_correctly(self, projector):
         # Exact linear series with 0.1 deg C/yr trend; ssp245 factor is 1.0.
         # The least-squares line passes through the historical mean (10.5,
@@ -96,7 +170,10 @@ class TestProjectFutureClimate:
         assert float(from_monthly.values[0]) == pytest.approx(
             float(from_annual.values[0]), rel=1e-9
         )
-        assert float(from_annual.values[0]) == pytest.approx(15.0, abs=1e-6)
+        # January 2000 to January 2050 includes thirteen leap days.
+        days = (pd.Timestamp("2050-01-01") - annual_dates[0]).days
+        expected = 10.0 + slope * days / 365.25
+        assert float(from_annual.values[0]) == pytest.approx(expected, abs=1e-10)
 
     def test_monthly_trend_is_per_year_not_per_step(self, projector):
         # A monthly series rising 0.1 deg C per *year* must extrapolate at

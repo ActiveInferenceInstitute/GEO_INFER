@@ -2,6 +2,8 @@
 Tests for the GEO-INFER-FOREST wildfire module.
 """
 
+from dataclasses import replace
+
 import pytest
 import numpy as np
 import xarray as xr
@@ -126,6 +128,154 @@ class TestFireWeatherIndex:
         assert "isi" in result["components"]
         assert "bui" in result["components"]
 
+    def test_spring_start_and_next_wet_day(self, analyzer):
+        # Rounded equation checks using the Canadian monthly factors and
+        # the 85/6/15 spring start (Van Wagner, Forestry Technical Report 35).
+        observation = FireWeatherObservation(
+            observation_id="spring",
+            location=(-115.0, 46.0),
+            timestamp="1985-04-13T12:00:00",
+            temperature_c=17.0,
+            relative_humidity=42.0,
+            wind_speed_kmh=25.0,
+            wind_direction_deg=90.0,
+            precipitation_mm=0.0,
+        )
+        first = analyzer.calculate_fire_weather_index(observation)
+        assert first["components"] == pytest.approx(
+            {"ffmc": 87.7, "dmc": 8.5, "dc": 19.0, "isi": 10.9, "bui": 8.5},
+            abs=0.05,
+        )
+        assert first["fwi"] == pytest.approx(10.1, abs=0.05)
+        assert "illustrative" in first["rating_basis"]
+
+        next_day = replace(
+            observation,
+            timestamp="1985-04-14T12:00:00",
+            temperature_c=20.0,
+            relative_humidity=21.0,
+            precipitation_mm=2.4,
+        )
+        codes = first["components"].copy()
+        second = analyzer.calculate_fire_weather_index(next_day, previous_codes=codes)
+        assert second["components"] == pytest.approx(
+            {"ffmc": 86.2, "dmc": 10.4, "dc": 23.6, "isi": 8.8, "bui": 10.4},
+            abs=0.05,
+        )
+        assert second["fwi"] == pytest.approx(9.3, abs=0.05)
+        assert first["components"] == codes
+        assert analyzer.calculate_fire_weather_index(observation) == first
+        assert analyzer.calculate_fire_weather_index(next_day)["fwi"] != second["fwi"]
+
+    def test_wind_rain_and_seasonal_factors(self, analyzer, high_risk_observation):
+        obs = replace(
+            high_risk_observation,
+            temperature_c=25,
+            relative_humidity=40,
+            wind_speed_kmh=20,
+        )
+        dry = analyzer.calculate_fire_weather_index(obs)["components"]
+        calm = analyzer.calculate_fire_weather_index(replace(obs, wind_speed_kmh=0))[
+            "components"
+        ]
+        rainy = analyzer.calculate_fire_weather_index(
+            replace(obs, precipitation_mm=12)
+        )["components"]
+        winter = analyzer.calculate_fire_weather_index(
+            replace(obs, timestamp="2024-01-15T12:00:00")
+        )["components"]
+        assert rainy["ffmc"] < calm["ffmc"] < dry["ffmc"]
+        assert rainy["dmc"] < dry["dmc"]
+        assert rainy["dc"] < dry["dc"]
+        assert winter["ffmc"] == dry["ffmc"]
+        assert winter["dmc"] < dry["dmc"]
+        assert winter["dc"] < dry["dc"]
+
+    @pytest.mark.parametrize(
+        "old_duff, expected_duff", [(33, 19.581847), (50, 30.858455), (75, 45.900143)]
+    )
+    def test_rain_wetting_without_evaporative_drying(
+        self, analyzer, low_risk_observation, old_duff, expected_duff
+    ):
+        # Saturated January air below both drying cutoffs isolates the rain
+        # equations. Decimal evaluations of the three DMC branches, the
+        # high-moisture FFMC correction and the DC recharge term.
+        rain = replace(
+            low_risk_observation,
+            temperature_c=-5,
+            relative_humidity=100,
+            wind_speed_kmh=0,
+            precipitation_mm=6,
+            timestamp="2024-01-15T12:00:00",
+        )
+        codes = {"ffmc": 10, "dmc": old_duff, "dc": 120}
+        updated = analyzer.calculate_fire_weather_index(rain, previous_codes=codes)[
+            "components"
+        ]
+        assert updated["ffmc"] == pytest.approx(3.278759, abs=1e-6)
+        assert updated["dmc"] == pytest.approx(expected_duff, abs=1e-6)
+        assert updated["dc"] == pytest.approx(110.261319, abs=1e-6)
+
+    def test_wet_and_dry_buildup_branches(self, analyzer, high_risk_observation):
+        saturated = replace(
+            high_risk_observation,
+            temperature_c=-5,
+            relative_humidity=100,
+            wind_speed_kmh=0,
+            precipitation_mm=50,
+            timestamp="2024-01-01",
+        )
+        wet = analyzer.calculate_fire_weather_index(
+            saturated, previous_codes={"ffmc": 10, "dmc": 0, "dc": 0}
+        )
+        assert wet["components"]["bui"] == 0
+        assert wet["fwi"] == pytest.approx(
+            0.2 * wet["components"]["isi"], rel=1e-6, abs=0
+        )
+        dry = analyzer.calculate_fire_weather_index(
+            high_risk_observation, previous_codes={"ffmc": 94, "dmc": 110, "dc": 450}
+        )
+        components = dry["components"]
+        dmc, dc = components["dmc"], components["dc"]
+        assert dmc < 0.4 * dc
+        assert components["bui"] == pytest.approx(0.8 * dmc * dc / (dmc + 0.4 * dc))
+        assert components["bui"] > 80
+        intensity = (
+            100 * components["isi"] / (25 + 108.64 * np.exp(-0.023 * components["bui"]))
+        )
+        assert dry["fwi"] == pytest.approx(
+            np.exp(2.72 * (0.434 * np.log(intensity)) ** 0.647)
+        )
+
+    @pytest.mark.parametrize(
+        "invalid",
+        [
+            {"relative_humidity": 110},
+            {"wind_speed_kmh": -2},
+            {"precipitation_mm": -1},
+            {"temperature_c": np.nan},
+        ],
+    )
+    def test_invalid_weather(self, analyzer, low_risk_observation, invalid):
+        with pytest.raises(ValueError):
+            analyzer.calculate_fire_weather_index(
+                replace(low_risk_observation, **invalid)
+            )
+
+    @pytest.mark.parametrize(
+        "codes",
+        [
+            {"ffmc": 85},
+            {"ffmc": 102, "dmc": 1, "dc": 2},
+            {"ffmc": 90, "dmc": -1, "dc": 1},
+        ],
+    )
+    def test_invalid_previous_codes(self, analyzer, low_risk_observation, codes):
+        with pytest.raises(ValueError, match="previous"):
+            analyzer.calculate_fire_weather_index(
+                low_risk_observation, previous_codes=codes
+            )
+
 
 class TestFireSpreadModeling:
     """Test suite for fire spread modeling."""
@@ -160,6 +310,39 @@ class TestFireSpreadModeling:
         assert "spread_rates" in result
         assert "perimeter_x" in result
         assert "perimeter_y" in result
+
+    @pytest.mark.parametrize(
+        "bearing, direction",
+        [
+            (0, (0, 1)),
+            (90, (1, 0)),
+            (180, (0, -1)),
+            (270, (-1, 0)),
+            (30, (0.5, np.sqrt(3) / 2)),
+        ],
+    )
+    def test_head_follows_downwind_compass_bearing(self, analyzer, bearing, direction):
+        result = analyzer.model_fire_perimeter(
+            (-118, 34), FuelType.GRASS, 20, bearing, 10, 2
+        )
+        vertices = np.column_stack([result["perimeter_x"], result["perimeter_y"]])
+        distances = result["distances"]
+        np.testing.assert_allclose(
+            vertices[0], np.array(direction) * distances["head_m"], atol=1e-10
+        )
+        np.testing.assert_allclose(vertices[0], vertices[-1], atol=1e-10)
+        # Exclude the repeated closing vertex when finding the offset center.
+        offset = (distances["head_m"] - distances["back_m"]) / 2
+        np.testing.assert_allclose(
+            vertices[:-1].mean(axis=0), np.array(direction) * offset, atol=1e-10
+        )
+        expected_area = (
+            np.pi
+            * (distances["head_m"] + distances["back_m"])
+            * distances["flank_m"]
+            / 2
+        )
+        assert result["area_hectares"] == pytest.approx(expected_area / 10000)
 
     def test_perimeter_fuel_types(self, analyzer):
         """Test perimeter with different fuel types."""

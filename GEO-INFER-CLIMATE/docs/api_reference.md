@@ -216,23 +216,41 @@ Returns dictionary with: `threshold_precip`, `threshold_percentile`, `min_durati
 
 #### `detect_floods(streamflow: xr.DataArray, threshold_percentile: float = 95.0, min_duration: int = 1) -> Dict[str, Any]`
 
-Detect flood events from streamflow data.
-
-Returns dictionary with: `threshold_flow`, `threshold_percentile`, `events_detected`, `events` (per event: `start_index`, `end_index`, `duration_days`, `peak_flow`, `mean_flow`, `exceedance_factor`), and `max_peak`.
+Detect high-flow runs independently in each cell. The result includes
+`threshold_flow`, `threshold_percentile`, `events_detected`, `events` and
+`max_peak`. Each event reports inclusive `start_index` and `end_index`,
+`duration_days`, `peak_flow`, `mean_flow` and `exceedance_factor` (undefined
+for a zero threshold). Gridded events include zero-based `cell` indices
+in the input's non-time dimension order.
 
 #### `detect_compound_events(temperature: xr.DataArray, precipitation: xr.DataArray, temp_threshold_percentile: float = 90.0, precip_threshold_percentile: float = 10.0) -> Dict[str, Any]`
 
-Detect compound hot-and-dry events. Returns `compound_type`, `temp_threshold`, `precip_threshold`, `days_analyzed`, `compound_days`, `compound_frequency`, `events_detected`, `events`, and `correlation`.
+Detect hot and dry runs at each cell using paired finite observations.
+Dimensions may be transposed. Coordinates, including station identifiers
+and grid mappings, must agree. `days_analyzed` counts valid cell-days,
+`compound_days` counts simultaneous exceedances and `compound_frequency`
+is their percentage. The result also includes `compound_type`,
+`events_detected`, `events`, `temp_threshold`, `precip_threshold` and
+`correlation`. Thresholds and correlations are scalars for a series and
+nested lists for a grid. Undefined correlations or frequencies are `None`.
+
+Floods, compound events and the spell indices below split at missing days.
+Decoded datetime and CF calendar dates must increase with no duplicate days.
+For undated data, consecutive rows represent consecutive days.
 
 #### `calculate_return_period(data: xr.DataArray, value: float, method: str = "gev") -> Dict[str, Any]`
 
-Calculate the return period for an extreme value.
+Estimate an upper-tail return period from one series of independent annual
+maxima. Each finite observation represents one year. The default fits
+SciPy's three-parameter generalized extreme value distribution by maximum
+likelihood, with shape `c = -ξ`. It requires at least three distinct finite
+maxima. Zero fitted exceedance probability gives `None` for the return period.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `data` | `xr.DataArray` | required | Historical data for fitting |
+| `data` | `xr.DataArray` | required | One-dimensional annual maxima |
 | `value` | `float` | required | Event magnitude |
-| `method` | `str` | `"gev"` | `"empirical"` (Weibull plotting position `T = (n+1)/m`), `"gumbel"`, or `"gev"` (moment approximation) |
+| `method` | `str` | `"gev"` | `"empirical"` (Weibull plotting position `T = (n+1)/m`), `"gumbel"` (moments) or `"gev"` (maximum likelihood) |
 
 Returns:
 
@@ -245,9 +263,28 @@ Returns:
 | `severity` | `str` | One of the `Severity` values, from the return period |
 | `historical_stats` | `dict` | `mean`, `std`, `max`, `min` of the input data |
 
-#### `calculate_climate_indices(temperature: xr.DataArray, precipitation: Optional[xr.DataArray] = None) -> Dict[str, Any]`
+#### `calculate_climate_indices(temperature: xr.DataArray, precipitation: xr.DataArray | None = None, *, tmin: xr.DataArray | None = None, reference_temperature: xr.DataArray | None = None) -> dict[str, Any]`
 
-Standard climate extreme indices: `TXx`, `TNn`, `TX90p`, `TX10p`, `DTR`, `SU25`, `FD0`, `WSDI`; plus `PRCPTOT`, `RX1day`, `SDII`, `R10mm`, `R20mm`, `CDD`, `CWD` when precipitation is given. Returns `{"indices": {...}, "description": {...}}`.
+Pass daily maxima (TX, °C) as `temperature` and optional precipitation
+(mm/day) and daily minima (`tmin`, °C) as matching `xr.DataArray` fields.
+The result contains `indices` and `description` mappings. Each index is
+a scalar for a series or a nested list in non-time dimension order.
+
+- `TXx` and `SU25` report the maximum TX and count days above 25 °C.
+  `TX90p` and `TX10p` give the percentages of valid days strictly above
+  the 90th or below the 10th percentile. `WSDI` counts days in runs of at
+  least six successive TX exceedances above the 90th percentile.
+- Thresholds pool daily maxima at each cell over `reference_temperature`
+  or the input period. The reference may cover different dates. Within each
+  period, decoded dates must increase with at most one entry per day. Gaps
+  are allowed. These summaries omit calendar-day windows, bootstrapping and
+  annual coverage rules.
+- With `tmin`, `DTR` is the mean paired difference TX minus TN, `TNn` is the
+  minimum TN and `FD0` counts days below freezing. Without `tmin`, `DTR`
+  is omitted and `TNn` and `FD0` are `None`.
+- Precipitation adds `PRCPTOT`, `RX1day`, `SDII`, `R10mm`, `R20mm`, `CDD`
+  and `CWD`. Wet days have at least 1 mm of rain. `PRCPTOT` and `SDII`
+  are the total and mean over wet days.
 
 #### `register_event(event: ExtremeEvent) -> str` / `get_event_statistics() -> Dict[str, Any]`
 
@@ -274,9 +311,14 @@ Standardized Precipitation Index. Precipitation is accumulated with a rolling su
 
 Apparent temperature. Without `humidity`, returns the input temperature (named `heat_index`); with relative humidity (0-100) applies the Rothfusz regression (result in deg C).
 
-#### `calculate_extreme_indices(temperature: xr.DataArray, precipitation: Optional[xr.DataArray] = None) -> xr.Dataset`
+#### `calculate_extreme_indices(temperature: xr.DataArray, precipitation: xr.DataArray | None = None, *, base_period: tuple[str | int, str | int] | None = None) -> xr.Dataset`
 
-Dataset with `hot_days` (above 90th percentile), `cold_days` (below 10th percentile), `max_temp`, `min_temp`; plus `heavy_precip_days` (above 95th percentile) and `total_precip` when precipitation is provided.
+Compute `hot_days` (above the 90th percentile), `cold_days` (below the
+10th percentile), `max_temp` and `min_temp` for each cell. Precipitation
+adds `heavy_precip_days` (above the all-day 95th percentile) and
+`total_precip`. The optional `base_period=(start, end)` selects inclusive
+time labels for reference thresholds. Counts cover the full input and
+are missing where the selected reference has no finite data.
 
 #### `calculate_pdsi(precipitation: xr.DataArray, temperature: xr.DataArray, awc: float = 100.0) -> xr.DataArray`
 
@@ -325,7 +367,14 @@ class ClimateProjections:
 
 #### `project_future_climate(historical_data: xr.DataArray, scenario: str = 'ssp245', years: List[int] = None) -> xr.DataArray`
 
-Project future climate values by extrapolating the historical linear trend from the historical mean, scaled by a scenario factor. **This is a simplified linear-scaling projection, not a climate model emulator or ensemble method.** The `time` coordinate may be datetime or numeric years. Raises `ValueError` for unknown scenarios.
+Extrapolate each cell's least-squares trend from its mean over finite
+observations. The scenario factor scales the trend contribution. This
+illustrative projection requires at least two distinct usable times per
+cell and returns NaN elsewhere. The output has time first and retains
+spatial coordinates. Numeric years allow fractional values. Datetime
+observations and January 1 targets use the same elapsed-day scale
+(365.25 days per year), including leap days, regardless of input order.
+Unknown scenarios raise `ValueError`.
 
 **Scenario scaling factors:**
 
