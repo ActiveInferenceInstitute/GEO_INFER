@@ -329,6 +329,37 @@ def test_sem_compares_both_modes_of_the_paired_site_profile() -> None:
     assert result.log_likelihood == pytest.approx(ll, abs=1e-9)
 
 
+def test_sem_reports_distinct_tied_maxima_and_uses_ols() -> None:
+    # For q = lambda**2, RSS / (1 - q) = (14 - 4*q + 14*q**2) / (1 - q**2).
+    # This has equal minima at lambda = ±(2 - sqrt(3)), with slopes 1
+    # and 3 respectively. The intervening likelihood minimum is at zero.
+    W = np.kron(np.eye(3), [[0.0, 1.0], [1.0, 0.0]])
+    x = np.array([1, 0, -1, 0, 0, 0])[:, None]
+    y = np.array([3, 2, -1, -2, -2, 0])
+    with pytest.warns(UserWarning, match="SEM using OLS: .*tied profile maxima"):
+        fit = SpatialEconometricsEngine().fit(x, y, W, "sem")
+    result = fit.results_
+    assert not result.convergence_info["success"]
+    assert "tied profile maxima" in result.convergence_info["message"]
+    assert result.convergence_info["estimable_coefficients"] == [True, True, False]
+    assert result.log_likelihood is None
+    assert np.isnan(result.aic) and np.isnan(result.bic)
+    np.testing.assert_allclose(result.coefficients, [0, 2, 0], atol=1e-12)
+    np.testing.assert_allclose(fit.predict(x), 2 * x[:, 0], atol=1e-12)
+
+
+def test_sem_nearby_bound_and_stationary_point_are_one_maximum() -> None:
+    # For pair means ±(1 + lam) and differences 2*(1 - lam), the unique
+    # optimum is lam. The bound is indistinguishable in likelihood alone.
+    lam = 0.999 - 1e-10
+    W = np.kron(np.eye(2), [[0.0, 1.0], [1.0, 0.0]])
+    y = np.array([2.0, 2 * lam, -2 * lam, -2.0])
+    result = SpatialEconometricsEngine().fit(np.ones((4, 1)), y, W, "sem").results_
+    assert result.convergence_info["success"]
+    assert result.coefficients[-1] == pytest.approx(lam, abs=2e-10)
+    assert np.isfinite(result.log_likelihood)
+
+
 @pytest.mark.parametrize("reflect", [False, True])
 def test_sem_resolves_two_maxima_near_one_boundary(reflect: bool) -> None:
     x = np.array([1001, 999, -999, -1001, 0, 0])
@@ -541,6 +572,61 @@ def test_knn_preserves_directed_links_and_excludes_coincident_self() -> None:
     for i, neighbors in enumerate(([1, 2], [0, 2], [0, 1], [0, 2], [2, 3])):
         expected[i, neighbors] = 0.5
     np.testing.assert_array_equal(W, expected)
+
+
+@pytest.mark.parametrize("start, stop", [(0, 65536), (-(2**31), 2**31 - 1)])
+def test_gwr_integer_distances_preserve_the_kernel_and_uncertainty(
+    start: int, stop: int
+) -> None:
+    # The square overflows int32 in the first case, the subtraction in
+    # the second. At one bandwidth the other site has weight exp(-1).
+    sites = np.array([[start, 0], [stop, 0]], dtype=np.int32)
+    result = SpatialEconometricsEngine().geographically_weighted_regression(
+        np.array([0.0, 2.0]), np.ones((2, 1)), sites, bandwidth=stop - start
+    )
+    w = np.exp(-1.0)
+    mean = 2 * w / (1 + w)
+    # The leverage-corrected residual variance is 2 at either site.
+    se = np.sqrt(2 * (1 + w**2)) / (1 + w)
+    np.testing.assert_allclose(result["local_coefficients"][:, 0], [mean, 2 - mean])
+    np.testing.assert_allclose(result["local_standard_errors"][:, 0], [se, se])
+    np.testing.assert_array_equal(result["coordinates"], sites)
+
+
+@pytest.mark.parametrize(
+    "origin, dtype", [(2**53, np.int64), (-(2**63), np.int64), (2**64 - 4, np.uint64)]
+)
+def test_gwr_translates_large_integer_origins_exactly(origin: int, dtype: type) -> None:
+    fit = SpatialEconometricsEngine().geographically_weighted_regression
+    sites = np.array([[origin + i] for i in range(4)], dtype=dtype)
+    y = np.array([0.0, 1.0, 0.0, 1.0])
+    X = np.ones((4, 1))
+    reference = np.arange(4, dtype=float)[:, None]
+    for bandwidth in (1.0, None):
+        expected = fit(y, X, reference, bandwidth=bandwidth)
+        actual = fit(y, X, sites, bandwidth=bandwidth)
+        assert actual["bandwidth"] == pytest.approx(expected["bandwidth"])
+        for key in ("local_coefficients", "local_standard_errors"):
+            np.testing.assert_allclose(actual[key], expected[key])
+        np.testing.assert_array_equal(actual["coordinates"], sites)
+
+
+def test_gwr_refuses_inexact_integer_coordinate_span() -> None:
+    sites = np.array([[-(2**63)], [2**63 - 1]], dtype=np.int64)
+    with pytest.raises(ValueError, match="integer coordinate span"):
+        SpatialEconometricsEngine().geographically_weighted_regression(
+            np.array([0.0, 2.0]), np.ones((2, 1)), sites, bandwidth=1.0
+        )
+
+
+def test_gwr_integer_coordinates_in_bandwidth_selection() -> None:
+    # For alternating responses the leave-one-out error decreases across
+    # the ten bandwidths. Wrapped distances tie all scores at the first.
+    sites = np.array([[0], [65536], [131072], [196608]], dtype=np.int32)
+    result = SpatialEconometricsEngine().geographically_weighted_regression(
+        np.array([0.0, 1.0, 0.0, 1.0]), np.ones((4, 1)), sites
+    )
+    assert result["bandwidth"] == pytest.approx(196608.0)
 
 
 def test_gwr_uniform_weights_reproduce_ols_standard_errors() -> None:

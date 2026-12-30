@@ -294,6 +294,15 @@ class ExtremeEventAnalyzer:
                 raise ValueError(f"paired fields must have matching {name} coordinates")
             left = data.coords[name].variable
             right = match.coords[name].variable
+            # Equal numbers need equal physical units. Descriptive attributes
+            # (e.g. long_name) can differ, as can the storage origin of decoded
+            # dates. An unlabeled unit cannot establish a match to a named one.
+            if left.attrs.get("units") != right.attrs.get("units"):
+                raise ValueError(f"paired fields must have matching {name} units")
+            # Undecoded CF day counts can refer to different calendar dates
+            # even when the counts, time units and reference epoch agree.
+            if left.attrs.get("calendar") != right.attrs.get("calendar"):
+                raise ValueError(f"paired fields must have matching {name} calendars")
             # A grid mapping often stores the same scalar zero for unrelated
             # projections. Its defining values are in the coordinate attributes.
             mapping = (
@@ -309,6 +318,21 @@ class ExtremeEventAnalyzer:
     def _day_breaks(data: xr.DataArray) -> np.ndarray | None:
         """Mark gaps in a dated daily series. Undated rows are successive days."""
         times = data["time"].values
+        units = data["time"].attrs.get("units")
+        if (
+            times.dtype.kind in "iuf"
+            and isinstance(units, str)
+            and "since" in units.lower().split()
+        ):
+            # Numeric CF timestamps are dates too. Decode only the coordinate
+            # so a missing calendar day interrupts a run even on raw inputs.
+            try:
+                axis = xr.Dataset(coords={"time": data["time"].variable})
+                times = xr.decode_cf(axis)["time"].values
+            except (ValueError, TypeError, OverflowError, ImportError) as exc:
+                raise ValueError("invalid CF time coordinates") from exc
+            if times.dtype.kind not in "MO":
+                raise ValueError("undecoded CF time coordinates")
         if times.dtype.kind == "O" and any(
             isinstance(t, (date, np.datetime64)) for t in times
         ):
@@ -526,8 +550,8 @@ class ExtremeEventAnalyzer:
         """
         Detect coincident hot and dry runs with cell-local percentiles.
 
-        The fields must have matching dimensions and coordinates, in any
-        order. Counts and frequency use paired finite cell-days. Thresholds
+        Dimensions may be transposed. Coordinate values and units must
+        match. Counts and frequency use paired finite cell-days. Thresholds
         and correlations are scalars for a series or nested lists in the
         temperature field's non-time dimension order. Undefined correlations
         and frequencies are None.

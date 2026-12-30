@@ -154,6 +154,57 @@ class TestGutenbergRichter:
         with pytest.raises(ValueError, match="max_magnitude"):
             cat.fit(data)
         assert not cat.is_fitted
+        with pytest.raises(ValueError, match="earthquake calibration failed"):
+            cat.simulate_events(1)
+        data.attrs["max_magnitude"] = 5.5
+        cat.fit(data)
+        assert 5.0 <= cat.simulate_events(1)[0]["magnitude"] < 5.5
+
+    def test_failed_calibration_cannot_replace_a_saved_model(
+        self, tmp_path: Path
+    ) -> None:
+        path = tmp_path / "earthquake.json"
+        cat = EarthquakeCatastrophe(random_seed=7)
+        cat.save_model(str(path))
+        previous = path.read_bytes()
+        dates = pd.date_range("2000-01-01", periods=10, freq="YS")
+        data = pd.DataFrame({"magnitude": np.full(10, 5.0), "timestamp": dates})
+        with pytest.raises(ValueError, match="max_magnitude"):
+            cat.fit(data)
+        with pytest.raises(ValueError, match="earthquake calibration failed"):
+            cat.save_model(str(path))
+        assert path.read_bytes() == previous
+        restored = EarthquakeCatastrophe(random_seed=7)
+        restored.load_model(str(path))
+        assert restored.simulate_events(1)[0]["magnitude"] >= 4.0
+
+    def test_catastrophe_defaults_require_no_previous_calibration(self) -> None:
+        cat = EarthquakeCatastrophe(random_seed=7)
+        assert cat.simulate_events(1)[0]["magnitude"] >= 4.0
+        dates = pd.date_range("2000-01-01", periods=10, freq="YS")
+        invalid = pd.DataFrame({"magnitude": np.full(10, 5.0), "timestamp": dates})
+        with pytest.raises(ValueError, match="max_magnitude"):
+            cat.fit(invalid)
+        with pytest.raises(ValueError, match="earthquake calibration failed"):
+            cat.simulate_events(1)
+
+    def test_failed_catalog_load_cannot_fall_back_to_explicit_parameters(
+        self, tmp_path: Path
+    ) -> None:
+        params = {
+            "random_seed": 12,
+            "min_magnitude": 5.0,
+            "max_magnitude": 5.5,
+            "b_value": 0.8,
+        }
+        model = EnhancedEarthquakeModel(
+            {**params, "historical_data_source": (tmp_path / "missing.csv").as_uri()}
+        )
+        with pytest.raises(ValueError, match="calibration failed"):
+            model.generate_events(1)
+
+        direct = EnhancedEarthquakeModel(params)
+        assert 5.0 <= direct.generate_events(1)[0]["magnitude"] < 5.5
 
     def test_upper_bound_must_cover_the_complete_catalog(self) -> None:
         model = EnhancedEarthquakeModel({"max_magnitude": 4.9})
@@ -346,9 +397,15 @@ class TestEnhancedHazardModel:
             }
         ).to_csv(catalog, index=False)
         params = {"historical_data_source": f"file://{catalog}", "random_seed": 11}
-        unfitted = EnhancedHazardModel("earthquake", params)
+        unfitted = (
+            EnhancedEarthquakeModel({**params, "magnitude_completeness": 5.0})
+            if specialized
+            else EnhancedHazardModel("earthquake", params)
+        )
         assert not unfitted.is_fitted
         assert "explicit max_magnitude" in caplog.text
+        with pytest.raises(ValueError, match="calibration failed"):
+            unfitted.generate_events(1)
 
         params["max_magnitude"] = 5.5
         model = (

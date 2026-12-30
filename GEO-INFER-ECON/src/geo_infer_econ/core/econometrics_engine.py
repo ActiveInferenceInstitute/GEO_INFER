@@ -138,11 +138,23 @@ def _maximize_profile(
     if any(not np.isfinite(v) for v, _ in samples.values()):
         return 0.0, False, "No finite profile maximum"
     best = max(candidates, key=lambda z: samples[z][0])
+    peak = samples[best][0]
     observed = max(value for value, _ in samples.values())
     # A better interior probe without a corresponding stationary solution
     # is evidence that refinement failed, even if a local solver converged.
-    if observed - samples[best][0] > 1e-10 * max(1.0, abs(observed)):
+    if observed - peak > 1e-10 * max(1.0, abs(observed)):
         return 0.0, False, "No resolved stationary or boundary maximum"
+
+    # A root and a nearby probe or bound can represent the same optimum.
+    # Only a lower stationary value between tied solutions separates two
+    # peaks. Compare their likelihoods at the scale of rounding error.
+    tie_tol = 64 * np.finfo(float).eps * max(1.0, abs(peak))
+    tied = [z for z in candidates if peak - samples[z][0] <= tie_tol]
+    if len(tied) > 1:
+        left, right = min(tied), max(tied)
+        floor = peak - 2 * tie_tol
+        if any(left < z < right and samples[z][0] < floor for z in candidates):
+            return 0.0, False, "Spatial parameter unidentified at tied profile maxima"
     return (
         float(np.tanh(best)),
         True,
@@ -463,8 +475,9 @@ class SpatialEconometricsEngine(BaseEstimator, RegressorMixin):
             SAR, SDM and SEM constrain |rho| or |lambda| to at most
             0.999 / max(1, min(||W||_1, ||W||_inf)). These conservative
             bounds preserve the units of the supplied weights. A flat
-            profile or zero innovation variance, including at the outer
-            stability limits before the 0.999 cap, triggers an OLS fallback.
+            profile, distinct tied maxima or zero innovation variance
+            (including at the outer stability limits before the 0.999 cap)
+            trigger an OLS fallback with a warning.
         """
         if W is None:
             raise ValueError("Spatial weights matrix W is required")
@@ -992,7 +1005,9 @@ class SpatialEconometricsEngine(BaseEstimator, RegressorMixin):
         Args:
             y: Dependent variable
             X: Independent variables matrix
-            coordinates: Spatial coordinates for observations
+            coordinates: Spatial coordinates for observations. For integer
+                coordinates, the span of each axis must be at most 2**53
+                to preserve unit differences after centering.
             bandwidth: Bandwidth for spatial kernel (auto-selected if None)
 
         Returns:
@@ -1005,8 +1020,19 @@ class SpatialEconometricsEngine(BaseEstimator, RegressorMixin):
         n = len(y)
         k = X.shape[1]
 
+        # Center each integer axis exactly before converting to float. Large
+        # absolute coordinates can be only one unit apart. Python integers
+        # avoid wrapping both signed and unsigned fixed-width differences.
+        sites = np.asarray(coordinates)
+        if sites.dtype.kind in "iu" and sites.size:
+            exact = sites.astype(object)
+            offsets = exact - exact.min(axis=0)
+            if np.any(offsets > 2**53):
+                raise ValueError("integer coordinate span exceeds exact float64 range")
+            sites = offsets
+        sites = np.asarray(sites, dtype=float)
         if bandwidth is None:
-            bandwidth = self._select_gwr_bandwidth(y, X, coordinates)
+            bandwidth = self._select_gwr_bandwidth(y, X, sites)
         if not bandwidth > 0:
             raise ValueError("GWR bandwidth must be positive")
 
@@ -1016,9 +1042,8 @@ class SpatialEconometricsEngine(BaseEstimator, RegressorMixin):
         local_residuals = np.zeros(n)
 
         for i in range(n):
-            # Calculate weights for observation i
-            distances = np.sqrt(np.sum((coordinates - coordinates[i]) ** 2, axis=1))
-            weights = np.exp(-(distances**2) / (bandwidth**2))
+            offsets = (sites - sites[i]) / bandwidth
+            weights = np.exp(-np.sum(offsets**2, axis=1))
 
             # C maps y to the local WLS coefficients. Factor the weighted
             # design directly to avoid squaring its condition number.
@@ -1091,8 +1116,8 @@ class SpatialEconometricsEngine(BaseEstimator, RegressorMixin):
                 coord_train = np.delete(coordinates, i, axis=0)
 
                 # Predict for observation i
-                distances = np.sqrt(np.sum((coord_train - coordinates[i]) ** 2, axis=1))
-                weights = np.exp(-(distances**2) / (bw**2))
+                offsets = (coord_train - coordinates[i]) / bw
+                weights = np.exp(-np.sum(offsets**2, axis=1))
 
                 root_w = np.sqrt(weights)
                 beta = np.linalg.lstsq(

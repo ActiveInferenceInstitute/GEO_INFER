@@ -253,6 +253,64 @@ class TestCompoundEvents:
                 geolocated, geolocated.assign_coords(latitude=("site", [40.0, 42.0]))
             )
 
+    @pytest.mark.parametrize("calendar", ["standard", "noleap", "360_day"])
+    def test_numeric_cf_time_gap_splits_compound_events(
+        self, analyzer: ExtremeEventAnalyzer, calendar: str
+    ) -> None:
+        attrs = {"units": "days since 2001-01-01", "calendar": calendar}
+        coords = {"time": ("time", [29, 30, 32], attrs)}
+        tx = xr.DataArray([20.0, 30.0, 30.0], dims="time", coords=coords)
+        rain = xr.DataArray([10.0, 0.0, 0.0], dims="time", coords=coords)
+        result = analyzer.detect_compound_events(tx, rain)
+        assert result["compound_days"] == 2
+        assert result["events_detected"] == 2
+
+    def test_numeric_time_coordinates_require_matching_calendars(
+        self, analyzer: ExtremeEventAnalyzer
+    ) -> None:
+        attrs = {"units": "days since 2001-01-01", "calendar": "360_day"}
+        tx = xr.DataArray(
+            [20.0, 30.0], dims="time", coords={"time": ("time", [30, 31], attrs)}
+        )
+        rain = xr.DataArray(
+            [10.0, 0.0], dims="time", coords={"time": ("time", [30, 31], attrs)}
+        )
+        assert analyzer.detect_compound_events(tx, rain)["compound_days"] == 1
+        for metadata in (dict(attrs, calendar="noleap"), {"units": attrs["units"]}):
+            other = rain.assign_coords(time=("time", [30, 31], metadata))
+            with pytest.raises(ValueError, match="time calendars"):
+                analyzer.detect_compound_events(tx, other)
+            with pytest.raises(ValueError, match="time calendars"):
+                analyzer.calculate_climate_indices(tx, tmin=other)
+
+    @pytest.mark.parametrize("coordinate", ["x", "easting"])
+    def test_paired_fields_require_matching_coordinate_units(
+        self, analyzer: ExtremeEventAnalyzer, coordinate: str
+    ) -> None:
+        tx = xr.DataArray(
+            [[20.0], [30.0]],
+            dims=("time", "x"),
+            coords={coordinate: ("x", [1.0], {"units": "m"})},
+            attrs={"units": "degC"},
+        )
+        rain = xr.DataArray(
+            [[10.0, 0.0]],
+            dims=("x", "time"),
+            coords={coordinate: ("x", [1.0], {"units": "m", "long_name": "East"})},
+            attrs={"units": "mm"},
+        )
+        assert analyzer.detect_compound_events(tx, rain)["compound_days"] == 1
+        for attrs in ({"units": "km"}, {}):
+            other = rain.assign_coords({coordinate: ("x", [1.0], attrs)})
+            with pytest.raises(ValueError, match=f"{coordinate} units"):
+                analyzer.detect_compound_events(tx, other)
+            with pytest.raises(ValueError, match=f"{coordinate} units"):
+                analyzer.calculate_climate_indices(tx, tmin=other)
+            with pytest.raises(ValueError, match=f"{coordinate} units"):
+                analyzer.calculate_climate_indices(
+                    tx, reference_temperature=other.isel(time=[0])
+                )
+
     def test_station_identity_on_an_unindexed_axis(self, analyzer):
         tx = xr.DataArray(
             [[10, 40], [30, 20], [10, 40]],

@@ -533,6 +533,9 @@ class EnhancedHazardModel:
 
         Returns:
             List of generated hazard events
+
+        A configured earthquake catalog must fit successfully. Omit
+        historical_data_source to simulate directly from parameters.
         """
         if not isinstance(num_events, (int, np.integer)) or num_events < 0:
             raise ValueError("num_events must be a non-negative integer")
@@ -543,6 +546,13 @@ class EnhancedHazardModel:
                 raise TypeError("time_period must contain two datetime values")
             if time_period[1] <= time_period[0]:
                 raise ValueError("time_period end must be after its start")
+
+        if (
+            self.hazard_type == "earthquake"
+            and self.params.get("historical_data_source")
+            and not self.is_fitted
+        ):
+            raise ValueError("Earthquake calibration failed for historical_data_source")
 
         self.logger.info(f"Generating {num_events} {self.hazard_type} events")
 

@@ -5,6 +5,7 @@ Handles climate change projections and scenario analysis.
 """
 
 import logging
+from datetime import timedelta
 from typing import cast
 import numpy as np
 import xarray as xr
@@ -44,11 +45,13 @@ class ClimateProjections:
 
         Args:
             historical_data: Historical climate data with a ``time``
-                coordinate (datetime or numeric year values)
+                coordinate (datetime, decoded CF dates or numeric years)
             scenario: Climate scenario (ssp126, ssp245, ssp370, ssp585)
             years: Target years, evaluated at January 1. For datetime
                 observations both axes use elapsed days divided by 365.25.
-                Numeric coordinates and targets are already year values.
+                Decoded CF dates retain their calendar, with 360, 365 or
+                366 days per year for fixed-length calendars. Numeric
+                coordinates and targets are already year values.
 
         Returns:
             Projected climate data with time first and the original spatial
@@ -60,12 +63,25 @@ class ClimateProjections:
 
         years = years or [2050, 2100]
 
-        dates = np.array([f"{year:04d}-01-01" for year in years], dtype="datetime64[D]")
-        dated = np.issubdtype(historical_data["time"].dtype, np.datetime64)
         time_years = self._time_elapsed_years(historical_data)
-        target_years = self._time_elapsed_years(
-            historical_data, at=dates if dated else np.asarray(years)
-        )
+        time = historical_data["time"]
+        first = time.values[0]
+        cf_time = hasattr(first, "calendar")
+        if cf_time:
+            # Preserve the native CF calendar and its year-zero convention.
+            january = first.replace(
+                month=1, day=1, hour=0, minute=0, second=0, microsecond=0
+            )
+            dates = np.array(
+                [january.replace(year=year) for year in years], dtype=object
+            )
+            targets = dates
+        else:
+            dates = np.array(
+                [f"{year:04d}-01-01" for year in years], dtype="datetime64[D]"
+            )
+            targets = dates if isinstance(first, np.datetime64) else np.asarray(years)
+        target_years = self._time_elapsed_years(historical_data, at=targets)
         data = historical_data.where(np.isfinite(historical_data))
         trend = self._calculate_trend(data, time_years)
         scenario_factor = self._get_scenario_factor(scenario)
@@ -83,7 +99,14 @@ class ClimateProjections:
             projected = projected.expand_dims(time=[date])
             projections.append(projected)
 
-        return cast(xr.DataArray, xr.concat(projections, dim="time"))
+        result = cast(xr.DataArray, xr.concat(projections, dim="time"))
+        if "units" in historical_data.attrs:
+            result.attrs["units"] = historical_data.attrs["units"]
+        if cf_time:
+            for key in ("units", "calendar"):
+                if key in time.encoding:
+                    result["time"].encoding[key] = time.encoding[key]
+        return result
 
     @staticmethod
     def _time_elapsed_years(
@@ -107,6 +130,21 @@ class ClimateProjections:
             days = (dates - origin).astype(float)
             fraction = (points - dates) / np.timedelta64(1, "D")
             return (days + fraction) / 365.25
+        if times.dtype.kind == "O" and any(hasattr(t, "calendar") for t in times):
+            # Validate the values even if the caller dropped the time index.
+            # A generic cftime.datetime can represent different calendars.
+            message = "time requires complete dates in one CF calendar"
+            try:
+                index = xr.CFTimeIndex(times)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(message) from exc
+            if len({(t.calendar, t.has_year_zero) for t in index}) != 1:
+                raise ValueError(message)
+            origin = min(index).replace(hour=0, minute=0, second=0, microsecond=0)
+            fixed = {"360_day": 360, "noleap": 365, "all_leap": 366}
+            year = timedelta(days=fixed.get(index.calendar, 365.25))
+            points = times if at is None else at
+            return np.fromiter(((t - origin) / year for t in points), dtype=float)
         years = times.astype(float)
         if not np.isfinite(years).all():
             raise ValueError("time coordinates must be finite")

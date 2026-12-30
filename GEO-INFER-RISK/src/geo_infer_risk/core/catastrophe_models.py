@@ -1309,8 +1309,18 @@ class EnhancedEarthquakeModel(EnhancedCatastropheModel):
 
         return event
 
+    def _check_calibration(self) -> None:
+        if not self.is_fitted and self.historical_data is not None:
+            raise ValueError("earthquake calibration failed, refit before use")
+
+    def save_model(self, filepath: str) -> None:
+        """Never serialize a failed fit as a model using default parameters."""
+        self._check_calibration()
+        super().save_model(filepath)
+
     def _generate_earthquake_magnitude(self) -> float:
         """Draw using the fitted bounds or the default unbounded b=1 law."""
+        self._check_calibration()
         if not self.is_fitted:
             return float(4.0 - np.log10(1.0 - self._rng.random()))
 

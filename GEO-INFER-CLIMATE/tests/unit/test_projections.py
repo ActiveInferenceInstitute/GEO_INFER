@@ -103,6 +103,70 @@ class TestProjectFutureClimate:
         projected = projector.project_future_climate(data, years=[2002, 2001])
         np.testing.assert_allclose(projected, [367.0, 2.0], atol=1e-10)
 
+    @pytest.mark.parametrize("calendar", ["360_day", "noleap", "all_leap"])
+    @pytest.mark.parametrize("indexed", [True, False])
+    def test_native_cf_years_preserve_dates_and_units(
+        self, projector: ClimateProjections, calendar: str, indexed: bool
+    ) -> None:
+        dates = xr.date_range(
+            "2000-01-01", periods=2, freq="YS", calendar=calendar, use_cftime=True
+        )
+        data = xr.DataArray(
+            [[1.0, 0.0], [4.0, np.nan]],
+            dims=("site", "time"),
+            coords={"site": ["a", "b"], "time": dates[::-1]},
+            attrs={"units": "degC"},
+        )
+        if not indexed:
+            data = data.drop_indexes("time")
+        units = "hours since 1990-01-01"
+        data.time.encoding.update(units=units, calendar=calendar)
+        projected = projector.project_future_climate(data, years=[2002, 1999])
+        assert projected.dims == ("time", "site")
+        xr.testing.assert_identical(projected.site, data.site)
+        assert isinstance(projected.indexes["time"], xr.CFTimeIndex)
+        assert projected.time.dt.calendar == calendar
+        assert projected.time.encoding["units"] == units
+        assert projected.time.encoding["calendar"] == calendar
+        assert projected.attrs["units"] == "degC"
+        assert list(projected.time.values) == [
+            dates[0].replace(year=2002),
+            dates[0].replace(year=1999),
+        ]
+        np.testing.assert_allclose(projected, [[2.0, np.nan], [-1.0, np.nan]])
+
+    def test_native_cf_subdaily_offsets_include_february_30(
+        self, projector: ClimateProjections
+    ) -> None:
+        dates = xr.date_range(
+            "2000-02-29 12:00",
+            periods=2,
+            freq="12h",
+            calendar="360_day",
+            use_cftime=True,
+        )
+        data = xr.DataArray([0.0, 0.5], dims="time", coords={"time": dates})
+        # February 29 noon is day 58.5 after January 1 on this calendar.
+        projected = projector.project_future_climate(data, years=[2001, 2000])
+        np.testing.assert_allclose(projected, [301.5, -58.5], atol=1e-10)
+
+    @pytest.mark.parametrize("missing", [True, False])
+    def test_missing_or_mixed_cf_dates_are_rejected(
+        self, projector: ClimateProjections, missing: bool
+    ) -> None:
+        first = xr.date_range(
+            "2000-01-01", periods=1, freq="D", calendar="360_day", use_cftime=True
+        )[0]
+        second = xr.date_range(
+            "2001-01-01", periods=1, freq="D", calendar="noleap", use_cftime=True
+        )[0]
+        coords = xr.Coordinates(
+            {"time": [first, None if missing else second]}, indexes={}
+        )
+        data = xr.DataArray([0.0, 1.0], dims="time", coords=coords)
+        with pytest.raises(ValueError, match="one CF calendar"):
+            projector.project_future_climate(data, years=[2002])
+
     def test_known_trend_extrapolates_correctly(self, projector):
         # Exact linear series with 0.1 deg C/yr trend; ssp245 factor is 1.0.
         # The least-squares line passes through the historical mean (10.5,
