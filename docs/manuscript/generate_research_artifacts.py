@@ -2599,7 +2599,7 @@ _CONFIG_OWNED_FIELDS: tuple[tuple[str, str, str], ...] = (
 
 
 def _manuscript_source_date(root: Path) -> str:
-    """Commit date of the last change to anything but the generator-owned config.
+    """Commit date of the last change affecting the manuscript source date.
 
     ``docs/manuscript/config.yaml`` is tracked *and* generator-owned: it carries the
     title-page date, derived from git.  Deriving it from ``HEAD`` makes the
@@ -2607,6 +2607,10 @@ def _manuscript_source_date(root: Path) -> str:
     whose date the file no longer holds — so a clean-tree publication build
     could never start.  Excluding the file from its own input reaches a fixed
     point: committing the refreshed config does not move the date it carries.
+
+    The INTRA development-tool list is also excluded. The manuscript jobs
+    install from the locked workspace, so updates to this standalone list
+    do not change the manuscript inputs.
 
     ``RESEARCH_COMMIT_DATE`` is unaffected and still reports ``HEAD``, which is
     what section 6.3 quotes beside ``RESEARCH_COMMIT``.
@@ -2619,6 +2623,7 @@ def _manuscript_source_date(root: Path) -> str:
         "--",
         ":/",
         ":(top,exclude)docs/manuscript/config.yaml",
+        ":(top,exclude)GEO-INFER-INTRA/requirements-dev.txt",
         default="unavailable",
     )
 
