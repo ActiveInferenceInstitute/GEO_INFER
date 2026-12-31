@@ -48,9 +48,10 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
 ## Research Verification
 
 - After committing source changes, run `uv run python docs/manuscript/generate_research_artifacts.py --refresh-config`
-  and commit only `docs/manuscript/config.yaml` separately. Config-only commits do
-  not move the measured source date. Clean generation rejects stale metadata
-  before any write; never restore old config after producing hash-bound output.
+  and commit only `docs/manuscript/config.yaml` separately. Commits limited to
+  this config or the standalone INTRA development-tool list leave the
+  measured source date unchanged. Clean generation rejects stale metadata
+  before writing artifacts. Preserve the refreshed config with the build.
 - `uv run python docs/manuscript/generate_research_artifacts.py --verify` runs the
   producer's verification groups and retains immutable execution receipts.
 - Static bibliography errors fail before verification or generated-output writes;
