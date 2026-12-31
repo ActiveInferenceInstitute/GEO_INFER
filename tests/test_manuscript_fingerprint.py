@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import hashlib
 import subprocess
+from datetime import datetime
 from pathlib import Path
 from types import ModuleType
 
@@ -256,7 +257,9 @@ class TestConfigDateIsSettleable:
         self._commit(manuscript_tree, "add manuscript", git_environment)
         head_before = generator._run_git(manuscript_tree, "show", "-s", "--format=%cI")
         source_before = generator._manuscript_source_date(manuscript_tree)
-        assert head_before == source_before
+        assert datetime.fromisoformat(head_before) == datetime.fromisoformat(
+            source_before
+        )
         (manuscript_tree / "docs" / "manuscript" / "config.yaml").write_text(
             (manuscript_tree / "docs" / "manuscript" / "config.yaml").read_text("utf-8")
             + "# recorded\n",

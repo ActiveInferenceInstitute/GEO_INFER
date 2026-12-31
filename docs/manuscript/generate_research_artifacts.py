@@ -2610,8 +2610,11 @@ def _manuscript_source_date(root: Path) -> str:
 
     ``RESEARCH_COMMIT_DATE`` is unaffected and still reports ``HEAD``, which is
     what section 6.3 quotes beside ``RESEARCH_COMMIT``.
+
+    Newer git releases print a UTC offset as ``Z`` and older ones as ``+00:00``.
+    The recorded date uses ``+00:00`` so that both agree on the same commit.
     """
-    return _run_git(
+    recorded = _run_git(
         root,
         "log",
         "-1",
@@ -2621,6 +2624,7 @@ def _manuscript_source_date(root: Path) -> str:
         ":(top,exclude)docs/manuscript/config.yaml",
         default="unavailable",
     )
+    return f"{recorded[:-1]}+00:00" if recorded.endswith("Z") else recorded
 
 
 def _research_year(commit_date: str) -> str:
