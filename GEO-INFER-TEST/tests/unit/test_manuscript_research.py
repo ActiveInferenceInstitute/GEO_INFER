@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-import json
 import importlib.util
+import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -24,6 +26,51 @@ collect_inventory = MANUSCRIPT.collect_inventory
 generate_figures = MANUSCRIPT.generate_figures
 substitute_manuscript_text = MANUSCRIPT.substitute_manuscript_text
 write_figure_registry = MANUSCRIPT.write_figure_registry
+
+
+def test_manuscript_source_date_ignores_standalone_dev_tools(tmp_path):
+    def git(*args, date="2026-01-01T12:00:00+01:00"):
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Manuscript test",
+                "-c",
+                "user.email=manuscript@example.invalid",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "commit.gpgSign=false",
+                *args,
+            ],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            env={
+                **os.environ,
+                "GIT_AUTHOR_DATE": date,
+                "GIT_COMMITTER_DATE": date,
+            },
+        )
+
+    git("init")
+    tools = tmp_path / "GEO-INFER-INTRA" / "requirements-dev.txt"
+    tools.parent.mkdir()
+    tools.write_text("black>=26.10.1\n", encoding="utf-8")
+    workspace_lock = tmp_path / "uv.lock"
+    workspace_lock.write_text("version = 1\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "Initial workspace")
+    initial_date = "2026-01-01T12:00:00+01:00"
+    assert MANUSCRIPT._manuscript_source_date(tmp_path) == initial_date
+
+    tools.write_text("black>=26.12.0\n", encoding="utf-8")
+    git("commit", "-am", "Bump standalone dev tools", date="2026-01-02T12:00:00+01:00")
+    assert MANUSCRIPT._manuscript_source_date(tmp_path) == initial_date
+
+    workspace_lock.write_text("version = 1\nrevision = 2\n", encoding="utf-8")
+    git("commit", "-am", "Update workspace lock", date="2026-01-03T12:00:00+01:00")
+    assert MANUSCRIPT._manuscript_source_date(tmp_path) == "2026-01-03T12:00:00+01:00"
 
 
 def test_inventory_counts_live_modules_and_test_files():

@@ -50,8 +50,17 @@ class ClimateIndicesCalculator:
             distribution: Distribution type ('gamma' or 'normal')
 
         Returns:
-            SPI values as DataArray
+            SPI values in the input dimension order. The gamma fit pools
+            complete windows at each cell. Negative and non-finite amounts
+            are missing, and a cell without two distinct positive totals
+            has no identifiable gamma fit (NaN).
         """
+        if distribution == "gamma":
+            # Mask before rolling so an invalid amount cannot offset a wet day.
+            precipitation = precipitation.where(
+                np.isfinite(precipitation) & (precipitation >= 0)
+            )
+
         # Accumulate precipitation over timescale
         if timescale > 1:
             precip_accum = precipitation.rolling(time=timescale, center=False).sum()
@@ -81,28 +90,33 @@ class ClimateIndicesCalculator:
         position and arbitrary leading dimensions (``lat``, ``lon``, ...)
         are handled per cell.
 
-        Zero-precipitation values are handled with the standard Thom (1958)
-        mixed-distribution correction.
+        Use the mixed-distribution correction H(0) = q and
+        H(x) = q + (1 - q) G(x) for x > 0. This full-record fit does
+        not stratify observations by calendar month.
         """
 
         def _spi_gamma_1d(values: np.ndarray) -> np.ndarray:
-            valid = values[np.isfinite(values)]
-            if valid.size == 0:
-                return np.full(values.shape, np.nan)
+            result = np.full(values.shape, np.nan)
+            wet = np.isfinite(values) & (values > 0)
+            dry = values == 0
+            positive = values[wet]
+            if positive.size < 2 or positive.min() == positive.max():
+                return result
 
             try:
-                alpha, _, beta = stats.gamma.fit(valid, floc=0)
-            except Exception as exc:
+                alpha, _, beta = stats.gamma.fit(positive, floc=0)
+            except (ValueError, RuntimeError, ArithmeticError) as exc:
                 logger.warning("Error fitting gamma distribution: %s", exc)
-                return np.full(values.shape, np.nan)
+                return result
 
-            zero_prob = float(np.mean(valid <= 0.0))
-            with np.errstate(divide="ignore", invalid="ignore"):
-                cdf = stats.gamma.cdf(values, alpha, loc=0.0, scale=beta)
-                prob = zero_prob + (1.0 - zero_prob) * cdf
-                prob = np.clip(prob, 1e-9, 1.0 - 1e-9)
-                result = stats.norm.ppf(prob)
-            result[~np.isfinite(values)] = np.nan
+            # The dry mass belongs to the mixed CDF, outside the gamma fit.
+            n_dry = np.count_nonzero(dry)
+            q = n_dry / (n_dry + positive.size)
+            if n_dry:
+                result[dry] = stats.norm.ppf(q)
+            cdf = stats.gamma.cdf(positive, alpha, loc=0.0, scale=beta)
+            prob = q + (1.0 - q) * cdf
+            result[wet] = stats.norm.ppf(np.clip(prob, 1e-9, 1.0 - 1e-9))
             return result
 
         spi = xr.apply_ufunc(
@@ -114,7 +128,7 @@ class ClimateIndicesCalculator:
             dask="forbidden",
             keep_attrs=True,
         )
-        return spi
+        return spi.transpose(*precip.dims)
 
     def _spi_normal(self, precip: xr.DataArray) -> xr.DataArray:
         """Calculate SPI using normal distribution."""
@@ -177,29 +191,57 @@ class ClimateIndicesCalculator:
         return hi
 
     def calculate_extreme_indices(
-        self, temperature: xr.DataArray, precipitation: xr.DataArray | None = None
+        self,
+        temperature: xr.DataArray,
+        precipitation: xr.DataArray | None = None,
+        *,
+        base_period: tuple[str | int, str | int] | None = None,
     ) -> xr.Dataset:
         """
-        Calculate climate extreme indices.
+        Calculate extremes using each cell's own reference percentiles.
+
+        These are descriptive counts over the supplied time steps. There
+        is no calendar-day reference climatology or wet-day selection.
 
         Args:
             temperature: Temperature data
             precipitation: Optional precipitation data
+            base_period: Inclusive time labels for the reference distribution.
+                Defaults to the full record. Counts always cover the full input.
 
         Returns:
-            Dataset with extreme indices
+            Dataset with extreme indices. Counts are missing where no
+            finite reference values are available.
         """
+
+        def percentiles(data: xr.DataArray, levels: list[float]) -> xr.DataArray:
+            if base_period is not None:
+                if "time" not in data.coords:
+                    raise ValueError("base_period requires a labeled time coordinate")
+                data = data.sel(time=slice(*base_period))
+            if not data.sizes["time"]:
+                raise ValueError("empty reference period for extreme indices")
+            # Avoid an all-NaN percentile warning for entirely missing cells.
+            observed = data.notnull().any("time")
+            return (
+                data.where(observed, 0.0).quantile(levels, dim="time").where(observed)
+            )
+
+        temperature = temperature.where(np.isfinite(temperature))
         indices = {}
 
         # Hot days (days above 90th percentile)
-        temp_90th = float(temperature.quantile(0.9, dim="time"))
+        # Drop the quantile coordinate so thresholds with different levels
+        # can coexist in one Dataset without conflicting scalar coordinates.
+        thresholds = percentiles(temperature, [0.1, 0.9])
+        temp_90th = thresholds.isel(quantile=1, drop=True)
         hot_days = (temperature > temp_90th).sum(dim="time")
-        indices["hot_days"] = hot_days
+        indices["hot_days"] = hot_days.where(temp_90th.notnull())
 
         # Cold days (days below 10th percentile)
-        temp_10th = float(temperature.quantile(0.1, dim="time"))
+        temp_10th = thresholds.isel(quantile=0, drop=True)
         cold_days = (temperature < temp_10th).sum(dim="time")
-        indices["cold_days"] = cold_days
+        indices["cold_days"] = cold_days.where(temp_10th.notnull())
 
         # Maximum temperature
         indices["max_temp"] = temperature.max(dim="time")
@@ -209,12 +251,15 @@ class ClimateIndicesCalculator:
 
         if precipitation is not None:
             # Heavy precipitation days (above 95th percentile)
-            precip_95th = float(precipitation.quantile(0.95, dim="time"))
+            precipitation = precipitation.where(np.isfinite(precipitation))
+            precip_95th = percentiles(precipitation, [0.95]).isel(quantile=0, drop=True)
             heavy_precip_days = (precipitation > precip_95th).sum(dim="time")
-            indices["heavy_precip_days"] = heavy_precip_days
+            indices["heavy_precip_days"] = heavy_precip_days.where(
+                precip_95th.notnull()
+            )
 
             # Total precipitation
-            indices["total_precip"] = precipitation.sum(dim="time")
+            indices["total_precip"] = precipitation.sum(dim="time", min_count=1)
 
         return xr.Dataset(indices)
 

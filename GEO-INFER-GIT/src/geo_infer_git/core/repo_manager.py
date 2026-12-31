@@ -8,18 +8,38 @@ including cloning, synchronizing, and monitoring repository status.
 """
 
 import os
+import re
 import yaml
 import logging
 import concurrent.futures
 from typing import Any, cast
 from collections.abc import Callable
 from pathlib import Path
+from urllib.parse import urlsplit
 import shutil
 import git
 from tqdm import tqdm
 
 # Configure logger
 logger = logging.getLogger("geo_infer_git.repo_manager")
+
+
+def _repository_path_from_url(url: str) -> str:
+    """Use only the remote path, excluding query, fragment and terminal .git."""
+    return urlsplit(url).path.strip("/").removesuffix(".git")
+
+
+def _validate_repository_name(name: str) -> str:
+    """Require a single portable directory name for a managed clone."""
+    if (
+        not isinstance(name, str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,254}", name)
+        or ".." in name
+        or name.endswith(".")
+        or re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", name.split(".")[0], re.I)
+    ):
+        raise ValueError("Invalid repository name")
+    return name
 
 
 class RepoManager:
@@ -177,7 +197,10 @@ class RepoManager:
             True if successful, False otherwise
         """
         url = repo_config["url"]
-        repo_name = repo_config.get("name") or self._get_repo_name_from_url(url)
+        repo_name = repo_config.get("name")
+        if repo_name is None:
+            repo_name = self._get_repo_name_from_url(url)
+        repo_name = _validate_repository_name(repo_name)
         branch = repo_config.get("branch") or self.config.get("repositories", {}).get(
             "default_branch", "main"
         )
@@ -185,7 +208,10 @@ class RepoManager:
             "clone_depth", 1
         )
 
-        target_dir = self.base_dir / repo_name
+        # Check even existing and dangling links before accepting a clone target.
+        target_dir = self.base_dir.resolve() / repo_name
+        if target_dir.is_symlink() or target_dir.resolve() != target_dir:
+            raise ValueError("Repository target must be a direct managed directory")
 
         # Check if repository already exists
         if target_dir.exists():
@@ -249,12 +275,7 @@ class RepoManager:
         Returns:
             Repository name
         """
-        # Remove .git extension if present
-        if url.endswith(".git"):
-            url = url[:-4]
-
-        # Get the last part of the URL
-        return url.split("/")[-1]
+        return _repository_path_from_url(url).rsplit("/", 1)[-1]
 
     def sync_repositories(self, repo_names: list[str] | None = None) -> dict:
         """

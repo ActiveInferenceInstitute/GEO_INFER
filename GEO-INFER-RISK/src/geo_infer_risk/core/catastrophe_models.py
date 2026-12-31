@@ -24,6 +24,7 @@ import json
 from scipy import stats, spatial
 
 from ..utils.rng import SeedLike, resolve_rng
+from .hazard_model import _fit_magnitude_range, _gr_b_value, _sample_gr_magnitude
 
 # GEO-INFER module imports with error handling
 try:
@@ -614,6 +615,8 @@ class EnhancedCatastropheModel:
         """Fit the model to historical data with enhanced analysis."""
         logger.info("Fitting enhanced catastrophe model...")
 
+        # A failed refit must not expose partially updated parameters as fitted.
+        self.is_fitted = False
         self.historical_data = historical_data.copy()
 
         # Perform comprehensive data analysis
@@ -1202,7 +1205,11 @@ class EnhancedCatastropheModel:
 
 
 class EnhancedEarthquakeModel(EnhancedCatastropheModel):
-    """Enhanced earthquake catastrophe model with advanced seismological modeling."""
+    """Earthquake catastrophe model calibrated from a magnitude catalog.
+
+    The DataFrame attributes magnitude_completeness and max_magnitude can
+    specify the sampling interval. Constant catalogs require max_magnitude.
+    """
 
     def __init__(
         self,
@@ -1218,20 +1225,30 @@ class EnhancedEarthquakeModel(EnhancedCatastropheModel):
         if self.historical_data is None:
             return
 
-        if "magnitude" in self.historical_data.columns:
-            magnitudes = self.historical_data["magnitude"].values
-
-            # Fit Gutenberg-Richter parameters
-            self.model_parameters.update(
-                {
-                    "mean_magnitude": np.mean(magnitudes),
-                    "std_magnitude": np.std(magnitudes),
-                    "min_magnitude": np.min(magnitudes),
-                    "max_magnitude": np.max(magnitudes),
-                    "b_value": self._estimate_b_value(magnitudes),
-                    "annual_rate": self.model_parameters["annual_frequency"],
-                }
-            )
+        if "magnitude" not in self.historical_data.columns:
+            raise ValueError("earthquake catalog requires a magnitude column")
+        completeness = self.historical_data.attrs.get("magnitude_completeness")
+        magnitudes, mc, upper = _fit_magnitude_range(
+            self.historical_data["magnitude"].to_numpy(),
+            completeness,
+            self.historical_data.attrs.get("max_magnitude"),
+        )
+        self.model_parameters.update(
+            {
+                "mean_magnitude": np.mean(magnitudes),
+                "std_magnitude": np.std(magnitudes),
+                "min_magnitude": mc,
+                "max_magnitude": upper,
+                "magnitude_completeness": mc,
+                "completeness_source": "specified"
+                if completeness is not None
+                else "catalog_minimum",
+                "b_value": self._estimate_b_value(magnitudes, mc),
+                "annual_rate": self.model_parameters["annual_frequency"]
+                * len(magnitudes)
+                / len(self.historical_data),
+            }
+        )
 
         # Fit depth distribution
         if "depth" in self.historical_data.columns:
@@ -1240,22 +1257,12 @@ class EnhancedEarthquakeModel(EnhancedCatastropheModel):
                 {"mean_depth": np.mean(depths), "depth_distribution": "exponential"}
             )
 
-    def _estimate_b_value(self, magnitudes: np.ndarray) -> float:
-        """Estimate Gutenberg-Richter b-value."""
-        if len(magnitudes) < 10:
-            return 1.0
-
-        # Use maximum likelihood estimation
-        min_mag = np.percentile(magnitudes, 90)
-        complete_mags = magnitudes[magnitudes >= min_mag]
-
-        if len(complete_mags) < 5:
-            return 1.0
-
-        mean_mag = np.mean(complete_mags)
-        b_value = 1.0 / (mean_mag - min_mag + 0.05)
-
-        return float(max(0.5, min(2.0, b_value)))
+    @staticmethod
+    def _estimate_b_value(
+        magnitudes: np.ndarray, magnitude_completeness: float | None = None
+    ) -> float:
+        """Estimate b for the same complete catalog as the hazard model."""
+        return _gr_b_value(magnitudes, magnitude_completeness)
 
     def _generate_single_event(
         self,
@@ -1302,22 +1309,28 @@ class EnhancedEarthquakeModel(EnhancedCatastropheModel):
 
         return event
 
+    def _check_calibration(self) -> None:
+        if not self.is_fitted and self.historical_data is not None:
+            raise ValueError("earthquake calibration failed, refit before use")
+
+    def save_model(self, filepath: str) -> None:
+        """Never serialize a failed fit as a model using default parameters."""
+        self._check_calibration()
+        super().save_model(filepath)
+
     def _generate_earthquake_magnitude(self) -> float:
-        """Generate earthquake magnitude using fitted parameters."""
+        """Draw using the fitted bounds or the default unbounded b=1 law."""
+        self._check_calibration()
         if not self.is_fitted:
-            # Default Gutenberg-Richter with b=1.0
-            u = self._rng.uniform(0, 1)
-            return float(4.0 + np.log10(1 / u))  # Simplified
+            return float(4.0 - np.log10(1.0 - self._rng.random()))
 
         params = self.model_parameters
-        b_value = params.get("b_value", 1.0)
-        min_mag = params.get("min_magnitude", 4.0)
-
-        # Generate using inverse transform sampling
-        u = self._rng.uniform(0, 1)
-        magnitude = min_mag + np.log10(1 / u) / b_value
-
-        return float(min(8.5, magnitude))
+        return _sample_gr_magnitude(
+            self._rng,
+            params.get("b_value", 1.0),
+            params.get("min_magnitude", 4.0),
+            params.get("max_magnitude", 8.5),
+        )
 
     def _generate_earthquake_location(
         self, region: dict | None = None

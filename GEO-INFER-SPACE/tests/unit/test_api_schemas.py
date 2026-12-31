@@ -4,14 +4,20 @@ import asyncio
 
 import pytest
 import h3
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
 from geojson_pydantic import Feature, FeatureCollection, Point
 from pydantic import ValidationError
 
+from geo_infer_space.api import rest_api
 from geo_infer_space.api.rest_api import app, h3_analysis_endpoint
 from geo_infer_space.api.schemas import H3AnalysisRequest, InterpolationRequest
-from geo_infer_space.models import DatabaseConfig, SpatialBounds, SpatialDataset
+from geo_infer_space.models import (
+    APIConfig,
+    DatabaseConfig,
+    SpatialBounds,
+    SpatialDataset,
+)
 from geo_infer_space.models.data_models import SpatialMetadata
 
 
@@ -41,6 +47,59 @@ def test_space_http_surface_exposes_health_openapi_and_h3_contract() -> None:
     )
     assert response.status_code == 200
     assert set(response.json()["result"]["cells"]) == set(h3.grid_disk(center, 1))
+
+
+def test_space_api_uses_local_defaults_and_rejects_wildcard_origins() -> None:
+    config = APIConfig()
+    assert config.host == "127.0.0.1"
+    assert config.cors_origins == []
+    with pytest.raises(ValidationError, match="explicit CORS origins"):
+        APIConfig(cors_origins=["*"])
+    response = TestClient(app).options(
+        "/api/v1/h3",
+        headers={
+            "Origin": "https://other.invalid",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_unhandled_space_error_omits_exception_details() -> None:
+    response = asyncio.run(
+        rest_api.general_exception_handler(
+            Request({"type": "http"}), RuntimeError("private diagnostic")
+        )
+    )
+    assert response.status_code == 500
+    assert b"private diagnostic" not in response.body
+    assert b"details" not in response.body
+    assert b"InternalServerError" in response.body
+
+
+def test_space_http_analysis_failure_is_generic(monkeypatch) -> None:
+    def fail(*args, **kwargs):
+        raise RuntimeError("private diagnostic")
+
+    monkeypatch.setattr(rest_api, "grid_disk", fail)
+    center = h3.latlng_to_cell(37.7749, -122.4194, 9)
+    response = TestClient(app).post(
+        "/api/v1/h3",
+        json={"operation": "grid_disk", "parameters": {"center_cell": center, "k": 1}},
+    )
+    assert response.status_code == 500
+    assert response.json() == {"detail": "An internal server error occurred"}
+
+
+def test_space_geojson_conversion_does_not_expose_diagnostics() -> None:
+    class BrokenFrame:
+        def to_json(self):
+            raise RuntimeError("private diagnostic")
+
+    with pytest.raises(HTTPException) as failure:
+        rest_api.gdf_to_geojson(BrokenFrame())
+    assert failure.value.status_code == 500
+    assert "private diagnostic" not in failure.value.detail
 
 
 def test_space_http_h3_invalid_cell_is_a_client_error() -> None:

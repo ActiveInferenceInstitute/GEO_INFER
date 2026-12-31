@@ -8,9 +8,11 @@ failure; and partial-initialization degradation observable through
 /system/status.
 """
 
+import inspect
+
 import pytest
 
-from geo_infer_cog.api.rest_api import create_cog_api_app
+from geo_infer_cog.api.rest_api import create_cog_api_app, run_api_server
 
 
 @pytest.fixture()
@@ -31,6 +33,35 @@ class TestCreateCogApiApp:
         assert isinstance(api_app, flask.Flask)
         assert api_app.config["PROPAGATE_EXCEPTIONS"] is True
         assert api_app.config["MAX_CONTENT_LENGTH"] == 50 * 1024 * 1024
+
+    def test_local_only_defaults_and_explicit_origins(self, api_app):
+        assert (
+            inspect.signature(run_api_server).parameters["host"].default == "127.0.0.1"
+        )
+        origin = "https://maps.example.org:8443"
+        headers = {"Origin": origin, "Access-Control-Request-Method": "POST"}
+        path = "/nlp/analyze"
+        response = api_app.test_client().options(path, headers=headers)
+        assert "Access-Control-Allow-Origin" not in response.headers
+        trusted = create_cog_api_app({"api": {"cors_origins": [origin]}}).test_client()
+        assert (
+            trusted.options(path, headers=headers).headers[
+                "Access-Control-Allow-Origin"
+            ]
+            == origin
+        )
+        headers["Origin"] = "https://maps.example.org.other.invalid:8443"
+        assert (
+            "Access-Control-Allow-Origin"
+            not in trusted.options(path, headers=headers).headers
+        )
+
+    @pytest.mark.parametrize(
+        "origins", [["*"], ["https://*.example.org"], "https://maps.example.org"]
+    )
+    def test_rejects_unbounded_cors_configuration(self, origins):
+        with pytest.raises(ValueError):
+            create_cog_api_app({"cors_origins": origins})
 
     def test_health_reports_component_status(self, api_app):
         """Health endpoint reports every initialized component as present."""
@@ -156,7 +187,26 @@ class TestEndpointErrorHandling:
         response = client.post("/nlp/analyze", json={"text": "123 Main Street"})
 
         assert response.status_code == 500
-        assert response.get_json() == {"error": "processor exploded"}
+        assert response.get_json()["error"] == "Internal Server Error"
+        assert b"processor exploded" not in response.data
+
+    def test_malformed_json_stays_a_client_error(self, api_app):
+        response = api_app.test_client().post(
+            "/nlp/analyze", data="{", content_type="application/json"
+        )
+        assert response.status_code == 400
+        assert response.get_json()["error"] == "Bad Request"
+
+    def test_metrics_failures_are_sanitized(self, api_app):
+        class FailingComponent:
+            def get_status(self):
+                raise RuntimeError("private diagnostic")
+
+        api_app.cognitive_engine = FailingComponent()
+        response = api_app.test_client().get("/system/metrics")
+        assert response.status_code == 200
+        assert "error" in response.get_json()["component_metrics"]["cognitive_engine"]
+        assert b"private diagnostic" not in response.data
 
 
 class TestPartialInitializationDegradation:

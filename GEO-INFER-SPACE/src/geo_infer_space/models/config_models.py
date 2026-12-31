@@ -134,14 +134,14 @@ class AnalysisConfig(BaseModel):
 class APIConfig(BaseModel):
     """Configuration for REST API server."""
 
-    host: str = Field("0.0.0.0", description="API server host")
+    host: str = Field("127.0.0.1", description="API server host")
     port: int = Field(8000, description="API server port")
     workers: int = Field(1, description="Number of worker processes")
     reload: bool = Field(False, description="Enable auto-reload in development")
 
     # CORS settings
     cors_origins: list[str] = Field(
-        default_factory=lambda: ["*"], description="Allowed CORS origins"
+        default_factory=list, description="Explicit allowed CORS origins"
     )
     cors_methods: list[str] = Field(
         default_factory=lambda: ["*"], description="Allowed CORS methods"
@@ -163,6 +163,12 @@ class APIConfig(BaseModel):
     # Request limits
     max_request_size_mb: int = Field(100, description="Maximum request size in MB")
     request_timeout_seconds: int = Field(300, description="Request timeout in seconds")
+
+    @field_validator("cors_origins")
+    def validate_cors_origins(cls, origins: list[str]) -> list[str]:
+        if any("*" in origin for origin in origins):
+            raise ValueError("SPACE requires explicit CORS origins")
+        return origins
 
     @field_validator("port")
     def validate_port(cls, v: int) -> int:

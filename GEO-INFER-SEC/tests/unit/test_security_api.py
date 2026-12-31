@@ -79,3 +79,44 @@ def test_rejected_credentials_are_a_401_bearer_challenge(client, headers):
 
     assert response.status_code == 401
     assert response.headers.get("WWW-Authenticate") == "Bearer"
+
+
+@pytest.mark.parametrize("endpoint", ["anonymize", "check-compliance", "filter-data"])
+def test_security_data_errors_are_generic(endpoint, monkeypatch):
+    from flask import Flask
+    from geo_infer_sec.api import security_api as sa
+
+    app = Flask(__name__)
+    sa.init_security_api(app, secret_key="local-regression-test-key-only-32")
+    manager = app.extensions[sa._SECURITY_STATE_KEY]["access_manager"]
+    manager.add_role(Role(name="viewer"))
+    manager.assign_role_to_user("u1", "viewer")
+    token = manager.generate_token("u1", 1)
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("private diagnostic")
+
+    monkeypatch.setattr(sa.gpd.GeoDataFrame, "from_features", fail)
+    response = app.test_client().post(
+        f"/api/security/{endpoint}",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"features": []},
+    )
+    assert response.status_code == 500
+    assert response.get_json() == {"error": "Internal server error"}
+
+
+def test_token_error_preserves_bearer_challenge_without_details(client, monkeypatch):
+    from geo_infer_sec.api.security_api import _SECURITY_STATE_KEY
+
+    def fail(token):
+        raise ValueError("private diagnostic")
+
+    manager = client.application.extensions[_SECURITY_STATE_KEY]["access_manager"]
+    monkeypatch.setattr(manager, "validate_token", fail)
+    response = client.get(
+        "/api/security/roles", headers={"Authorization": "Bearer test"}
+    )
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+    assert b"private diagnostic" not in response.data
