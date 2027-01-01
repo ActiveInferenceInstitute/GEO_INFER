@@ -1,6 +1,6 @@
 # GEO-INFER companion compatibility
 
-The release identities in `.github/companion-releases.json` connect published
+The original release identities below connect published
 [GEO-INFER 0.4.0](https://github.com/ActiveInferenceInstitute/GEO_INFER/releases/tag/v0.4.0)
 to published GNN 5.0.1 and FEP_Formal 2.1.0. GEO's released source is
 `71ce1f77418c6f8c6edc8f83c7682c8eab207e01`, tree
@@ -30,6 +30,26 @@ The DOI links identify automatic software source archives. Verifying the
 public metadata, downloaded source bytes, separate distribution assets and
 manuscript publication remains a separate release procedure. The offline
 identity check performs no network requests or DOI resolution.
+
+## Current Git identities
+
+The original tag objects above are historical. On 2027-01-01 the public
+repositories advertised different objects with the same source trees.
+The v2 manifest pins the following exact current identities and keeps the
+three original commit IDs in `historical_revisions`.
+
+| Source | Current commit | Current annotated tag object |
+| --- | --- | --- |
+| GNN v5.0.1 | `74c7c537a2ca92cddfaa71dd2e1241541b116bcf` | `5c825dcc3d738f28587a5f18ec5a62a5684fd88e` |
+| FEP_Formal v2.1.0 | `11137e715795814c9db833af46a1a301457a52ea` | `e5af790522ae855214df67cf1774655a6bc4e5a4` |
+| GEO baseline | `b56cb12b3cfbaca3561089244afc8828f6d88c21` | No tag required |
+
+The source check reads all six commit objects, requires identical Git tree
+IDs within each pair, verifies the current tags and checks ancestry against
+the current GEO baseline. It still checks GNN's embedded pins against the
+historical commits. These comparisons establish identical tracked content.
+They cannot establish the cause of a history change, authenticate a tag
+or transfer a DOI or proof receipt to a different commit.
 
 ## Check model annotations and formal references
 
@@ -77,7 +97,7 @@ released with GNN 5.0.1 and FEP_Formal 2.1.0, and that GNN release's own
 `.github/fep-lean-pair.json` selects the exact FEP_Formal source above. GNN
 5.0.1's own GEO pin remains the accepted historical GEO commit
 `21b65a26dd15288d6e578baef86a8bcfd6a7b5db`. A new GEO candidate must retain
-that commit as an ancestor and obtain its own paired interchange evidence.
+the corresponding current baseline as an ancestor and obtain its own paired interchange evidence.
 GNN's already published tag does not pin a later GEO release.
 
 GEO's `.github/gnn-pair.json` is the current interchange pin and its only home.
@@ -109,8 +129,18 @@ equivalence.
 ## Run the offline identity check
 
 Use three clean, separate local checkouts. The companion checkouts must be at
-the exact released commits and contain their actual annotated tag objects;
+the current tagged commits listed above and contain their annotated tag objects;
 the GEO checkout must contain the committed manifest and current pin.
+Before going offline, make the original source commits available in the
+respective clones. If the objects are missing, the check fails. The following
+fetches leave branches and tags unchanged.
+
+```bash
+git -C /absolute/path/to/GEO_INFER fetch --no-tags --filter=blob:none origin 21b65a26dd15288d6e578baef86a8bcfd6a7b5db
+git -C /absolute/path/to/Generalized_Notation_Notation fetch --no-tags --filter=blob:none origin e54813b4197df36f7ae0054d5e79f3ad2d5db0ff
+git -C /absolute/path/to/fep_formal fetch --no-tags --filter=blob:none origin 96bf714d91c088e79b9dea54af0f9151f70de64f
+```
+
 No scientific dependencies, environment synchronization or native proof build
 is needed for this stdlib-only command on Python 3.11 or newer:
 

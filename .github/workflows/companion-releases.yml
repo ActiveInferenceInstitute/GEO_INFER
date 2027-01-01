@@ -31,7 +31,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ActiveInferenceInstitute/Generalized_Notation_Notation
-          ref: e54813b4197df36f7ae0054d5e79f3ad2d5db0ff
+          ref: 74c7c537a2ca92cddfaa71dd2e1241541b116bcf
           path: gnn
           fetch-depth: 0
           persist-credentials: false
@@ -39,10 +39,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ActiveInferenceInstitute/fep_formal
-          ref: 96bf714d91c088e79b9dea54af0f9151f70de64f
+          ref: 11137e715795814c9db833af46a1a301457a52ea
           path: fep
           fetch-depth: 0
           persist-credentials: false
+      - name: Fetch the historical commits for exact source tree comparison
+        run: |
+          git -C geo fetch --no-tags --filter=blob:none origin 21b65a26dd15288d6e578baef86a8bcfd6a7b5db
+          git -C gnn fetch --no-tags --filter=blob:none origin e54813b4197df36f7ae0054d5e79f3ad2d5db0ff
+          git -C fep fetch --no-tags --filter=blob:none origin 96bf714d91c088e79b9dea54af0f9151f70de64f
       - name: Select the stdlib-only identity interpreter
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

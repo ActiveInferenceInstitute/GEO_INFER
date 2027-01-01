@@ -163,7 +163,8 @@ def validate_gnn_pin_freshness(
     _require(bool(revision), "pin report records no commit")
     manifest = _read_json(geo, MANIFEST_PATH)
     _require(
-        manifest.get("schema") == "geo-infer-companion-releases/v1",
+        manifest.get("schema")
+        in ("geo-infer-companion-releases/v1", "geo-infer-companion-releases/v2"),
         "unknown companion manifest schema",
     )
     released = manifest.get("companions", {}).get("gnn", {}).get("revision")

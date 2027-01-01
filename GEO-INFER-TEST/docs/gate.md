@@ -191,7 +191,7 @@ The `gnn` arm mirrors the required fleet check, not a new contract:
   interrupted run with artifacts but no receipt.
 - [`.github/GNN.md`](../../.github/GNN.md) records what the job parses and what
   it deliberately does not cover.
-- `.github/companion-releases.json` (schema `geo-infer-companion-releases/v1`)
+- `.github/companion-releases.json` (schema `geo-infer-companion-releases/v2`)
   is the release-facing companion identity (`5.0.1`), not the importer pin. A
   reviewed importer pin may run ahead of the published companion, and neither
   file substitutes for the other.
