@@ -227,6 +227,9 @@ jobs:
 
   process-contracts-windows:
     # Hosted Windows acceptance for the shared process-tree deadline contract.
+    # Kept off the default PR lane and tag pushes; push, weekly schedule,
+    # dispatch and ci:full-labeled PRs run it.
+    if: github.ref_type != 'tag' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: windows-latest
     timeout-minutes: 10
     env:
@@ -282,6 +285,10 @@ jobs:
     # GS-006: the real 45-wheel build previously first executed at release
     # time; candidate CI now builds and installs every member outside the
     # checkout, including separate base/extra behavior profiles.
+    # Default PRs skip the 90-minute wheel build; apply the ci:full label to
+    # opt in. Push, schedule and dispatch keep both interpreter legs; tag
+    # pushes skip it because release.yml builds and verifies every wheel.
+    if: github.ref_type != 'tag' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -365,6 +372,9 @@ jobs:
     # running all categories serially. Keep fail-fast=false; the artifact
     # names geo-infer-<category>-reports-py<version> are unchanged so any
     # required checks keyed on them stay stable.
+    # Tag pushes skip the 12-leg matrix; release.yml builds and verifies the
+    # wheels itself, while push/PR/schedule/dispatch run both interpreters.
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:

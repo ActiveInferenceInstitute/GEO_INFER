@@ -130,6 +130,23 @@ green local gate is never read as a green CI:
   host prerequisite; the arm fails with the required version rather than
   skipping the scan.
 
+## CI lanes
+
+`ci.yml` keeps its weekly Monday 06:00 UTC `schedule`, `workflow_dispatch` and
+`v*` tag trigger; job-level `if:` conditions choose what each event runs.
+
+- Default pull requests to `main`/`develop` run `paired-interchange`,
+  `validate`, `fast-contracts`, `workflow-lint`, `test`, `manuscript` and
+  `optional-data-services`. `build-smoke` and `process-contracts-windows` join
+  a PR only when it carries the `ci:full` label.
+- Pushes to `main`/`develop`, `workflow_dispatch` and the weekly schedule run
+  every job, including both `build-smoke` interpreter legs.
+- `v*` tag pushes skip `build-smoke`, `process-contracts-windows` and `test`;
+  `release.yml` builds and verifies the wheels itself, and `manuscript` still
+  renders the PDF that the release job attaches from the gate-validated run.
+- `homeward.yml` is dispatch-only and cancels a superseded run in the same ref
+  with one `concurrency` group keyed on `github.ref`.
+
 ## GNN companion conformance
 
 The `gnn` arm mirrors the required fleet check, not a new contract:
