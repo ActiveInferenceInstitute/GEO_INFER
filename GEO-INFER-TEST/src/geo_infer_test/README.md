@@ -9,6 +9,7 @@ Geo Infer Test workspace within `GEO-INFER-TEST`.
 - `__init__.py`
 - `_template_worker.py`
 - `act_research_oracles.py`
+- `companion_links.py`
 - `companion_releases.py`
 - `coverage.py`
 - `dependency_audit.py`
@@ -34,6 +35,7 @@ Geo Infer Test workspace within `GEO-INFER-TEST`.
 - `act_research_oracles.py:research_posterior_reference` (function)
 - `act_research_oracles.py:research_policy_reference` (function)
 - `act_research_oracles.py:assert_research_policy` (function)
+- `companion_links.py:main` (function)
 - `companion_releases.py:validate_companion_releases` (function)
 - `coverage.py:measure_module` (function)
 - `coverage.py:junit_failure_names` (function)
@@ -49,7 +51,6 @@ Geo Infer Test workspace within `GEO-INFER-TEST`.
 - `dependency_audit.py:main` (function)
 - `doc_examples.py:load_manifest` (function)
 - `doc_examples.py:example_code` (function)
-- `doc_examples.py:verify_page` (function)
 
 ## Module Metadata
 

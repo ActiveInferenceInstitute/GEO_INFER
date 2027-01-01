@@ -1,4 +1,4 @@
-# GEO-INFER 0.4.0 companion compatibility
+# GEO-INFER companion compatibility
 
 The release identities in `.github/companion-releases.json` connect published
 [GEO-INFER 0.4.0](https://github.com/ActiveInferenceInstitute/GEO_INFER/releases/tag/v0.4.0)
@@ -30,6 +30,45 @@ The DOI links identify automatic software source archives. Verifying the
 public metadata, downloaded source bytes, separate distribution assets and
 manuscript publication remains a separate release procedure. The offline
 identity check performs no network requests or DOI resolution.
+
+## Check model annotations and formal references
+
+Start with the [Smith River model](../../../GEO-INFER-ACT/examples/cascadia/data/smith_river_homing.gnn.md).
+Its `ActInfOntologyAnnotation` section connects each variable to a GNN label.
+Keep three different questions separate when using the model.
+
+| Question | Owner and input | What to inspect |
+| --- | --- | --- |
+| What is computed? | GNN exports the declared axes and probabilities. ACT consumes the [categorical, Gaussian](../../../GEO-INFER-ACT/docs/gnn_interchange.md) or [factored](../../../GEO-INFER-ACT/docs/gnn_factored_interchange.md) contract. | Run the [paired gate](../../../GEO-INFER-TEST/docs/gate.md#gnn-companion-conformance) for numerical replay on its four fixtures. Cascadia has its own [workflow](../../../GEO-INFER-ACT/docs/cascadia_workflow.md). |
+| Which variables have vocabulary identifiers? | The GNN checkout selected by GEO ships a digest-bound copy of the Active Inference Ontology release-v5 vocabulary. | `ontology.json` compares Cascadia to ACT's renderer defaults, then records each declared label, resolution status and identifier. |
+| Where is the related mathematics implemented? | FEP_Formal 2.1.0 owns the notation map and theorem names. GEO owns the referenced Python declarations in ACT and MATH. | `notation.json` locates each named class or function at the recorded GEO revision without importing scientific modules. A line match establishes source correspondence only. |
+
+For example, `B=TransitionMatrix` resolves to `term-transition`. The axis
+order still comes from the interchange contract. At GNN `v2026.12.12` the
+bundled ontology revision `ad808b12` resolves B, G, s, o, u and t. A, C, D,
+E, s_prime and π are declared but unresolved and retain null identifiers.
+A later ontology vocabulary can change this result only after adoption by
+the paired GNN revision. Do not substitute a sibling's latest vocabulary
+during replay. The check rejects missing or duplicate annotations, unknown
+labels and IDs that disagree with the named ontology term.
+
+Run from a clean GEO root after installing the paired environments. Use the
+GNN interpreter for the shared parser and resolver, and the GEO interpreter
+with PyYAML for the published FEP map. Replace the paths with clean checkouts
+at the **interchange** GNN and **published** FEP revisions respectively.
+
+```bash
+gnn=/absolute/path/to/paired/Generalized_Notation_Notation
+fep=/absolute/path/to/published/fep_formal
+PYTHONPATH=GEO-INFER-TEST/src "$gnn/.venv/bin/python" -B -m geo_infer_test.companion_links --gnn-root "$gnn"
+PYTHONPATH=GEO-INFER-TEST/src .venv/bin/python -B -m geo_infer_test.companion_links --fep-root "$fep"
+```
+
+Both commands print JSON after checking clean source identities before and
+after inspection. In CI, download `ontology.json` from paired interchange
+and `notation.json` from the companion identity job. If a symbol moves,
+review the corresponding FEP row before advancing the published manifest.
+A new theorem or a new proof receipt still requires independent FEP review.
 
 ## Direction of the pins
 
