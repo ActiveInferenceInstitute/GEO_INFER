@@ -269,7 +269,7 @@ def test_build_smoke_builds_wheels_in_pr_ci():
     """
     job = _load("ci.yml")["jobs"]["build-smoke"]
     build = _dump(job)
-    assert job["if"] == _HEAVY_JOB_IF
+    assert job["if"] == _BUILD_SMOKE_IF
     assert "build_package_wheels.py" in build
     assert "--outdir" in build
     assert "--verify --verify-extras" in build
@@ -547,28 +547,55 @@ def test_scheduled_runs_get_their_own_concurrency_bucket():
 
 
 CI_EXCLUDED_PACKAGES = ("cupy", "mayavi")
-_HEAVY_JOB_IF = (
-    "github.ref_type != 'tag' && (github.event_name != 'pull_request' || "
+_FULL_PR_IF = (
+    "(github.event_name != 'pull_request' || "
     "contains(github.event.pull_request.labels.*.name, 'ci:full'))"
+)
+_BUILD_SMOKE_IF = f"github.ref_type != 'tag' && {_FULL_PR_IF}"
+_TEST_AND_WINDOWS_IF = (
+    "!cancelled() && "
+    "(github.ref_type != 'tag' || needs.classify-tag.outputs.coordinated == 'true')"
 )
 
 
-def test_heavy_jobs_are_gated_off_default_prs_and_tag_pushes():
-    """Default PR feedback skips the 90-minute and Windows acceptance jobs.
-
-    build-smoke and process-contracts-windows opt in with the ci:full label on
-    PRs and still run on push to main/develop, workflow_dispatch and the weekly
-    schedule. The 12-leg test matrix runs on PRs and push/schedule/dispatch and
-    is skipped only on v* tag pushes, where release.yml builds and verifies the
-    wheels itself. The default PR lane (paired-interchange, validate,
-    fast-contracts, workflow-lint) stays ungated.
-    """
+def test_category_and_windows_gates_run_on_coordinated_tags():
+    """Release wheels do not substitute for category and Windows checks."""
     jobs = _load("ci.yml")["jobs"]
-    assert jobs["build-smoke"]["if"] == _HEAVY_JOB_IF
-    assert jobs["process-contracts-windows"]["if"] == _HEAVY_JOB_IF
-    assert jobs["test"]["if"] == "github.ref_type != 'tag'"
+    for name in ("test", "process-contracts-windows"):
+        assert jobs[name]["needs"] == "classify-tag"
+    assert jobs["test"]["if"].strip() == _TEST_AND_WINDOWS_IF
+    assert jobs["process-contracts-windows"]["if"].strip() == (
+        f"{_TEST_AND_WINDOWS_IF} && {_FULL_PR_IF}"
+    )
     for name in ("paired-interchange", "validate", "fast-contracts", "workflow-lint"):
         assert "if" not in jobs[name], name
+
+
+def test_ci_tag_classifier_matches_release_snapshot_guard():
+    classifier = _load("ci.yml")["jobs"]["classify-tag"]
+    assert classifier["if"] == "github.ref_type == 'tag'"
+    assert (
+        classifier["outputs"]["coordinated"] == "${{ steps.tag.outputs.coordinated }}"
+    )
+    step = next(step for step in classifier["steps"] if step.get("id") == "tag")
+    release_guard = next(
+        step
+        for step in _load("release.yml")["jobs"]["release"]["steps"]
+        if step.get("name") == "Reject a calendar snapshot for asset publication"
+    )
+    prefix = '"$GITHUB_REF_NAME" =~ '
+    ci_pattern = step["run"].split(prefix, 1)[1].split(" ]]", 1)[0]
+    release_pattern = release_guard["run"].split(prefix, 1)[1].split(" ]]", 1)[0]
+    assert ci_pattern == release_pattern
+    for tag in ("v2026.12.27", "v2026.12.27.12"):
+        assert re.fullmatch(ci_pattern, tag)
+    for tag in ("v0.3.0", "v0.3.0-rc1"):
+        assert not re.fullmatch(ci_pattern, tag)
+    assert step["run"].split("else\n", 1) == [
+        f'if [[ "$GITHUB_REF_NAME" =~ {ci_pattern} ]]; then\n'
+        '  echo "coordinated=false" >> "$GITHUB_OUTPUT"\n',
+        '  echo "coordinated=true" >> "$GITHUB_OUTPUT"\nfi\n',
+    ]
 
 
 def test_weekly_schedule_and_tag_triggers_stay_pinned():
@@ -577,6 +604,11 @@ def test_weekly_schedule_and_tag_triggers_stay_pinned():
     assert trigger["schedule"] == [{"cron": "0 6 * * 1"}]
     assert trigger["push"]["tags"] == ["v*"]
     assert trigger["pull_request"]["branches"] == ["main", "develop"]
+
+
+def test_ci_full_is_checked_on_pr_updates_without_label_only_runs():
+    trigger = _trigger(_load("ci.yml"))["pull_request"]
+    assert trigger["types"] == ["opened", "synchronize", "reopened"]
 
 
 def test_manual_homeward_qualification_cancels_superseded_runs():
@@ -702,7 +734,7 @@ def test_slow_complement_is_required_for_both_release_interpreters():
         "h3",
         "slow",
     }
-    assert jobs["test"]["if"] == "github.ref_type != 'tag'"
+    assert jobs["test"]["if"].strip() == _TEST_AND_WINDOWS_IF
     assert jobs["test"]["strategy"]["fail-fast"] is False
     assert "slow-scheduled" not in jobs
     assert (
@@ -732,7 +764,7 @@ def test_fast_and_validation_jobs_retain_full_attempt_artifacts():
 def test_process_tree_contract_has_real_hosted_windows_execution():
     job = _load("ci.yml")["jobs"]["process-contracts-windows"]
     assert job["runs-on"] == "windows-latest"
-    assert job["if"] == _HEAVY_JOB_IF
+    assert job["if"].strip() == f"{_TEST_AND_WINDOWS_IF} && {_FULL_PR_IF}"
     assert "test_execution_contracts.py" in _dump(job)
     assert "test_process_ownership_contracts.py" in _dump(job)
     assert (

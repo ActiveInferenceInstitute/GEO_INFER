@@ -137,13 +137,20 @@ green local gate is never read as a green CI:
 
 - Default pull requests to `main`/`develop` run `paired-interchange`,
   `validate`, `fast-contracts`, `workflow-lint`, `test`, `manuscript` and
-  `optional-data-services`. `build-smoke` and `process-contracts-windows` join
-  a PR only when it carries the `ci:full` label.
-- Pushes to `main`/`develop`, `workflow_dispatch` and the weekly schedule run
-  every job, including both `build-smoke` interpreter legs.
-- `v*` tag pushes skip `build-smoke`, `process-contracts-windows` and `test`;
-  `release.yml` builds and verifies the wheels itself, and `manuscript` still
-  renders the PDF that the release job attaches from the gate-validated run.
+  `optional-data-services`. Apply `ci:full` before pushing the next commit to
+  the PR branch so the `synchronize` event includes `build-smoke` and
+  `process-contracts-windows`. Opening or reopening a labeled PR also opts
+  in. Adding or removing a label alone leaves the current run unchanged.
+- Pushes to `main`/`develop`, branch `workflow_dispatch` and the weekly
+  schedule run all validation jobs, including both `build-smoke` interpreter
+  legs.
+- Coordinated release tags run the full category matrix and the Windows
+  process contract on the exact tagged revision. `release.yml` builds and
+  verifies the wheels, so tag CI skips `build-smoke`. The manuscript job
+  renders the PDF that the release attaches from the gate-validated run.
+- Calendar snapshot tags (`vYYYY.MM.DD` or `vYYYY.MM.DD.N`) also skip the
+  category matrix and the Windows process contract. Both tag lanes use the
+  same classification for tag pushes and CI dispatches at a tag.
 - `homeward.yml` is dispatch-only and cancels a superseded run in the same ref
   with one `concurrency` group keyed on `github.ref`.
 
