@@ -261,16 +261,21 @@ def test_test_matrix_covers_all_categories_per_interpreter():
 
 
 def test_build_smoke_builds_wheels_in_pr_ci():
-    """GS-006: the real wheel build executes on pull requests, not only on tags."""
-    build = _dump(_load("ci.yml")["jobs"]["build-smoke"])
+    """GS-006: the real wheel build stays reachable from PRs through ci:full.
+
+    Default PRs and tag pushes skip the wheel build (release.yml builds and
+    verifies every wheel on tags); push, schedule, dispatch and ci:full-labeled
+    PRs run both interpreter legs.
+    """
+    job = _load("ci.yml")["jobs"]["build-smoke"]
+    build = _dump(job)
+    assert job["if"] == _HEAVY_JOB_IF
     assert "build_package_wheels.py" in build
     assert "--outdir" in build
     assert "--verify --verify-extras" in build
     assert "Retain installed wheel evidence" in build
     assert "include-hidden-files: true" in build
-    assert sorted(
-        _load("ci.yml")["jobs"]["build-smoke"]["strategy"]["matrix"]["python-version"]
-    ) == ["3.11", "3.12"]
+    assert sorted(job["strategy"]["matrix"]["python-version"]) == ["3.11", "3.12"]
 
 
 def test_documentation_examples_have_a_persistent_ci_gate():
@@ -542,6 +547,45 @@ def test_scheduled_runs_get_their_own_concurrency_bucket():
 
 
 CI_EXCLUDED_PACKAGES = ("cupy", "mayavi")
+_HEAVY_JOB_IF = (
+    "github.ref_type != 'tag' && (github.event_name != 'pull_request' || "
+    "contains(github.event.pull_request.labels.*.name, 'ci:full'))"
+)
+
+
+def test_heavy_jobs_are_gated_off_default_prs_and_tag_pushes():
+    """Default PR feedback skips the 90-minute and Windows acceptance jobs.
+
+    build-smoke and process-contracts-windows opt in with the ci:full label on
+    PRs and still run on push to main/develop, workflow_dispatch and the weekly
+    schedule. The 12-leg test matrix runs on PRs and push/schedule/dispatch and
+    is skipped only on v* tag pushes, where release.yml builds and verifies the
+    wheels itself. The default PR lane (paired-interchange, validate,
+    fast-contracts, workflow-lint) stays ungated.
+    """
+    jobs = _load("ci.yml")["jobs"]
+    assert jobs["build-smoke"]["if"] == _HEAVY_JOB_IF
+    assert jobs["process-contracts-windows"]["if"] == _HEAVY_JOB_IF
+    assert jobs["test"]["if"] == "github.ref_type != 'tag'"
+    for name in ("paired-interchange", "validate", "fast-contracts", "workflow-lint"):
+        assert "if" not in jobs[name], name
+
+
+def test_weekly_schedule_and_tag_triggers_stay_pinned():
+    """The weekly envelope and the v* tag trigger the release gate polls remain."""
+    trigger = _trigger(_load("ci.yml"))
+    assert trigger["schedule"] == [{"cron": "0 6 * * 1"}]
+    assert trigger["push"]["tags"] == ["v*"]
+    assert trigger["pull_request"]["branches"] == ["main", "develop"]
+
+
+def test_manual_homeward_qualification_cancels_superseded_runs():
+    """The dispatch-only browser qualification workflow shares one concurrency group."""
+    document = _load("homeward.yml")
+    assert document["concurrency"] == {
+        "group": "homeward-${{ github.ref }}",
+        "cancel-in-progress": True,
+    }
 
 
 def _workspace_sync_commands(text: str) -> list[str]:
@@ -658,7 +702,7 @@ def test_slow_complement_is_required_for_both_release_interpreters():
         "h3",
         "slow",
     }
-    assert "if" not in jobs["test"]
+    assert jobs["test"]["if"] == "github.ref_type != 'tag'"
     assert jobs["test"]["strategy"]["fail-fast"] is False
     assert "slow-scheduled" not in jobs
     assert (
@@ -688,6 +732,7 @@ def test_fast_and_validation_jobs_retain_full_attempt_artifacts():
 def test_process_tree_contract_has_real_hosted_windows_execution():
     job = _load("ci.yml")["jobs"]["process-contracts-windows"]
     assert job["runs-on"] == "windows-latest"
+    assert job["if"] == _HEAVY_JOB_IF
     assert "test_execution_contracts.py" in _dump(job)
     assert "test_process_ownership_contracts.py" in _dump(job)
     assert (
