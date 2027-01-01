@@ -164,3 +164,43 @@ def test_aggregated_preference_overflow_is_rejected() -> None:
         modality["preferences"] = [1e308] * len(modality["preferences"])
     with pytest.raises(ValueError, match="finite numeric range"):
         FactoredPolicyEvaluator(FactoredGNNArtifact.from_dict(data))
+
+
+def test_extreme_supported_scores_agree_with_scalar_softmax() -> None:
+    """Opposite finite scores can have an unrepresentable difference."""
+    data = artifact().to_dict()
+    data["modalities"] = data["modalities"][:1]
+    data["modalities"][0].update(
+        likelihood=[[1, 0], [0, 1]], preferences=[-1e308, 1e308]
+    )
+    model = FactoredGNNArtifact.from_dict(data)
+    beliefs = np.eye(6)
+    result = FactoredPolicyEvaluator(model).evaluate(beliefs)
+    for i, belief in enumerate(beliefs):
+        scalar = infer_factored_step(model, [0], posterior=belief)
+        np.testing.assert_array_equal(
+            result.policy_posterior[i], scalar["policy_posterior"]
+        )
+        assert result.selected_policy[i] == scalar["selected_policy"] == int(i < 3)
+
+
+def test_stochastic_tolerance_does_not_compound_across_factors() -> None:
+    """Individually admitted columns must still yield a reusable joint prior."""
+    original = artifact()
+    data = original.to_dict()
+    for transition in data["transitions"]:
+        transition["probabilities"] = (
+            np.asarray(transition["probabilities"]) * (1 + 6e-9)
+        ).tolist()
+    model = FactoredGNNArtifact.from_dict(data)
+    step = infer_factored_step(model, [0, 0])
+    infer_factored_step(model, [0, 0], prior=step["next_prior"])
+    assert sum(step["next_prior"]) == pytest.approx(1, abs=1e-14)
+    beliefs = np.eye(6)
+    np.testing.assert_allclose(
+        FactoredPolicyEvaluator(model).evaluate(beliefs).expected_free_energy,
+        FactoredPolicyEvaluator(original).evaluate(beliefs).expected_free_energy,
+        atol=1e-14,
+        rtol=0,
+    )
+    assert model.to_dict() == data

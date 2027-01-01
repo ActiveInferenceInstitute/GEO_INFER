@@ -124,6 +124,38 @@ def test_interpolation_statistics_and_dataframe_copy(daily_series: TimeSeries) -
     assert stats["value"]["mean"] == pytest.approx(2.5)
 
 
+def test_statistics_preserve_metadata_when_column_labels_collide() -> None:
+    index = pd.date_range("2024-01-01", periods=4, freq="D", tz="UTC")
+    metadata = {
+        "count": 4,
+        "start_time": index[0].isoformat(),
+        "end_time": index[-1].isoformat(),
+        "duration_days": 3.0,
+        "frequency": "D",
+    }
+    labels = [*metadata, "columns", 0]
+    series = TimeSeries(
+        pd.DataFrame(
+            {label: [i, np.nan, i + 2, i + 4] for i, label in enumerate(labels)},
+            index=index,
+        )
+    )
+
+    stats = series.get_statistics()
+    columns = series.get_column_statistics()
+
+    assert stats == {**metadata, "columns": columns["columns"], 0: columns[0]}
+    assert set(columns) == set(labels)
+    for i, label in enumerate(labels):
+        assert columns[label] == {
+            "mean": float(i + 2),
+            "std": 2.0,
+            "min": float(i),
+            "max": float(i + 4),
+            "missing_count": 1,
+        }
+
+
 def test_slice_preserves_context_and_validates_bounds(daily_series: TimeSeries) -> None:
     sliced = daily_series.slice(
         pd.Timestamp("2024-01-02", tz="UTC"), pd.Timestamp("2024-01-03", tz="UTC")
