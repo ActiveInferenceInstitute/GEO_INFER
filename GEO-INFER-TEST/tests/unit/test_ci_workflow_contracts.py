@@ -1009,7 +1009,8 @@ def test_template_rechecks_the_selected_measurement_before_upload():
     render = names.index("Preflight and render the clean source")
     check = "Recheck local publication receipts after rendering"
     assert render < names.index(check) < names.index("Retain verified template attempt")
-    assert "sha256sum -c" in steps[check]["run"]
+    assert 'sha256sum -c "$RUNNER_TEMP/measurement.sha256"' in steps[check]["run"]
+    assert 'sha256sum -c --quiet "$RUNNER_TEMP/receipts.sha256"' in steps[check]["run"]
     assert "--check --publication" in steps[check]["run"]
     assert "--full-validation" in steps[check]["run"]
     upload = steps["Retain generated research evidence"]

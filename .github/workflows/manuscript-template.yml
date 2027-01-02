@@ -136,6 +136,11 @@ jobs:
           set -euo pipefail
           uv run --no-sync python scripts/gate.py manuscript-convergence
           sha256sum output/data/research_verification.json | tee "$RUNNER_TEMP/measurement.sha256"
+          # Keep the outer receipts and any nested attempts fixed across hydration.
+          find .geo-infer-test-results/runs -type f -name receipt.json -print0 \
+            | sort -z | xargs -0 -r sha256sum > "$RUNNER_TEMP/receipts.sha256"
+          test -s "$RUNNER_TEMP/receipts.sha256"
+          sha256sum "$RUNNER_TEMP/receipts.sha256"
 
       - name: Install the LaTeX render toolchain
         # Minimal fail-closed set: xelatex plus the packages the preamble
@@ -198,6 +203,7 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c "$RUNNER_TEMP/measurement.sha256"
+          sha256sum -c --quiet "$RUNNER_TEMP/receipts.sha256"
           args=(--check --publication)
           if [[ "$FULL" == true ]]; then
             args+=(--full-validation)
@@ -320,6 +326,15 @@ jobs:
           name: geo-infer-template-attempt
           path: ${{ runner.temp }}/verified-attempts/
           if-no-files-found: error
+          retention-days: 14
+
+      - name: Keep unsuccessful render diagnostics separate
+        if: failure() && hashFiles('output/pdf/template-attempts/*/receipt.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: geo-infer-template-diagnostics
+          path: output/pdf/template-attempts/
+          if-no-files-found: warn
           retention-days: 14
 
       - name: Show worker diagnostics on failure

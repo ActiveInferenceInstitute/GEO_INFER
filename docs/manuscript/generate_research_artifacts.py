@@ -3199,6 +3199,14 @@ def generate(
     return manifest
 
 
+def _publication_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Refuse ambiguous keys in the publication record and attempt receipts."""
+    values = dict(pairs)
+    if len(values) != len(pairs):
+        raise ValueError("duplicate publication evidence key")
+    return values
+
+
 def _validate_publication_receipts(root: Path, record: VerificationRecord) -> None:
     """Require a complete run bound to the clean checkout being published."""
     root = root.resolve()
@@ -3228,7 +3236,9 @@ def _validate_publication_receipts(root: Path, record: VerificationRecord) -> No
         ):
             raise RuntimeError(f"unexpected publication receipt path for {result.name}")
         try:
-            attempt = json.loads(path.read_text(encoding="utf-8"))
+            attempt = json.loads(
+                path.read_bytes(), object_pairs_hook=_publication_object
+            )
         except (OSError, ValueError) as exc:
             raise RuntimeError(
                 f"unreadable publication receipt for {result.name}"
@@ -3275,13 +3285,19 @@ def _check_publication_evidence(root: Path, *, full_validation: bool) -> None:
     record = _load_stored_verification(root)
     if not record:
         raise ValueError("publication check requires retained verification results")
-    payload = json.loads(_verification_record_path(root).read_bytes())
+    payload = json.loads(
+        _verification_record_path(root).read_bytes(),
+        object_pairs_hook=_publication_object,
+    )
     if (
         payload.get("schema_version") != RESEARCH_SCHEMA
         or payload.get("full_validation_requested") is not full_validation
     ):
         raise ValueError("publication verification schema or tier differs")
-    manifest = json.loads((root / "output/data/research_manifest.json").read_bytes())
+    manifest = json.loads(
+        (root / "output/data/research_manifest.json").read_bytes(),
+        object_pairs_hook=_publication_object,
+    )
     if (
         not isinstance(manifest, dict)
         or manifest.get("dirty_file_count") != 0

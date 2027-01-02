@@ -8,6 +8,7 @@ measurements: a clean short SHA stamped onto a dirty checkout, and a literal
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from types import ModuleType
@@ -209,3 +210,67 @@ def test_publication_check_requires_commands_and_local_receipts(
     path.write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(ValueError, match="commands differ"):
         generator._check_publication_evidence(root, full_validation=True)
+
+
+def test_publication_check_reopens_bound_logs(
+    generator: ModuleType, generatable_checkout: Path
+) -> None:
+    """A complete local fixture passes until a referenced log changes."""
+    root = generatable_checkout.resolve()
+    # The compileall declaration expands both source and example globs.
+    (root / "GEO-INFER-ACT/examples").mkdir(parents=True)
+    inventory = generator.collect_inventory(root)
+    revision = generator._run_git(root, "rev-parse", "HEAD")
+    attempts = root / ".geo-infer-test-results/runs/check/attempts"
+    rows = []
+    for name, command in generator.VERIFICATION_COMMANDS:
+        directory = attempts / name
+        directory.mkdir(parents=True)
+        receipt = directory / "receipt.json"
+        hashes = {}
+        for filename in ("stdout.log", "stderr.log"):
+            data = f"{name} {filename}".encode()
+            (directory / filename).write_bytes(data)
+            hashes[filename] = hashlib.sha256(data).hexdigest()
+        evidence = {
+            "name": name,
+            "command": generator._verification_argv(command, root),
+            "cwd": str(root),
+            "revision": revision,
+            "dirty": "",
+            "custody_complete": True,
+            "status": "PASS",
+            "success": True,
+            "returncode": 0,
+            "artifacts": hashes,
+        }
+        receipt.write_text(json.dumps(evidence), encoding="utf-8")
+        rows.append(
+            generator.VerificationResult(
+                name,
+                command,
+                "passed",
+                0,
+                1.0,
+                "",
+                receipt.relative_to(root).as_posix(),
+            )
+        )
+    record = generator.VerificationRecord(
+        tuple(rows), inventory.commit, inventory.source_hash, False
+    )
+    path = generator._verification_record_path(root)
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        json.dumps(generator._verification_payload(record)), encoding="utf-8"
+    )
+    generator.generate(root, verify=False)
+    check = ["--root", str(root), "--check", "--publication"]
+    assert generator.main(check) == 0
+    receipt = attempts / "compile/receipt.json"
+    original = receipt.read_text(encoding="utf-8")
+    receipt.write_text('{"success":false,' + original[1:], encoding="utf-8")
+    assert generator.main(check) == 1
+    receipt.write_text(original, encoding="utf-8")
+    (attempts / "compile/stdout.log").write_bytes(b"changed")
+    assert generator.main(check) == 1

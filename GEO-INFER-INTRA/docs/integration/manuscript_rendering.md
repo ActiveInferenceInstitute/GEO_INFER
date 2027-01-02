@@ -37,8 +37,9 @@ compares the PDF with the shared output. It compares the RGB pixels of the
 retained cover with images extracted from page one. It also checks the
 contents heading, text margins, overfull horizontal boxes, sparse text
 pages, preamble leakage and [printed gauge results](../../../docs/guides/research-workflow.md#check-the-printed-gauge-results).
-After rendering, the job checks the original verification digest, the
-selected tier and local execution receipts. It compares the final research
+After rendering, the job rechecks the verification record and all saved
+attempt receipt digests. It validates the selected tier, outer group receipts
+and their logs. It compares the final research
 manifest with the digest in the template receipt. Read the group names in
 the job summary and review the pages before distribution. A publication
 check does not release the paper.
@@ -52,8 +53,11 @@ Save the matching `geo-infer-template-research-evidence` archive and
 contains the manifest, inventory, verification record, manuscript variables
 and figure registry. Full runs also retain `geo-infer-template-verification-runs`
 for diagnosis, even when a group fails. An uploaded diagnostic file alone
-does not establish a passing run. Use the local procedure below to reproduce
-the render.
+does not establish a passing run. If a render fails after writing a
+receipt, look for `geo-infer-template-diagnostics` instead of the verified
+attempt. The hosted job has a 150-minute wall limit. Cancellation or a
+runner timeout can prevent any remaining diagnostic upload. Use the local
+procedure below to reproduce the render.
 
 ## Select a clean template checkout
 
