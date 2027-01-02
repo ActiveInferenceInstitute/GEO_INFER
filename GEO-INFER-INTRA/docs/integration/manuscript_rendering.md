@@ -17,16 +17,23 @@ artifact bundle with `--check` before rendering.
 
 In GitHub Actions, choose **GEO-INFER template PDF** and run it on a branch
 with current manuscript metadata. The [workflow](../../../.github/workflows/manuscript-template.yml)
-also checks selected manuscript and renderer changes on pull requests from
-this repository. The PR receipt identifies the branch head. The standard
-CI job separately checks the proposed merge with the local renderer.
+also checks pull requests from this repository that change the paper text,
+bibliography, generator, renderer or selected build dependencies. The PR
+receipt identifies the branch head. The standard CI job separately checks
+the proposed merge with the local renderer.
+
+**Run the workflow manually for a cover or layout change confined to
+`docs/manuscript/config.yaml`.** Its generated date changes on unrelated
+commits, so this file alone does not trigger an automatic template build.
 
 The hosted job runs the default research verification groups and convergence
 check in the locked GEO environment. It installs the pinned template and its
 rendering group in a separate Python 3.14 environment. After rendering, it
 copies the attempt, checks that copy against the original receipt digest and
-compares the PDF with the shared output. It checks for an image on page one,
-a contents heading and [printed gauge results](../../../docs/guides/research-workflow.md#check-the-printed-gauge-results).
+compares the PDF with the shared output. It compares the RGB pixels of the
+retained cover with images extracted from page one. It also checks the
+contents heading, text margins, overfull horizontal boxes, sparse text
+pages, preamble leakage and [printed gauge results](../../../docs/guides/research-workflow.md#check-the-printed-gauge-results).
 It does not run the full publication procedure or review every page.
 
 From a successful job, save `receipt_sha256` from the summary separately.

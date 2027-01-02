@@ -375,13 +375,25 @@ class TestGaugeEvidence:
         for row in ("7 360 0 360", "30 337 12 325", "90 277 31 246"):
             assert row in rows, f"Missing paired omission row: {row}"
 
-    def test_gauge_guide_annotation(self, rendered_pdf: Path, repo_root: Path) -> None:
+    def test_evidence_links(self, rendered_pdf: Path, repo_root: Path) -> None:
         source = repo_root / "docs/manuscript/04_artifacts_and_evidence.md"
-        links = re.findall(
-            r"\[Study guide and verification\]\((https://[^)]+)\)",
-            source.read_text(encoding="utf-8"),
+        links = dict(
+            re.findall(
+                r"\[([^\]]+)\]\((https://github\.com/ActiveInferenceInstitute/"
+                r"[^/]+/blob/[0-9a-f]{40}/[^)]+)\)",
+                source.read_text(encoding="utf-8"),
+            )
         )
-        assert len(links) == 1
+        required = {
+            "Study guide and verification",
+            "GNN factored contract",
+            "Ontology role registry",
+            "published FEP catalog",
+            "FEP_Formal notation map",
+            "Coastal station metadata",
+            "Water level archive",
+        }
+        assert required <= links.keys(), f"Missing pins: {required - links.keys()}"
         urls = subprocess.run(
             [_tool("pdfinfo"), "-url", str(rendered_pdf)],
             capture_output=True,
@@ -389,4 +401,6 @@ class TestGaugeEvidence:
             check=True,
             timeout=30,
         ).stdout
-        assert links[0] in urls.split(), "PDF lost the gauge study guide destination"
+        targets = set(urls.split())
+        missing = [label for label, url in links.items() if url not in targets]
+        assert not missing, f"PDF lost evidence link destinations: {missing}"

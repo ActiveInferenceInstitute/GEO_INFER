@@ -956,6 +956,10 @@ def test_cpu_workspace_binds_native_lookup_after_frozen_install():
 def test_template_pdf_is_a_separate_read_only_render():
     workflow = _load("manuscript-template.yml")
     assert set(_trigger(workflow)) == {"pull_request", "workflow_dispatch"}
+    paths = _trigger(workflow)["pull_request"]["paths"]
+    assert "docs/manuscript/generate_research_artifacts.py" in paths
+    assert "uv.lock" in paths
+    assert "scripts/render_manuscript_pdf.py" in paths
     assert workflow["permissions"] == {"contents": "read"}
     job = workflow["jobs"]["template"]
     assert "permissions" not in job

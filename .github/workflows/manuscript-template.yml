@@ -6,6 +6,15 @@ on:
     branches: [main, develop]
     paths:
       - ".github/workflows/manuscript-template.yml"
+      - ".github/actions/provision-pytensor-blas/action.yml"
+      - ".github/actions/sync-cpu-workspace/action.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "uv.toml"
+      - "scripts/gate.py"
+      - "scripts/manuscript_fig_*.py"
+      # Config dates change on unrelated PRs. Dispatch manually for config-only edits.
+      - "docs/manuscript/generate_research_artifacts.py"
       - "docs/manuscript/**/*.md"
       - "docs/manuscript/references.bib"
       - "tests/test_manuscript_pdf_layout.py"
@@ -127,13 +136,14 @@ jobs:
           uv run --frozen --no-sync python -B scripts/render_manuscript_pdf.py \
             --verify-template-receipt "$archive"/*/receipt.json --expect-receipt-sha256 "$digest" \
             | tee "$RUNNER_TEMP/verification.json"
-          python - "$RUNNER_TEMP/verification.json" <<'PY'
+          "$RUNNER_TEMP/geo-paper-template/.venv/bin/python" -I -B - "$RUNNER_TEMP/verification.json" <<'PY'
           import json
           import os
           import re
           import subprocess
           import sys
           from pathlib import Path
+          from PIL import Image
 
           report = json.loads(Path(sys.argv[1]).read_text())
           expected = {
@@ -151,19 +161,30 @@ jobs:
               raise SystemExit("Archived PDF differs from the shared copy")
           def read(*args):
               return subprocess.check_output(args, text=True, timeout=30)
-          images = read("pdfimages", "-f", "1", "-l", "1", "-list", pdf)
-          if not re.search(r"^\s*1\s+\d+\s+image\s", images, re.M):
-              raise SystemExit("No cover image found on page one")
+          # Compare decoded colors rather than PNG compression and metadata.
+          prefix = Path(os.environ["RUNNER_TEMP"]) / "geo-cover"
+          read("pdfimages", "-f", "1", "-l", "1", "-png", pdf, prefix)
+          def pixels(path):
+              with Image.open(path) as image:
+                  return image.size, image.convert("RGB").tobytes()
+          cover = pdf.parents[1] / Path(report["cover_image"]).relative_to("output")
+          expected_pixels = pixels(cover)
+          if not any(pixels(p) == expected_pixels for p in prefix.parent.glob("geo-cover-*.png")):
+              raise SystemExit("Page one does not contain the retained cover image")
           pages = read("pdftotext", pdf, "-").rstrip().split("\f")
           if not any(re.search(r"^\s*Contents\s*$", p, re.M | re.I) for p in pages[1:5]):
               raise SystemExit("Contents heading missing after the cover")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
               for key in ("source_revision", "template_revision", "receipt_sha256", "pdf_sha256"):
                   print(f"- {key} `{report[key]}`", file=out)
-              print(f"- {len(pages)} pages, cover image and contents heading detected", file=out)
-          print(f"{len(pages)} pages, cover image and contents heading detected")
+              print(f"- {len(pages)} pages, cover RGB pixels matched and contents heading detected", file=out)
+          print(f"{len(pages)} pages, cover RGB pixels matched and contents heading detected")
           PY
-          uv run --frozen --no-sync python -m pytest tests/test_manuscript_pdf_layout.py::TestGaugeEvidence
+          layout=tests/test_manuscript_pdf_layout.py
+          uv run --frozen --no-sync python -m pytest \
+            "${layout}::TestGaugeEvidence" "${layout}::TestBoxWarnings" \
+            "${layout}::TestTextBlock" "${layout}::TestNoStrandedLines" \
+            "${layout}::TestPreambleDoesNotLeakIntoTheBody"
 
       - name: Retain verified template attempt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
