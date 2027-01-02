@@ -84,6 +84,23 @@ without rebuilding the paper, set `receipt` to the saved `receipt.json` path
 and run `geo_paper scripts/render_manuscript_pdf.py --verify-template-receipt "$receipt"`.
 The check uses the files beside that receipt and runs no rendering tools.
 
+## Check the printed gauge results
+
+After either renderer succeeds, check the PDF in `output/pdf/` before running
+another render. Poppler's `pdftotext` and `pdfinfo` must be on the path.
+
+```bash
+geo_paper -m pytest tests/test_manuscript_pdf_layout.py::TestGaugeEvidence
+```
+
+The check locates the annual Brier comparison, the paired omission rows,
+the Smith River reply and Redwood forecast, the April outage, the February
+exception and the limit on the formal claim. It also compares the PDF link
+destination with the study guide URL in the authored section. If a check
+fails, compare the PDF and [source](../manuscript/04_artifacts_and_evidence.md)
+with the [gauge replay](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md).
+A typesetting check alone cannot establish the accuracy of the predictions.
+
 ## Refresh source metadata
 
 Edit [authored sections](../manuscript/SYNTAX.md) and the bibliography.
