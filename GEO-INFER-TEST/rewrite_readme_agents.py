@@ -851,6 +851,9 @@ design before running it.
 
 - Use the [manuscript workflow](../docs/guides/research-workflow.md) to
   preflight the catalog and tools, then render the local or template PDF.
+- Run `render_manuscript_pdf.py --verify-template-receipt FILE` to check an
+  [archived attempt](../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#verify-an-archived-attempt)
+  without invoking the renderer.
   Sources and the generator live in [docs/manuscript](../docs/manuscript/README.md).
 - The `manuscript_fig_*.py` scripts export the framework, theme, and verification
   figures into generated `output/figures/`.
@@ -1081,6 +1084,8 @@ services separately before using the optional streaming tools.
     "scripts": """
 ## Manuscript Tooling Rules
 
+- Use `--verify-template-receipt FILE` to check retained template files.
+  Keep this read-only path independent of preflight and hydration.
 - Check `scripts/render_manuscript_pdf.py --preflight` and follow the
   [manuscript workflow](../docs/guides/research-workflow.md) for both renderers.
 - Keep these scripts as thin orchestration surfaces over tracked data.
@@ -1146,6 +1151,8 @@ Use `scripts/render_manuscript_pdf.py --preflight` to check the local tools
 and catalog without generating files. The [template procedure](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md)
 adds the graphical cover and table of contents. Each template attempt retains
 its own files. The shared PDF path always refers to the last delivered build.
+To [verify an archived attempt](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#verify-an-archived-attempt),
+pass `--verify-template-receipt FILE` to the same script.
 
 - After committing source changes, run `uv run python docs/manuscript/generate_research_artifacts.py --refresh-config`
   and commit only `docs/manuscript/config.yaml` separately. Commits limited to

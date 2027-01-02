@@ -56,6 +56,8 @@ Use `scripts/render_manuscript_pdf.py --preflight` to check the local tools
 and catalog without generating files. The [template procedure](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md)
 adds the graphical cover and table of contents. Each template attempt retains
 its own files. The shared PDF path always refers to the last delivered build.
+To [verify an archived attempt](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#verify-an-archived-attempt),
+pass `--verify-template-receipt FILE` to the same script.
 
 - After committing source changes, run `uv run python docs/manuscript/generate_research_artifacts.py --refresh-config`
   and commit only `docs/manuscript/config.yaml` separately. Commits limited to
