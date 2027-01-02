@@ -208,7 +208,7 @@ class _NOAAWrapper(CachedAPIWrapper):
         stations: list[str] | None = None,
         time_range: tuple[str, str] | None = None,
     ) -> dict[str, Any]:
-        """Fetch tide gauge water level time series.
+        """Fetch tide gauge water levels with UTC timestamps and raw station payloads.
 
         Args:
             bbox: Unused for NOAA direct calls; present for interface parity.
@@ -219,7 +219,10 @@ class _NOAAWrapper(CachedAPIWrapper):
             stations = ["9419750"]  # Crescent City
 
         cache_key = self._cache_key(
-            "get_tide_gauge_data", stations=stations, time_range=time_range
+            "get_tide_gauge_data",
+            stations=stations,
+            time_range=time_range,
+            time_zone="gmt",
         )
         cached = self._read_cache(cache_key)
         if cached is not None:
@@ -242,6 +245,7 @@ class _NOAAWrapper(CachedAPIWrapper):
                         begin_date=begin_date,
                         end_date=end_date,
                         product="water_level",
+                        time_zone="gmt",
                     )
                     if isinstance(data, dict) and "error" not in data:
                         series[station] = data
@@ -254,7 +258,7 @@ class _NOAAWrapper(CachedAPIWrapper):
                         f"NOAA tide acquisition failed for station {station}"
                     ) from exc
 
-            result = {"stations": stations, "series": series}
+            result = {"stations": stations, "series": series, "time_zone": "UTC"}
             self._write_cache(cache_key, result)
             return result
 

@@ -10,6 +10,10 @@ and CRESCENT_INTEL_GEO_JSON environment variables.
 import importlib.resources
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
+
+import folium
+import pytest
 
 from geo_infer_test.testing import assert_packaged_config_loads
 
@@ -18,6 +22,63 @@ def _dashboard_cls():
     from geo_infer_place.locations.del_norte_county.dashboard import AdvancedDashboard
 
     return AdvancedDashboard
+
+
+def test_dashboard_tide_cache_preserves_the_utc_basis(tmp_path) -> None:
+    rows = [{"t": "2024-01-01 00:00", "v": "0.0"}]
+    dashboard_cls = _dashboard_cls()
+
+    class Harness:
+        output_dir = tmp_path
+        dashboard_data = {}
+        data_integrator = SimpleNamespace(
+            calfire_client=SimpleNamespace(
+                get_active_incidents=lambda: {},
+                get_fire_perimeters=lambda **kwargs: {},
+            ),
+            noaa_client=SimpleNamespace(
+                get_weather_data=lambda: {},
+                get_tide_gauge_data=lambda: {
+                    "time_zone": "UTC",
+                    "stations": ["9419750"],
+                    "series": {"9419750": {"data": rows}},
+                },
+            ),
+            usgs_client=SimpleNamespace(get_earthquakes=lambda: {}),
+        )
+        _persist_json = dashboard_cls._persist_json
+
+    dashboard = Harness()
+    dashboard_cls.fetch_real_time_data(dashboard)
+    dashboard.dashboard_data.clear()
+    dashboard_cls.load_cached_data(dashboard)
+
+    tide = dashboard.dashboard_data["tide_levels"]
+    assert tide["time_zone"] == "UTC"
+    assert tide["series"]["9419750"]["data"] == rows
+    assert tide["latest"] == rows[-1]
+
+
+@pytest.mark.parametrize("time_zone", ["UTC", None])
+def test_dashboard_tide_popup_labels_only_explicit_utc(time_zone) -> None:
+    timestamp = "2024-01-01 00:00"
+    map_view = folium.Map(location=[41.7456, -124.1844])
+    tides = folium.FeatureGroup().add_to(map_view)
+    dashboard = SimpleNamespace(
+        dashboard_data={
+            "tide_levels": {
+                "time_zone": time_zone,
+                "latest": {"t": timestamp, "v": "0.0"},
+            }
+        },
+        layer_groups={"tides": tides},
+    )
+
+    _dashboard_cls()._add_tide_gauge_layer(dashboard, map_view)
+
+    html = map_view.get_root().render()
+    assert f"Time: {timestamp}" in html
+    assert (f"Time: {timestamp} UTC" in html) == (time_zone == "UTC")
 
 
 def _bounds_harness():

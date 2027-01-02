@@ -1,0 +1,224 @@
+"""Measured USGS daily replay, GNN model identity and information boundaries."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+import gzip
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from geo_infer_act.core.gnn_factored_contract import (
+    FactoredGNNArtifact,
+    infer_factored_step,
+)
+from geo_infer_act.runners.gauge_replay import (
+    PATTERNS,
+    SPLIT,
+    START,
+    encode_source,
+    fit_gauges,
+    replay_gauges,
+)
+
+DATA = Path(__file__).resolve().parents[2] / "examples" / "gauges"
+CUT = (SPLIT - START).days
+
+
+@pytest.fixture(scope="module")
+def data():
+    """Read the normalized table without fetching new observations."""
+    return json.loads((DATA / "discharge.json").read_bytes())
+
+
+@pytest.fixture(scope="module")
+def artifact():
+    """Consume the retained export from the independent producer."""
+    return FactoredGNNArtifact.load(DATA / "gauges.geo-infer.json")
+
+
+@pytest.fixture(scope="module")
+def replay(data, artifact):
+    """Run all policies once on the complete holdout."""
+    return replay_gauges(data, artifact)
+
+
+def test_original_usgs_bytes_and_calibration(data, replay):
+    digests = {
+        "11532500": "e79ddd4d5ef7568d13012c0268654d95395c11b397240248068be47250daf59c",
+        "11482500": "96218ec6f9a55acea85eff222bc845e93ed806701209a35cd32a04c311ecf346",
+        "14400000": "5c10cb7f463da739fc1881a8d69c25b4f3830c514f6eded0da8054d90063d2c9",
+    }
+    for site, digest in digests.items():
+        with gzip.open(DATA / f"{site}.json.gz", "rb") as stream:
+            assert hashlib.sha256(stream.read()).hexdigest() == digest
+    source, _ = fit_gauges(data["stations"], data["days"][:CUT])
+    assert encode_source(source) == (DATA / "gauges.gnn.json").read_bytes()
+    assert replay["training"] == {
+        "complete_days": 710,
+        "adjacent_pairs": 701,
+        "excluded_days": 20,
+        "nearest_rank": 533,
+    }
+    assert [s["threshold_cfs"] for s in replay["stations"]] == [3530, 753, 2220]
+    assert [s["h3"] for s in replay["stations"]] == [
+        "88281caaabfffff",
+        "8828035927fffff",
+        "88281c2715fffff",
+    ]
+    assert replay["high_days"] == [128, 139, 127]
+    assert replay["station_days"] == 1098
+
+
+def test_no_flagged_value_in_fit_or_transition_across_gap(data):
+    training = deepcopy(data["days"][:CUT])
+    for day in training:
+        if any(day["estimated"]):
+            day["cfs"] = [1e8, 1e8, 1e8]
+    model, _ = fit_gauges(data["stations"], training)
+    assert encode_source(model) == (DATA / "gauges.gnn.json").read_bytes()
+    with pytest.raises(ValueError, match="reporting date"):
+        fit_gauges(data["stations"], data["days"])
+
+
+def test_replay_matches_exact_joint_filter_and_observation_entropy(replay, artifact):
+    # Independent scalar joint inference retains the query-state coordinate.
+    query = infer_factored_step(
+        artifact, [0], posterior=artifact.to_dict()["initial_joint"]
+    )
+    for day in replay["days"]:
+        site = day["queried"]
+        assert query["selected_action"] == [site]
+        prior = np.array(query["next_prior"]).reshape(8, 3)
+        assert prior[:, site].sum() == pytest.approx(1)
+        p = prior.sum(axis=1) @ PATTERNS
+        np.testing.assert_allclose(p, day["forecast"], atol=1e-12, rtol=0)
+        entropy = -p * np.log(p) - (1 - p) * np.log1p(-p)
+        np.testing.assert_allclose(
+            day["information_gain_nats"], entropy, atol=1e-12, rtol=0
+        )
+        query = infer_factored_step(
+            artifact, [day["actual"][site]], prior=query["next_prior"]
+        )
+
+
+def test_hidden_values_affect_only_scoring_and_queried_values_only_later_forecasts(
+    data, replay, artifact
+):
+    changed = deepcopy(data)
+    first = replay["days"][0]
+    site = first["queried"]
+    hidden = (site + 1) % 3
+    changed["days"][CUT]["cfs"][hidden] = 0 if first["actual"][hidden] else 100000
+    other = replay_gauges(changed, artifact)
+    assert other["scores"]["active"]["brier"] != replay["scores"]["active"]["brier"]
+    for old, new in zip(replay["days"], other["days"], strict=True):
+        assert old["forecast"] == new["forecast"]
+        assert old["queried"] == new["queried"]
+    changed["days"][CUT]["cfs"][site] = 0 if first["actual"][site] else 100000
+    other = replay_gauges(changed, artifact)
+    assert other["days"][0]["forecast"] == first["forecast"]
+    assert other["days"][0]["queried"] == site
+    assert other["days"][1]["forecast"] != replay["days"][1]["forecast"]
+    assert other["artifact_sha256"] == replay["artifact_sha256"]
+
+
+def test_monthly_scores_partition_the_continuous_holdout(replay):
+    """Check the calendar, weighting and daily alignment across the leap day."""
+    monthly = replay["monthly"]
+    assert [m["days"] for m in monthly.values()] == [
+        31,
+        30,
+        31,
+        31,
+        29,
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+    ]
+    for month, result in monthly.items():
+        rows = [d for d in replay["days"] if d["date"].startswith(month)]
+        assert len(rows) == result["days"]
+        errors = [
+            (probability - value) ** 2
+            for day in rows
+            for probability, value in zip(day["forecast"], day["actual"], strict=True)
+        ]
+        assert result["brier"]["active"] == pytest.approx(np.mean(errors))
+    for strategy, score in replay["scores"].items():
+        total = sum(m["days"] * m["brier"][strategy] for m in monthly.values())
+        assert total / 366 == pytest.approx(score["brier"])
+    assert [
+        month
+        for month, m in monthly.items()
+        if m["brier"]["active"] < m["brier"]["rotate"]
+    ] == ["2023-12", "2024-01", "2024-05"]
+
+
+def test_equal_query_budgets_and_rotation_sensitivity(replay):
+    scores = replay["scores"]
+    assert scores["active"]["queries"] == [208, 83, 75]
+    assert scores["rotate"]["queries"] == [122] * 3
+    for name, score in scores.items():
+        assert sum(score["queries"]) == (0 if name == "blind" else 366)
+    assert scores["active"]["brier"] == pytest.approx(0.048811200362123504)
+    assert scores["rotate"]["brier"] == pytest.approx(0.044911350949299024)
+    assert replay["rotation_brier"]["smith-redwood-chetco"] == scores["rotate"]["brier"]
+    assert len(replay["rotation_brier"]) == 6
+    assert (
+        sum(x < scores["active"]["brier"] for x in replay["rotation_brier"].values())
+        == 3
+    )
+
+
+@pytest.mark.parametrize("key", ["date", "estimated", "unit_of_measure", "cfs"])
+def test_reject_shifted_calendar_invalid_discharge_or_unusable_truth(
+    data, artifact, key
+):
+    changed = deepcopy(data)
+    if key == "unit_of_measure":
+        changed["stations"][0][key] = "m3/s"
+    else:
+        changed["days"][CUT][key] = {
+            "date": "2023-10-02",
+            "estimated": [True, False, False],
+            "cfs": [0, True, 9],
+        }[key]
+    with pytest.raises(ValueError):
+        replay_gauges(changed, artifact)
+
+
+def test_reject_relabelled_model_even_with_copied_source_digest(data, artifact):
+    model = artifact.to_dict()
+    model["modalities"][0]["likelihood"].reverse()
+    with pytest.raises(ValueError, match="fitted tables"):
+        replay_gauges(data, FactoredGNNArtifact.from_dict(model))
+
+
+def test_plot_replay_is_create_only(tmp_path, replay):
+    """The study chart renders the whole held-out year without a tile service."""
+    import subprocess
+    import sys
+
+    report = tmp_path / "report.json"
+    report.write_bytes(encode_source(replay))
+    figure = tmp_path / "figure.png"
+    command = [
+        sys.executable,
+        str(DATA.parent / "plot_gauge_replay.py"),
+        str(report),
+        str(figure),
+    ]
+    subprocess.run(command, check=True, timeout=90)
+    original = figure.read_bytes()
+    assert original.startswith(b"\x89PNG\r\n\x1a\n")
+    again = subprocess.run(command, capture_output=True, check=False, timeout=90)
+    assert again.returncode == 1
+    assert figure.read_bytes() == original

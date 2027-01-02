@@ -153,6 +153,7 @@ class AdvancedDashboard:
             if data.get("tide_levels", {}).get("success"):
                 # Extract relevant parts for caching
                 tide_cache = {
+                    "time_zone": data["tide_levels"].get("time_zone"),
                     "observations": data["tide_levels"]
                     .get("series", {})
                     .get("9419750", {})
@@ -207,6 +208,7 @@ class AdvancedDashboard:
                         }
                     },
                     "latest": tid.get("latest"),
+                    "time_zone": tid.get("time_zone"),
                 }
         except Exception as e:
             logger.warning(f"Failed loading cached datasets: {e}")
@@ -426,9 +428,10 @@ class AdvancedDashboard:
         if latest:
             level = latest.get("v", latest.get("water_level"))
             ts = latest.get("t", latest.get("time"))
+            time_label = f"{ts} UTC" if ts and tide.get("time_zone") == "UTC" else ts
             folium.Marker(
                 location=[41.7450, -124.2370],
-                popup=f"<b>Tide Gauge</b><br>Level: {level} m<br>Time: {ts}",
+                popup=f"<b>Tide Gauge</b><br>Level: {level} m<br>Time: {time_label}",
                 icon=folium.Icon(color="blue", icon="tint"),
             ).add_to(self.layer_groups["tides"])
 

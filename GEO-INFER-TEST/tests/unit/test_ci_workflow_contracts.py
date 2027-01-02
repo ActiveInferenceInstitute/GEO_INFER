@@ -814,6 +814,18 @@ def test_paired_interchange_consumers_trigger_and_receipt_custody():
         assert marker in gate_source, marker
 
 
+def test_paired_gauge_replay_uses_separate_runtimes_and_retains_diagnostics():
+    """Exercise the pinned GNN exporter and the actual GEO consumer on both legs."""
+    steps = _load("gnn-interchange.yml")["jobs"]["interchange"]["steps"]
+    script = next(s["run"] for s in steps if "qualify_factored.py" in s.get("run", ""))
+    assert 'cmp receipts/discharge.json "$gauges/discharge.json"' in script
+    assert "gnn/.venv/bin/python gnn/docs/other/geo_infer/qualify_factored.py" in script
+    assert "--step-seconds 86400 --check" in script
+    assert "geo/.venv/bin/python -m geo_infer_act.runners.gauge_replay" in script
+    assert "receipts/discharge.json receipts/gauge-replay.json" in script
+    assert steps[-1]["with"]["path"] == "receipts/"
+
+
 def test_cpu_jobs_explicitly_provision_real_duckdb_spatial_runtime():
     for name in ("validate", "fast-contracts", "test"):
         job = _load("ci.yml")["jobs"][name]

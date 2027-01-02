@@ -38,3 +38,8 @@
 
 # Reproducible packaged agent guidance; inner text is normalized UTF-8/LF.
 /GEO-INFER-API/src/geo_infer_api/agent_skills.json text eol=lf
+
+# USGS snapshots and the UTF-8 inputs hashed by the gauge replay.
+/GEO-INFER-ACT/examples/gauges/*.json.gz -text
+/GEO-INFER-ACT/examples/gauges/*.json text eol=lf
+/GEO-INFER-PLACE/locations/del_norte_county/del_norte_dashboard/tide_levels_20260125_162113.json -text

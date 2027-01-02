@@ -33,6 +33,7 @@
 - `test_cascadia_study.py`
 - `test_cascadia_study_custody.py`
 - `test_cascadia_study_design.py`
+- `test_gauge_replay.py`
 - `test_gnn_model_mismatch.py`
 - `test_h3_example_smoke.py`
 - `test_homeward_app.py`
@@ -42,6 +43,7 @@
 - `test_integration.py`
 - `test_model_matrix.py`
 - `test_model_pair_explorer.py`
+- `test_prepare_gauges.py`
 - `test_space_integration.py`
 - `test_stigmergy.py`
 

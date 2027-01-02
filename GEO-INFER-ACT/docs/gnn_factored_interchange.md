@@ -149,3 +149,12 @@ independent entropy-chain-rule calculation over all 64 future observation pairs.
 Exporter and consumer independently validate the same wire contract in their
 own locked environments. Their validation implementations must remain aligned;
 paired conformance is the compatibility gate.
+
+## Empirical observation replay
+
+The [three-gauge study](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md)
+uses one binary observation modality and a controlled gauge selector. Each
+action chooses which archived measurement to reveal. The river transitions
+are identical under all three actions. The paired CI job compares the
+normalized USGS table byte for byte, reproduces the export with GNN and
+retains the GEO forecasts and queries in `receipts/gauge-replay.json`.

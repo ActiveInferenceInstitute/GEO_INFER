@@ -5,11 +5,14 @@ Examples workspace within `GEO-INFER-ACT`.
 ## Contents
 
 - `cascadia/`
+- `gauges/`
 - `output/`
 - `__init__.py`
 - `ecological_model.py`
 - `h3_active_inference.py`
 - `modern_active_inference.py`
+- `plot_gauge_replay.py`
+- `prepare_gauges.py`
 - `run_all_examples.py`
 - `simple_model.py`
 - `spatial_active_inference_gallery.py`
@@ -21,6 +24,16 @@ Examples workspace within `GEO-INFER-ACT`.
 - `ecological_model.py:main` (function)
 - `h3_active_inference.py:main` (function)
 - `modern_active_inference.py:main` (function)
+- `plot_gauge_replay.py:load_replay` (function)
+- `plot_gauge_replay.py:style_axis` (function)
+- `plot_gauge_replay.py:draw_map` (function)
+- `plot_gauge_replay.py:draw_scores` (function)
+- `plot_gauge_replay.py:draw_timeline` (function)
+- `plot_gauge_replay.py:render` (function)
+- `plot_gauge_replay.py:main` (function)
+- `prepare_gauges.py:Station` (class)
+- `prepare_gauges.py:prepare_gauges` (function)
+- `prepare_gauges.py:main` (function)
 - `run_all_examples.py:main` (function)
 - `simple_model.py:main` (function)
 - `spatial_active_inference_gallery.py:main` (function)

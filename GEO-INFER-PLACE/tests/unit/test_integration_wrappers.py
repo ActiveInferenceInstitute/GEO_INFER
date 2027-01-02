@@ -10,6 +10,7 @@ from geo_infer_place.utils.integration import (
     DelNorteDataIntegrator,
 )
 from geo_infer_place.core.api_clients import CaliforniaAPIManager
+from geo_infer_place.core.module_bridge import PlaceTemporalAnalyzer
 
 
 @pytest.fixture
@@ -101,6 +102,47 @@ class TestNOAAWrapper:
             or "stations" in result
             or isinstance(result, dict)
         )
+
+    def test_tide_request_and_bridge_use_utc_instead_of_legacy_cache(
+        self, monkeypatch, tmp_path
+    ):
+        manager = CaliforniaAPIManager()
+        wrapper = _NOAAWrapper(manager, cache_dir=tmp_path / "tide_cache")
+        stations = ["9419750"]
+        time_range = ("2024-01-01", "2024-01-02")
+        legacy_key = wrapper._cache_key(
+            "get_tide_gauge_data", stations=stations, time_range=time_range
+        )
+        wrapper._write_cache(legacy_key, {"stations": stations, "series": {}})
+        payload = {
+            "metadata": {"id": stations[0], "name": "Crescent City"},
+            "data": [
+                {"t": "2024-01-01 00:12", "v": "2.0"},
+                {"t": "2024-01-01 00:00", "v": "0.0"},
+                {"t": "2024-01-01 00:06", "v": "1.0"},
+                {"t": "2024-01-01 00:18", "v": ""},
+            ],
+        }
+        fetch = MagicMock(return_value=payload)
+        monkeypatch.setattr("geo_infer_place.core.api_clients._fetch_with_retry", fetch)
+
+        result = wrapper.get_tide_gauge_data(stations=stations, time_range=time_range)
+        assert result == {
+            "stations": stations,
+            "series": {stations[0]: payload},
+            "time_zone": "UTC",
+        }
+        assert fetch.call_args.kwargs["params"]["time_zone"] == "gmt"
+        assert (
+            wrapper.get_tide_gauge_data(stations=stations, time_range=time_range)
+            == result
+        )
+        fetch.assert_called_once()
+
+        analyzed = PlaceTemporalAnalyzer().analyze_tide_trends(result)[stations[0]]
+        assert analyzed["n_measurements"] == 3
+        assert analyzed["trend"]["backend"] == "geo_infer_time"
+        assert analyzed["trend"]["trend_values"] == pytest.approx([0.0, 1.0, 2.0])
 
     def test_weather_has_station_key_or_error(self, noaa_wrapper):
         result = noaa_wrapper.get_weather_data(station_id="KCEC")

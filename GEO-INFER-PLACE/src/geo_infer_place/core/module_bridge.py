@@ -385,27 +385,69 @@ class PlaceTemporalAnalyzer:
         Returns:
             Per-station trend analysis results.
         """
+        import pandas as pd
+
         results: dict[str, Any] = {}
+        utc_observations = tide_data.get("time_zone") == "UTC"
         series = tide_data.get("series", {})
         for station_id, station_data in series.items():
-            measurements = station_data.get("measurements", [])
-            if not measurements:
-                measurements = station_data.get("data", {}).get("data", [])
-
-            values = []
-            timestamps = []
-            for m in measurements:
-                wl = m.get("water_level") or m.get("v")
-                if wl is not None:
-                    try:
-                        values.append(float(wl))
-                        timestamps.append(m.get("time") or m.get("t", ""))
-                    except (ValueError, TypeError):
-                        continue
-
-            if not values:
+            if not isinstance(station_data, dict):
                 results[station_id] = {"error": "no_valid_measurements"}
                 continue
+            measurements = station_data.get("measurements")
+            if not measurements:
+                measurements = station_data.get("data")
+                if isinstance(measurements, dict):
+                    measurements = measurements.get("data")
+            if not isinstance(measurements, list):
+                results[station_id] = {"error": "no_valid_measurements"}
+                continue
+
+            observations: list[tuple[pd.Timestamp, float]] = []
+            for m in measurements:
+                if not isinstance(m, dict):
+                    continue
+                level = m.get("water_level")
+                if level is None:
+                    level = m.get("v")
+                timestamp = m.get("time") or m.get("t")
+                if not isinstance(timestamp, (str, datetime)) or isinstance(
+                    level, bool
+                ):
+                    continue
+                try:
+                    value = float(level)
+                    if isinstance(timestamp, str):
+                        if len(timestamp) <= 10:
+                            continue
+                        datetime.fromisoformat(timestamp)
+                    # NOAA's documented GMT response still omits an offset.
+                    stamp = pd.Timestamp(timestamp)
+                    if pd.isna(stamp) or not math.isfinite(value):
+                        continue
+                    if stamp.tzinfo is None:
+                        if not utc_observations:
+                            continue
+                        stamp = stamp.tz_localize(UTC)
+                    observations.append((stamp.tz_convert(UTC), value))
+                except (ValueError, TypeError, OverflowError):
+                    continue
+
+            if not observations:
+                results[station_id] = {"error": "no_valid_measurements"}
+                continue
+            if len(observations) < 2:
+                results[station_id] = {
+                    "error": "insufficient_measurements",
+                    "n_measurements": 1,
+                }
+                continue
+            if len({stamp for stamp, _ in observations}) != len(observations):
+                results[station_id] = {"error": "duplicate_measurement_timestamps"}
+                continue
+            observations.sort(key=lambda observation: observation[0])
+            timestamps = [stamp.isoformat() for stamp, _ in observations]
+            values = [value for _, value in observations]
 
             results[station_id] = {
                 "trend": self.detect_trend(

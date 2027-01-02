@@ -94,7 +94,8 @@ Fetch Cascadia-wide seismicity data from USGS.
 
 #### `get_tide_data(stations: Optional[List[str]] = None, time_range: Optional[tuple] = None) -> Dict[str, Any]`
 
-Fetch tide gauge data from NOAA.
+Fetch tide gauge data from NOAA in UTC. The response retains raw station
+payloads in `series` and records the timestamp basis in `time_zone`.
 
 #### `get_fire_perimeters(bbox: Optional[tuple] = None, start_year: Optional[int] = None) -> Dict[str, Any]`
 
@@ -148,7 +149,10 @@ Temporal trend detection and anomaly analysis. Bridges GEO-INFER-TIME module whe
 
 #### `analyze_tide_trends(tide_data: Dict) -> Dict`
 
-Analyze tide gauge data for sea-level trends.
+Analyze tide gauge data in observation order after sorting by UTC instant.
+Legacy inputs can supply explicit UTC offsets. Naive timestamps require the
+UTC marker from acquisition. Malformed observations are skipped, and stations
+with fewer than two usable observations or duplicate instants return an error.
 
 #### `analyze_seismic_rates(csz_data: Dict) -> Dict`
 
@@ -175,6 +179,8 @@ Manages connections to all California-specific data APIs.
 ### NOAAClient
 
 Client for NOAA weather and tide data. Includes retry logic and response caching.
+Direct `fetch_tide_data` calls default to NOAA local standard time. Pass
+`time_zone="gmt"` for UTC, as the PLACE wrapper does.
 
 ### USGSClient / USGSEarthquakeClient
 

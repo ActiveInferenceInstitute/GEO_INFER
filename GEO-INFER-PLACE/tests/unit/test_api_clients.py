@@ -36,6 +36,12 @@ class TestClientInit:
         assert "tidesandcurrents" in client.base_url or "noaa" in client.base_url
         assert hasattr(client, "weather_url")
 
+    def test_noaa_tide_request_defaults_to_local_standard_time(self, monkeypatch):
+        fetch = MagicMock(return_value={"data": []})
+        monkeypatch.setattr("geo_infer_place.core.api_clients._fetch_with_retry", fetch)
+        NOAAClient().fetch_tide_data("9419750", "20240101", "20240102")
+        assert fetch.call_args.kwargs["params"]["time_zone"] == "lst"
+
     def test_usgs_client(self):
         client = USGSClient()
         assert "usgs" in client.base_url.lower()

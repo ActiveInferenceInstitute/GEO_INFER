@@ -26,6 +26,7 @@
 - `closed_loop.py`
 - `contracts.py`
 - `gallery.py`
+- `gauge_replay.py`
 - `h3.py`
 - `homeward_design.py`
 - `io.py`

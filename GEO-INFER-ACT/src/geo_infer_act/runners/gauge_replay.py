@@ -1,0 +1,277 @@
+"""One daily query across three USGS gauges, evaluated on an unseen water year.
+
+The discrete day index follows USGS reporting dates. A query selects which
+archived threshold bit to condition on. It cannot change the physical dynamics.
+"""
+
+from __future__ import annotations
+
+import argparse
+from datetime import date, timedelta
+import hashlib
+import itertools
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+
+from geo_infer_act.core.gnn_factored_batch import FactoredPolicyEvaluator
+from geo_infer_act.core.gnn_factored_contract import FactoredGNNArtifact
+from geo_infer_act.utils.h3_adapter import get_h3_adapter
+
+SITES = ("USGS-11532500", "USGS-11482500", "USGS-14400000")
+FIXED = ("smith", "redwood", "chetco")
+START = date(2021, 10, 1)
+SPLIT = date(2023, 10, 1)
+STOP = date(2024, 10, 1)
+PATTERNS = np.array(list(itertools.product((0, 1), repeat=3)))
+
+
+def _daily_arrays(days, start, stop):
+    """Keep dates on their original grid, including missing-quality days."""
+    if len(days) != (stop - start).days:
+        raise ValueError("Expected one row per reporting date")
+    for i, row in enumerate(days):
+        if row["date"] != (start + timedelta(days=i)).isoformat():
+            raise ValueError("Expected consecutive reporting dates in order")
+        if len(row["cfs"]) != 3 or any(
+            type(x) not in (float, int) or not math.isfinite(x) or x < 0
+            for x in row["cfs"]
+        ):
+            raise ValueError("Expected three finite nonnegative discharge values")
+        if len(row["estimated"]) != 3 or any(
+            type(flag) is not bool for flag in row["estimated"]
+        ):
+            raise ValueError("Expected three boolean quality flags")
+    return (
+        np.array([row["cfs"] for row in days], dtype=float),
+        np.array([row["estimated"] for row in days], dtype=bool),
+    )
+
+
+def fit_gauges(stations: list[dict], training: list[dict]) -> tuple[dict, dict]:
+    """Build an explicit GNN source using water years 2022 and 2023 only."""
+    if tuple(site["id"] for site in stations) != SITES:
+        raise ValueError("Expected Smith, Redwood, Chetco station order")
+    adapter = get_h3_adapter()
+    cells = []
+    for station in stations:
+        if (
+            station["parameter_code"],
+            station["statistic_id"],
+            station["unit_of_measure"],
+            station["approval_status"],
+        ) != ("00060", "00003", "ft^3/s", "Approved"):
+            raise ValueError("Expected approved USGS daily mean discharge in ft^3/s")
+        lat, lon = station["lat"], station["lon"]
+        if not -90 <= lat <= 90 or not -180 <= lon <= 180:
+            raise ValueError("Invalid station coordinates")
+        cells.append(adapter.latlng_to_cell(lat, lon, 8))
+    if len(set(cells)) != len(SITES):
+        raise ValueError("Each gauge must occupy a distinct H3 cell")
+
+    flow, estimated = _daily_arrays(training, START, SPLIT)
+    valid = ~estimated.any(axis=1)
+    adjacent = valid[1:] & valid[:-1]
+    if not adjacent.any():
+        raise ValueError("No complete adjacent training days")
+    # Nearest-rank quantile. Do not close holes before counting transitions.
+    rank = math.ceil(0.75 * valid.sum())
+    threshold = np.sort(flow[valid], axis=0)[rank - 1]
+    pattern = (flow >= threshold) @ np.array([4, 2, 1])
+    counts = np.ones((8, 8), dtype=int)
+    np.add.at(counts, (pattern[1:][adjacent], pattern[:-1][adjacent]), 1)
+    kernel = counts / counts.sum(axis=0)
+    initial = np.bincount(pattern[valid], minlength=8) / valid.sum()
+
+    # Prior to the first query the sensor coordinate is arbitrary. The next
+    # action deterministically sets it, independently of its previous value.
+    labels = [f"{site}@{cell}" for site, cell in zip(SITES, cells, strict=True)]
+    model = {
+        "model_name": "Northern California and Oregon daily gauge queries",
+        "state_factors": [
+            {"id": "high_flow", "states": ["".join(map(str, row)) for row in PATTERNS]},
+            {"id": "gauge", "states": labels},
+        ],
+        "control_factors": [{"id": "query", "actions": labels}],
+        "modalities": [
+            {
+                "id": "discharge_class",
+                "dependencies": [0, 1],
+                "outcomes": ["below", "high"],
+                "likelihood": [(1 - PATTERNS).tolist(), PATTERNS.tolist()],
+                "preferences": [0, 0],
+            }
+        ],
+        "transitions": [
+            {
+                "dependencies": [0],
+                "control_factor": 0,
+                "probabilities": np.repeat(kernel[:, :, None], 3, axis=2).tolist(),
+            },
+            {
+                "dependencies": [],
+                "control_factor": 0,
+                "probabilities": np.eye(3, dtype=int).tolist(),
+            },
+        ],
+        "initial_joint": np.outer(initial, [1, 0, 0]).ravel().tolist(),
+        "policies": [[[i]] for i in range(3)],
+        "policy_prior": [1 / 3] * 3,
+    }
+    metadata = {
+        "stations": [
+            dict(station, h3=cell, threshold_cfs=float(cutoff))
+            for station, cell, cutoff in zip(stations, cells, threshold, strict=True)
+        ],
+        "training": {
+            "complete_days": int(valid.sum()),
+            "adjacent_pairs": int(adjacent.sum()),
+            "excluded_days": int((~valid).sum()),
+            "nearest_rank": rank,
+        },
+    }
+    return model, metadata
+
+
+def encode_source(model: dict) -> bytes:
+    """Canonical source bytes for the separately installed GNN producer."""
+    return (json.dumps(model, indent=2, allow_nan=False) + "\n").encode()
+
+
+def _check_export(artifact, model):
+    data = artifact.to_dict()
+    digest = hashlib.sha256(encode_source(model)).hexdigest()
+    if (
+        data["provenance"]["source_sha256"] != digest
+        or data["time"]["step_seconds"] != 86400
+    ):
+        raise ValueError("Export does not match training source and daily step")
+    if any(data[key] != value for key, value in model.items()):
+        raise ValueError("Exported model differs from fitted tables")
+
+
+def _simulate(model, evaluator, strategy, n_days, observe, order=(0, 1, 2)):
+    """Forecast and choose before observing. Only the queried bit is accessible."""
+    kernel = np.asarray(model["transitions"][0]["probabilities"])[:, :, 0]
+    q = np.asarray(model["initial_joint"]).reshape(8, 3).sum(axis=1)
+    forecasts, queries, gains = [], [], []
+    for t in range(n_days):
+        predicted = kernel @ q
+        predicted /= predicted.sum()
+        forecasts.append(predicted @ PATTERNS)
+        if strategy == "blind":
+            q = predicted
+            continue
+        if strategy == "active":
+            # The previous gauge does not enter either transition kernel.
+            joint = np.outer(q, [1, 0, 0]).reshape(1, -1)
+            result = evaluator.evaluate(joint)
+            query = result.selected_action[0][0]
+            gains.append(result.information_gain[0].tolist())
+        elif strategy == "rotate":
+            query = order[t % 3]
+        else:
+            query = FIXED.index(strategy)
+        queries.append(query)
+        value = observe(t, query)
+        # Exact Bayes filter for this deterministic report modality.
+        conditioned = predicted * (PATTERNS[:, query] == value)
+        q = conditioned / conditioned.sum()
+    return np.array(forecasts), queries, gains
+
+
+def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
+    """Compare one-query policies on the same pre-observation station-days."""
+    cut = (SPLIT - START).days
+    model, report = fit_gauges(dataset["stations"], dataset["days"][:cut])
+    _check_export(artifact, model)
+    test = dataset["days"][cut:]
+    flow, estimated = _daily_arrays(test, SPLIT, STOP)
+    if estimated.any():
+        raise ValueError("Held-out series contains estimated values")
+    thresholds = [station["threshold_cfs"] for station in report["stations"]]
+    actual = (flow >= thresholds).astype(int)
+    evaluator = FactoredPolicyEvaluator(artifact)
+    # Group scores after forecasting. Never restart the filter at a month boundary.
+    months = np.array([row["date"][:7] for row in test])
+    periods = {
+        month: {"days": int((months == month).sum()), "brier": {}}
+        for month in dict.fromkeys(months.tolist())
+    }
+    scores = {}
+    for strategy in ("active", "rotate", *FIXED, "blind"):
+        forecasts, queries, gains = _simulate(
+            model, evaluator, strategy, len(test), lambda t, site: actual[t, site]
+        )
+        errors = (forecasts - actual) ** 2
+        for month, period in periods.items():
+            period["brier"][strategy] = float(errors[months == month].mean())
+        scores[strategy] = {
+            "brier": float(errors.mean()),
+            "by_station": errors.mean(axis=0).tolist(),
+            "queries": [queries.count(i) for i in range(3)],
+        }
+        if strategy == "active":
+            report["days"] = [
+                {
+                    "date": day["date"],
+                    "queried": queries[i],
+                    "forecast": forecasts[i].tolist(),
+                    "actual": actual[i].tolist(),
+                    "information_gain_nats": gains[i],
+                }
+                for i, day in enumerate(test)
+            ]
+    # Sensitivity only. The headline rotation starts with Smith, then
+    # Redwood and Chetco, regardless of which order scores best.
+    rotations = {}
+    for order in itertools.permutations(range(3)):
+        forecasts, _, _ = _simulate(
+            model,
+            evaluator,
+            "rotate",
+            len(test),
+            lambda t, site: actual[t, site],
+            order,
+        )
+        rotations["-".join(FIXED[i] for i in order)] = float(
+            np.mean((forecasts - actual) ** 2)
+        )
+    report.update(
+        rotation_brier=rotations,
+        scores=scores,
+        monthly=periods,
+        station_days=actual.size,
+        high_days=actual.sum(axis=0).tolist(),
+        artifact_sha256=artifact.digest,
+        source_sha256=artifact.to_dict()["provenance"]["source_sha256"],
+    )
+    return report
+
+
+def main() -> None:
+    """Write a new model source, or replay a separately exported model."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("data", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--artifact", type=Path, help="Replay instead of fitting only")
+    args = parser.parse_args()
+    raw = args.data.read_bytes()
+    dataset = json.loads(raw)
+    if args.artifact:
+        report = replay_gauges(dataset, FactoredGNNArtifact.load(args.artifact))
+        report["data_sha256"] = hashlib.sha256(raw).hexdigest()
+        payload = encode_source(report)
+    else:
+        source, _ = fit_gauges(
+            dataset["stations"], dataset["days"][: (SPLIT - START).days]
+        )
+        payload = encode_source(source)
+    with args.output.open("xb") as stream:
+        stream.write(payload)
+
+
+if __name__ == "__main__":
+    main()

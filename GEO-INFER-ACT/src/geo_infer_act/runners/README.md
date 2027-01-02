@@ -9,6 +9,7 @@ Runners workspace within `GEO-INFER-ACT`.
 - `closed_loop.py`
 - `contracts.py`
 - `gallery.py`
+- `gauge_replay.py`
 - `h3.py`
 - `homeward_design.py`
 - `io.py`
@@ -40,12 +41,12 @@ Runners workspace within `GEO-INFER-ACT`.
 - `contracts.py:normalize_scenario_name` (function)
 - `contracts.py:normalize_scenario_list` (function)
 - `gallery.py:run_spatial_active_inference_gallery` (function)
+- `gauge_replay.py:fit_gauges` (function)
+- `gauge_replay.py:encode_source` (function)
+- `gauge_replay.py:replay_gauges` (function)
+- `gauge_replay.py:main` (function)
 - `h3.py:setup_san_francisco_boundary` (function)
 - `h3.py:h3_cells_for_config` (function)
-- `h3.py:generate_realistic_environmental_observations` (function)
-- `h3.py:observation_dict_to_vector` (function)
-- `h3.py:create_h3_model` (function)
-- `h3.py:run_h3_active_inference` (function)
 
 ## Module Metadata
 

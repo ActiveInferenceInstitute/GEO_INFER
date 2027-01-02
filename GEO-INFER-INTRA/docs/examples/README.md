@@ -9,6 +9,7 @@ Examples workspace within `GEO-INFER-INTRA`.
 - `california_statewide_monitoring.md`
 - `climate_modeling.md`
 - `environmental_monitoring.md`
+- `gauge_replay.md`
 - `urban_analytics.md`
 - `urban_planning.md`
 
