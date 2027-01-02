@@ -216,8 +216,8 @@ class TestFireWeatherIndex:
         assert north_january["hemisphere"] == "north"
         assert south_january["components"] == north_july["components"]
         assert south_january["fwi"] == north_july["fwi"]
-        assert south_january["components"]["ffmc"] == (
-            north_january["components"]["ffmc"]
+        assert (
+            south_january["components"]["ffmc"] == (north_january["components"]["ffmc"])
         )
         assert south_january["components"]["dmc"] != north_january["components"]["dmc"]
         assert south_january["components"]["dc"] != north_january["components"]["dc"]

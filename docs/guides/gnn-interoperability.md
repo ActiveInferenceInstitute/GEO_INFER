@@ -9,6 +9,7 @@ checks observation timing. Start with the contract for your model class.
 | Discrete categorical models or linear Gaussian models | [GNN and GEO-INFER interchange](../../GEO-INFER-ACT/docs/gnn_interchange.md) |
 | Discrete models with separate factors and modalities | [Factored interchange](../../GEO-INFER-ACT/docs/gnn_factored_interchange.md) |
 | H3 closed-loop worked example | [Cascadia river homing](../../GEO-INFER-ACT/docs/cascadia_river_homing.md) |
+| Cascadia variable identifiers and FEP source locations | [Check the model against its companions](../../GEO-INFER-INTRA/docs/integration/companion_releases.md#check-model-annotations-and-formal-references) |
 | Formal notation corresponding to ACT constructs | [FEP_Formal notation bridge and its evidence boundary](../../GEO-INFER-ACT/docs/fep_lean_notation_bridge.md) |
 
 ## Reproduce the paired interchange

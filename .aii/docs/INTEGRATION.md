@@ -31,7 +31,9 @@
 | Repository | Relation | Note |
 | --- | --- | --- |
 | `ActiveInferenceInstitute/InstituteOS` | `referenced-by` | Federated via the InstituteOS .aii manifest. |
-| `ActiveInferenceInstitute/Active_Inference_Ontology` | `references` | Uses Active Inference Ontology terms. |
+| `ActiveInferenceInstitute/Generalized_Notation_Notation` | `references` | Exports categorical, Gaussian and factored models to GEO-INFER-ACT at the reviewed interchange pin. |
+| `ActiveInferenceInstitute/fep_formal` | `references` | Provides notation correspondences for ACT and MATH at the published companion revision. |
+| `ActiveInferenceInstitute/Active_Inference_Ontology` | `references` | Supplies release-v5 vocabulary through the pinned GNN resolver for Cascadia annotations. |
 | `ActiveInferenceInstitute/pymdp` | `depends-on` | Consumes the pymdp active-inference library. |
 
 ## Key artifacts
@@ -44,7 +46,7 @@
 | `AGENTS.md` | `doc` | Agent guidance. |
 | `CITATION.cff` | `citation` | Machine-readable citation metadata. |
 | `tests` | `test` | Test suite. |
-| `manuscript` | `publication` | Manuscript sources and artifacts. |
+| `docs/manuscript` | `publication` | Manuscript sources and artifacts. |
 | `CHANGELOG.md` | `doc` | Changelog. |
 
 ## Portable tasks

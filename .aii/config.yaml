@@ -1,7 +1,7 @@
 # AII sidecar — InstituteOS metadata. Schema: aii_platform.aii_sidecar
 meta:
   sidecar_version: 1.2.1
-  updated: '2026-12-12'
+  updated: '2027-01-01'
 repo:
   name: GEO_INFER
   slug: geo_infer
@@ -17,9 +17,15 @@ ecosystem:
   - repo: ActiveInferenceInstitute/InstituteOS
     relation: referenced-by
     note: Federated via the InstituteOS .aii manifest.
+  - repo: ActiveInferenceInstitute/Generalized_Notation_Notation
+    relation: references
+    note: Exports categorical, Gaussian and factored models to GEO-INFER-ACT at the reviewed interchange pin.
+  - repo: ActiveInferenceInstitute/fep_formal
+    relation: references
+    note: Provides notation correspondences for ACT and MATH at the published companion revision.
   - repo: ActiveInferenceInstitute/Active_Inference_Ontology
     relation: references
-    note: Uses Active Inference Ontology terms.
+    note: Supplies release-v5 vocabulary through the pinned GNN resolver for Cascadia annotations.
   - repo: ActiveInferenceInstitute/pymdp
     relation: depends-on
     note: Consumes the pymdp active-inference library.

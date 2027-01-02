@@ -162,6 +162,12 @@ class GnnPinFreshnessTests(unittest.TestCase):
         self.write(
             self.geo, ".github/companion-releases.json", json.dumps(self.manifest)
         )
+        with self.assertRaisesRegex(ValueError, "historical revisions keys"):
+            validate_gnn_pin_freshness(self.geo, self.gnn, pin=self.pin(self.second))
+        self.manifest["schema"] = "geo-infer-companion-releases/v3"
+        self.write(
+            self.geo, ".github/companion-releases.json", json.dumps(self.manifest)
+        )
         with self.assertRaisesRegex(ValueError, "unknown companion manifest schema"):
             validate_gnn_pin_freshness(self.geo, self.gnn, pin=self.pin(self.second))
         self.manifest["schema"] = "geo-infer-companion-releases/v1"

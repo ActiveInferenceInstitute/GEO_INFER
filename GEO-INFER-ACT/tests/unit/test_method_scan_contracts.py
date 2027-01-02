@@ -134,6 +134,36 @@ def test_domain_factored_posterior_policy_and_next_prior_match_enumeration(
     assert reset.action == result.action
 
 
+@pytest.mark.parametrize(
+    "factors",
+    [
+        [[-1.0, 0.0, 0.0], [-1.0, 0.0, 0.0]],
+        [[0.8, 0.8, 0.0], [0.625, 0.0, 0.0]],
+    ],
+)
+def test_factored_runtime_rejects_invalid_factors_even_when_joint_is_valid(factors):
+    generative = ClimateModel().generative_model
+    generative.parameters["D"] = factors
+
+    with pytest.raises(
+        ValueError, match="D factor 0 must be a normalized probability vector"
+    ):
+        build_runtime_artifact(generative)
+
+
+@pytest.mark.parametrize("habit_prior", [None, []])
+def test_factored_runtime_rejects_empty_policy_list(habit_prior):
+    generative = ClimateModel().generative_model
+    generative.parameters["policies"] = []
+    if habit_prior is None:
+        generative.parameters.pop("E", None)
+    else:
+        generative.parameters["E"] = habit_prior
+
+    with pytest.raises(ValueError, match="policies must be a nonempty list"):
+        build_runtime_artifact(generative)
+
+
 def test_correlated_joint_prior_survives_filtering_and_input_ownership():
     initial = np.array([0.4, 0.1, 0, 0.1, 0.3, 0, 0, 0, 0.1])
     model = ClimateModel(

@@ -169,13 +169,14 @@ class TimeSeries:
         )
 
     def get_statistics(self) -> dict[str, Any]:
-        """
-        Get statistical summary of the time series.
+        """Return time-series metadata and statistics for nonreserved columns.
 
-        Returns:
-            Dictionary of statistics
+        The metadata keys are `count`, `start_time`, `end_time`,
+        `duration_days`, and `frequency`. Use `get_column_statistics()`
+        to retrieve statistics for every column, including names that match
+        those keys.
         """
-        stats = {
+        stats: dict[str, Any] = {
             "count": len(self.data),
             "start_time": self.start_time.isoformat(),
             "end_time": self.end_time.isoformat(),
@@ -183,17 +184,23 @@ class TimeSeries:
             "frequency": self.frequency,
         }
 
-        # Add column-specific statistics
-        for col in self.data.columns:
-            stats[col] = {
-                "mean": float(self.data[col].mean()),
-                "std": float(self.data[col].std()),
-                "min": float(self.data[col].min()),
-                "max": float(self.data[col].max()),
-                "missing_count": int(self.data[col].isna().sum()),
-            }
-
+        for label, column_stats in self.get_column_statistics().items():
+            if label not in stats:
+                stats[label] = column_stats
         return stats
+
+    def get_column_statistics(self) -> dict[Any, dict[str, float | int]]:
+        """Return statistics for each value column using its original label."""
+        return {
+            label: {
+                "mean": float(column.mean()),
+                "std": float(column.std()),
+                "min": float(column.min()),
+                "max": float(column.max()),
+                "missing_count": int(column.isna().sum()),
+            }
+            for label, column in self.data.items()
+        }
 
     def to_dataframe(self) -> pd.DataFrame:
         """

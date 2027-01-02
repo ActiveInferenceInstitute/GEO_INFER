@@ -17,6 +17,7 @@ from scipy.special import xlogy
 from geo_infer_act.core.gnn_factored_contract import (
     FactoredGNNArtifact,
     MAX_POLICY_WORK,
+    _normalized_columns,
 )
 
 FloatArray = NDArray[np.float64]
@@ -63,11 +64,11 @@ class FactoredPolicyEvaluator:
             )
         )
         a = [
-            np.asarray(modality["likelihood"], dtype=np.float64)
+            _normalized_columns(modality["likelihood"])
             for modality in data["modalities"]
         ]
         b = [
-            np.asarray(transition["probabilities"], dtype=np.float64)
+            _normalized_columns(transition["probabilities"])
             for transition in data["transitions"]
         ]
         emissions = np.ones((len(outcomes), len(states)))
@@ -146,6 +147,8 @@ class FactoredPolicyEvaluator:
             raise ValueError(
                 "Batch policy evaluation exceeds the bounded work contract"
             )
+        posteriors = np.asarray(posteriors, dtype=np.float64)
+        posteriors = posteriors / posteriors.sum(axis=1, keepdims=True)
         costs = np.empty((count, len(self._actions)))
         information = np.empty_like(costs)
         preference_costs = np.empty_like(costs)
@@ -167,7 +170,18 @@ class FactoredPolicyEvaluator:
                 supported = self._policy_prior > 0
                 scores = -costs[:, supported] + np.log(self._policy_prior[supported])
                 maximum = np.max(scores, axis=1, keepdims=True)
-                weights = np.exp(scores - maximum)
+                if not np.all(np.isfinite(scores)):
+                    raise ValueError(
+                        "Supported policy scores exceed finite numeric range"
+                    )
+                # As in infer_factored_step, -inf from shifting two finite
+                # extremes is zero posterior mass. Keep cost arithmetic strict.
+                with np.errstate(over="ignore"):
+                    shifted = scores - maximum
+                with np.errstate(under="ignore"):
+                    weights = np.exp(
+                        shifted, out=np.zeros_like(shifted), where=shifted >= -745
+                    )
                 probabilities = np.zeros_like(costs)
                 probabilities[:, supported] = weights / weights.sum(
                     axis=1, keepdims=True

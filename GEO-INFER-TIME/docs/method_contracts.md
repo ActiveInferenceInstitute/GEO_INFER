@@ -14,6 +14,12 @@ Value columns must be unique. Missing values remain allowed in the data model:
 while a measured zero remains zero. `slice` and store query bounds use the same
 UTC rules, including rejecting reversed bounds. Empty slices remain empty data.
 
+`TimeSeries.get_statistics()` returns the row count and time-axis metadata
+(`count`, `start_time`, `end_time`, `duration_days`, and `frequency`) alongside
+summaries for columns with other labels. To retrieve summaries for every column
+using its original label, including a column named `count`, call
+`TimeSeries.get_column_statistics()`.
+
 `TimeSeriesReader`, `TimeSeriesWriter`, `read_timeseries`, and `write_timeseries`
 support CSV, JSON, and Parquet. Metadata sidecars round-trip nested metadata and
 spatial context; explicit caller metadata overrides the corresponding sidecar

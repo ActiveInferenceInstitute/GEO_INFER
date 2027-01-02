@@ -1,6 +1,6 @@
-# GEO-INFER 0.4.0 companion compatibility
+# GEO-INFER companion compatibility
 
-The release identities in `.github/companion-releases.json` connect published
+The original release identities below connect published
 [GEO-INFER 0.4.0](https://github.com/ActiveInferenceInstitute/GEO_INFER/releases/tag/v0.4.0)
 to published GNN 5.0.1 and FEP_Formal 2.1.0. GEO's released source is
 `71ce1f77418c6f8c6edc8f83c7682c8eab207e01`, tree
@@ -31,6 +31,65 @@ public metadata, downloaded source bytes, separate distribution assets and
 manuscript publication remains a separate release procedure. The offline
 identity check performs no network requests or DOI resolution.
 
+## Current Git identities
+
+The original tag objects above are historical. On 2027-01-01 the public
+repositories advertised different objects with the same source trees.
+The v2 manifest pins the following exact current identities and keeps the
+three original commit IDs in `historical_revisions`.
+
+| Source | Current commit | Current annotated tag object |
+| --- | --- | --- |
+| GNN v5.0.1 | `74c7c537a2ca92cddfaa71dd2e1241541b116bcf` | `5c825dcc3d738f28587a5f18ec5a62a5684fd88e` |
+| FEP_Formal v2.1.0 | `11137e715795814c9db833af46a1a301457a52ea` | `e5af790522ae855214df67cf1774655a6bc4e5a4` |
+| GEO baseline | `b56cb12b3cfbaca3561089244afc8828f6d88c21` | No tag required |
+
+The source check reads all six commit objects, requires identical Git tree
+IDs within each pair, verifies the current tags and checks ancestry against
+the current GEO baseline. It still checks GNN's embedded pins against the
+historical commits. These comparisons establish identical tracked content.
+They cannot establish the cause of a history change, authenticate a tag
+or transfer a DOI or proof receipt to a different commit.
+
+## Check model annotations and formal references
+
+Start with the [Smith River model](../../../GEO-INFER-ACT/examples/cascadia/data/smith_river_homing.gnn.md).
+Its `ActInfOntologyAnnotation` section connects each variable to a GNN label.
+Keep three different questions separate when using the model.
+
+| Question | Owner and input | What to inspect |
+| --- | --- | --- |
+| What is computed? | GNN exports the declared axes and probabilities. ACT consumes the [categorical, Gaussian](../../../GEO-INFER-ACT/docs/gnn_interchange.md) or [factored](../../../GEO-INFER-ACT/docs/gnn_factored_interchange.md) contract. | Run the [paired gate](../../../GEO-INFER-TEST/docs/gate.md#gnn-companion-conformance) for numerical replay on its four fixtures. Cascadia has its own [workflow](../../../GEO-INFER-ACT/docs/cascadia_workflow.md). |
+| Which variables have vocabulary identifiers? | The GNN checkout selected by GEO ships a digest-bound copy of the Active Inference Ontology release-v5 vocabulary. | `ontology.json` compares Cascadia to ACT's renderer defaults, then records each declared label, resolution status and identifier. |
+| Where is the related mathematics implemented? | FEP_Formal 2.1.0 owns the notation map and theorem names. GEO owns the referenced Python declarations in ACT and MATH. | `notation.json` locates each named class or function at the recorded GEO revision without importing scientific modules. A line match establishes source correspondence only. |
+
+For example, `B=TransitionMatrix` resolves to `term-transition`. The axis
+order still comes from the interchange contract. At GNN `v2026.12.12` the
+bundled ontology revision `ad808b12` resolves B, G, s, o, u and t. A, C, D,
+E, s_prime and π are declared but unresolved and retain null identifiers.
+A later ontology vocabulary can change this result only after adoption by
+the paired GNN revision. Do not substitute a sibling's latest vocabulary
+during replay. The check rejects missing or duplicate annotations, unknown
+labels and IDs that disagree with the named ontology term.
+
+Run from a clean GEO root after installing the paired environments. Use the
+GNN interpreter for the shared parser and resolver, and the GEO interpreter
+with PyYAML for the published FEP map. Replace the paths with clean checkouts
+at the **interchange** GNN and **published** FEP revisions respectively.
+
+```bash
+gnn=/absolute/path/to/paired/Generalized_Notation_Notation
+fep=/absolute/path/to/published/fep_formal
+PYTHONPATH=GEO-INFER-TEST/src "$gnn/.venv/bin/python" -B -m geo_infer_test.companion_links --gnn-root "$gnn"
+PYTHONPATH=GEO-INFER-TEST/src .venv/bin/python -B -m geo_infer_test.companion_links --fep-root "$fep"
+```
+
+Both commands print JSON after checking clean source identities before and
+after inspection. In CI, download `ontology.json` from paired interchange
+and `notation.json` from the companion identity job. If a symbol moves,
+review the corresponding FEP row before advancing the published manifest.
+A new theorem or a new proof receipt still requires independent FEP review.
+
 ## Direction of the pins
 
 The manifest records the published release identities above: GEO 0.4.0 was
@@ -38,7 +97,7 @@ released with GNN 5.0.1 and FEP_Formal 2.1.0, and that GNN release's own
 `.github/fep-lean-pair.json` selects the exact FEP_Formal source above. GNN
 5.0.1's own GEO pin remains the accepted historical GEO commit
 `21b65a26dd15288d6e578baef86a8bcfd6a7b5db`. A new GEO candidate must retain
-that commit as an ancestor and obtain its own paired interchange evidence.
+the corresponding current baseline as an ancestor and obtain its own paired interchange evidence.
 GNN's already published tag does not pin a later GEO release.
 
 GEO's `.github/gnn-pair.json` is the current interchange pin and its only home.
@@ -70,8 +129,18 @@ equivalence.
 ## Run the offline identity check
 
 Use three clean, separate local checkouts. The companion checkouts must be at
-the exact released commits and contain their actual annotated tag objects;
+the current tagged commits listed above and contain their annotated tag objects;
 the GEO checkout must contain the committed manifest and current pin.
+Before going offline, make the original source commits available in the
+respective clones. If the objects are missing, the check fails. The following
+fetches leave branches and tags unchanged.
+
+```bash
+git -C /absolute/path/to/GEO_INFER fetch --no-tags --filter=blob:none origin 21b65a26dd15288d6e578baef86a8bcfd6a7b5db
+git -C /absolute/path/to/Generalized_Notation_Notation fetch --no-tags --filter=blob:none origin e54813b4197df36f7ae0054d5e79f3ad2d5db0ff
+git -C /absolute/path/to/fep_formal fetch --no-tags --filter=blob:none origin 96bf714d91c088e79b9dea54af0f9151f70de64f
+```
+
 No scientific dependencies, environment synchronization or native proof build
 is needed for this stdlib-only command on Python 3.11 or newer:
 
