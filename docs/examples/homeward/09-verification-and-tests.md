@@ -96,7 +96,7 @@ The one-command check runs seven stages. Each prints one `PASS` or `FAIL` line.
 | `preflight` | Python is 3.11 or newer, the required third-party packages are discoverable, `inferactively-pymdp` is exactly 1.0.5, the retained archive is readable and the output directory is writable; a failure names the install command |
 | `homing` | the example completes from the committed fixtures with process seed 7 |
 | `reference_events` | the fish enters Rowdy Creek at step 23 and reaches home at step 26, the lower bound is 13, the light cone has no violation, the identity gap is below 1e-5 and the fixtures are fresh |
-| `gnn_provenance` | the committed export record names the pinned revision and came from a clean GNN checkout |
+| `gnn_provenance` | the export record names the pinned revision, records a clean checkout and matches the run’s source and canonical artifact digests |
 | `figures` | the six PNGs and the GIF exist and are non-empty; the optional MP4 needs working H.264 encoding in `ffmpeg` |
 | `retained_study` | `validate_study` verifies manifest hashes of the extracted files for the retained 2026-10-12 edition and rechecks the grid and summaries |
 | `dashboard` | the dashboard is written from the run directory and completed stage records, and all applicable run checks pass |
@@ -222,7 +222,7 @@ The order for a model change is: change the model and its tests, refresh the fix
 
 - It does not show that any rule is true of salmon. The habitat, odor, movement and preference tables are declared assumptions.
 - It does not show float32 behavior beyond the identity gap and the cross-check on each step. The Lean slice makes no claim about pymdp's float32 arithmetic.
-- It does not authenticate the GNN source or exporter; the pin compares a revision and a clean flag.
+- The pin check compares a revision, a clean flag and two model digests. It cannot authenticate the GNN source or exporter.
 - Digest checks show that files are unchanged since the manifest was written, not that the manifest is right.
 - The numerical policy check uses a tolerance for the recorded backend. The worked example on [How active inference is used](06-active-inference-in-homeward.md) checks it for one step.
 - `validate_study` is read-only and does not replay. It gives custody and summary consistency, and no native claim.

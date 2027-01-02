@@ -13,13 +13,16 @@ import itertools
 import json
 import math
 from pathlib import Path
+import re
+import sys
 
 import numpy as np
 
 from geo_infer_act.core.gnn_factored_batch import FactoredPolicyEvaluator
-from geo_infer_act.core.gnn_factored_contract import FactoredGNNArtifact
+from geo_infer_act.core.gnn_factored_contract import FactoredGNNArtifact, _unique_object
 from geo_infer_act.utils.h3_adapter import get_h3_adapter
 
+MAX_DATA_BYTES = 1_048_576
 SITES = ("USGS-11532500", "USGS-11482500", "USGS-14400000")
 FIXED = ("smith", "redwood", "chetco")
 START = date(2021, 10, 1)
@@ -28,20 +31,31 @@ STOP = date(2024, 10, 1)
 PATTERNS = np.array(list(itertools.product((0, 1), repeat=3)))
 
 
+def _finite_number(value):
+    # Large JSON integers can overflow when NumPy converts the series to float.
+    return type(value) in (int, float) and abs(value) <= sys.float_info.max
+
+
 def _daily_arrays(days, start, stop):
     """Keep dates on their original grid, including missing-quality days."""
-    if len(days) != (stop - start).days:
+    if not isinstance(days, list) or len(days) != (stop - start).days:
         raise ValueError("Expected one row per reporting date")
     for i, row in enumerate(days):
-        if row["date"] != (start + timedelta(days=i)).isoformat():
+        if (
+            not isinstance(row, dict)
+            or row.get("date") != (start + timedelta(days=i)).isoformat()
+        ):
             raise ValueError("Expected consecutive reporting dates in order")
-        if len(row["cfs"]) != 3 or any(
-            type(x) not in (float, int) or not math.isfinite(x) or x < 0
-            for x in row["cfs"]
+        if (
+            not isinstance(row.get("cfs"), list)
+            or len(row["cfs"]) != 3
+            or any(not _finite_number(x) or x < 0 for x in row["cfs"])
         ):
             raise ValueError("Expected three finite nonnegative discharge values")
-        if len(row["estimated"]) != 3 or any(
-            type(flag) is not bool for flag in row["estimated"]
+        if (
+            not isinstance(row.get("estimated"), list)
+            or len(row["estimated"]) != 3
+            or any(type(flag) is not bool for flag in row["estimated"])
         ):
             raise ValueError("Expected three boolean quality flags")
     return (
@@ -52,20 +66,29 @@ def _daily_arrays(days, start, stop):
 
 def fit_gauges(stations: list[dict], training: list[dict]) -> tuple[dict, dict]:
     """Build an explicit GNN source using water years 2022 and 2023 only."""
-    if tuple(site["id"] for site in stations) != SITES:
+    if (
+        not isinstance(stations, list)
+        or not all(isinstance(site, dict) for site in stations)
+        or tuple(site.get("id") for site in stations) != SITES
+    ):
         raise ValueError("Expected Smith, Redwood, Chetco station order")
     adapter = get_h3_adapter()
     cells = []
     for station in stations:
         if (
-            station["parameter_code"],
-            station["statistic_id"],
-            station["unit_of_measure"],
-            station["approval_status"],
+            station.get("parameter_code"),
+            station.get("statistic_id"),
+            station.get("unit_of_measure"),
+            station.get("approval_status"),
         ) != ("00060", "00003", "ft^3/s", "Approved"):
             raise ValueError("Expected approved USGS daily mean discharge in ft^3/s")
-        lat, lon = station["lat"], station["lon"]
-        if not -90 <= lat <= 90 or not -180 <= lon <= 180:
+        lat, lon = station.get("lat"), station.get("lon")
+        if (
+            not _finite_number(lat)
+            or not _finite_number(lon)
+            or not -90 <= lat <= 90
+            or not -180 <= lon <= 180
+        ):
             raise ValueError("Invalid station coordinates")
         cells.append(adapter.latlng_to_cell(lat, lon, 8))
     if len(set(cells)) != len(SITES):
@@ -235,6 +258,12 @@ def _paired_sensitivity(days: list[dict]) -> dict:
     return comparisons
 
 
+def _dataset_rows(dataset):
+    if not isinstance(dataset, dict) or not isinstance(dataset.get("days"), list):
+        raise ValueError("Expected a gauge dataset with a daily series")
+    return dataset.get("stations"), dataset["days"]
+
+
 def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
     """Compare policies and retain each pre-observation forecast alongside its date.
 
@@ -243,9 +272,10 @@ def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
     None. The headline rotation appears in baselines only.
     """
     cut = (SPLIT - START).days
-    model, report = fit_gauges(dataset["stations"], dataset["days"][:cut])
+    stations, days = _dataset_rows(dataset)
+    model, report = fit_gauges(stations, days[:cut])
     _check_export(artifact, model)
-    test = dataset["days"][cut:]
+    test = days[cut:]
     flow, estimated = _daily_arrays(test, SPLIT, STOP)
     if estimated.any():
         raise ValueError("Held-out series contains estimated values")
@@ -324,26 +354,61 @@ def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
     return report
 
 
-def main() -> None:
+def _finite_float(token: str) -> float:
+    number = float(token)
+    if not math.isfinite(number):
+        raise ValueError("Nonfinite number in gauge dataset")
+    return number
+
+
+def _read_dataset(path: Path, expected: str | None) -> tuple[dict, str]:
+    """Bind the full observation table, including the held-out year, to one read."""
+    if expected is not None and not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise ValueError(
+            "Expected 64 lowercase hexadecimal digits for --expect-data-sha256"
+        )
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_DATA_BYTES + 1)
+    if len(raw) > MAX_DATA_BYTES:
+        raise ValueError("Gauge dataset exceeds one MiB")
+    digest = hashlib.sha256(raw).hexdigest()
+    if expected is not None and digest != expected:
+        raise ValueError(f"Gauge dataset SHA-256 mismatch (received {digest})")
+    dataset = json.loads(
+        raw.decode("utf-8"),
+        object_pairs_hook=_unique_object,
+        parse_constant=_finite_float,
+        parse_float=_finite_float,
+    )
+    return dataset, digest
+
+
+def main(argv: list[str] | None = None) -> None:
     """Write a new model source, or replay a separately exported model."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("data", type=Path)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("data", type=Path, help="Normalized USGS daily discharge JSON")
+    parser.add_argument("output", type=Path, help="New source or replay file")
     parser.add_argument("--artifact", type=Path, help="Replay instead of fitting only")
-    args = parser.parse_args()
-    raw = args.data.read_bytes()
-    dataset = json.loads(raw)
-    if args.artifact:
-        report = replay_gauges(dataset, FactoredGNNArtifact.load(args.artifact))
-        report["data_sha256"] = hashlib.sha256(raw).hexdigest()
-        payload = encode_source(report)
-    else:
-        source, _ = fit_gauges(
-            dataset["stations"], dataset["days"][: (SPLIT - START).days]
-        )
-        payload = encode_source(source)
-    with args.output.open("xb") as stream:
-        stream.write(payload)
+    parser.add_argument(
+        "--expect-data-sha256",
+        metavar="HEX",
+        help="Require this SHA-256 of the complete normalized input before fitting or replay",
+    )
+    args = parser.parse_args(argv)
+    try:
+        dataset, digest = _read_dataset(args.data, args.expect_data_sha256)
+        if args.artifact:
+            report = replay_gauges(dataset, FactoredGNNArtifact.load(args.artifact))
+            report["data_sha256"] = digest
+            payload = encode_source(report)
+        else:
+            stations, days = _dataset_rows(dataset)
+            source, _ = fit_gauges(stations, days[: (SPLIT - START).days])
+            payload = encode_source(source)
+        with args.output.open("xb") as stream:
+            stream.write(payload)
+    except (OSError, ValueError, OverflowError, RecursionError) as exc:
+        parser.exit(1, f"{parser.prog}: {exc}\n")
 
 
 if __name__ == "__main__":

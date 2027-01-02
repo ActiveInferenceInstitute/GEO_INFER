@@ -247,6 +247,12 @@ training 75th percentile defines high flow, including equality. Transition
 counts use only adjacent complete training dates, with a pseudocount for
 each possible successor.
 
+We check the normalized observation table separately from the fitted
+model. Changes to held-out readings can alter the forecasts and scores
+while leaving the training artifact unchanged. The replay records the
+SHA-256 digest of the full table. Before plotting, we recompute all six
+headline Brier scores from the saved daily forecasts and outcomes.
+
 A factored GNN model represents the joint binary flow pattern and the gauge
 selector. The selector determines which bit the single report modality
 returns. It leaves the fitted flow transition unchanged. H3 indexes the

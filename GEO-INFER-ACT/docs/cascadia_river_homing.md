@@ -128,7 +128,9 @@ How the example enforces the pin:
   export record; `matches`; and `problems`, one sentence per reason `matches`
   is false. `matches` is true only when the pin file reads cleanly, the export
   record carries a 40-character lowercase `gnn_revision` equal to the pinned
-  revision, and the record states `gnn_dirty: false`. The tag is a review
+  revision, and the record states `gnn_dirty: false`. The source and canonical
+  artifact SHA-256 digests must also match those computed for the run.
+  The tag is a review
   label: a tag difference alone is not a problem. `gnn_export` in the manifest
   is the export record the run used: the committed one, or the fresh export
   when `--gnn-repo` is given. It is `null` when the committed file is absent,
@@ -184,7 +186,7 @@ problems:
 | `preflight` | Python is 3.11 or newer, the required third-party packages are discoverable, `inferactively-pymdp` is exactly 1.0.5, the retained archive is readable and the output directory is writable. A failure names the install command. |
 | `homing` | `cascadia_homing.run` completes from the committed fixtures with process seed 7 |
 | `reference_events` | The fish enters Rowdy Creek at step 23 and reaches home at step 26, the proven lower bound is 13 steps, the prior light cone has no violation, the pymdp identity gap is below 1e-5 and the fixtures are fresh |
-| `gnn_provenance` | The committed export record names the revision in `.github/gnn-pair.json` and came from a clean GNN checkout (`gnn_pin.matches`) |
+| `gnn_provenance` | The committed export record names the revision in `.github/gnn-pair.json` and records a clean GNN checkout and matching source and artifact digests (`gnn_pin.matches`) |
 | `figures` | The context map, typed network, belief snapshots, free-energy trace, EFE decomposition, light cone and belief GIF exist and are non-empty. The MP4 is optional and uses H.264 encoding in `ffmpeg`. Skipped with `--no-figures`. |
 | `retained_study` | `validate_study` verifies the manifest hashes of files extracted from the retained 2026-10-12 archive and rechecks the ordered grid and summaries |
 | `dashboard` | The builder writes `OUTPUT/dashboard.html` from `OUTPUT/homing` and the completed stage records, and all applicable run checks pass |
@@ -459,8 +461,7 @@ transition literal. The fep_lean checks are the slice's
 - The Lean theorems are about the exported finite model. They prove nothing
   about pymdp's float32 arithmetic, about H3 geometry beyond the recorded
   adjacency table, or about real fish.
-- The GNN pin check compares a revision and a clean flag recorded in a JSON
-  file. It does not authenticate the GNN source or exporter, and a run that
+- The GNN check compares the recorded revision, clean flag and model digests. It does not authenticate the GNN source or exporter, and a run that
   passes it is not evidence about the model.
 - The dashboard reads and re-derives what the saved run files contain. It does
   not rerun the model and does not check the Lean proof; see

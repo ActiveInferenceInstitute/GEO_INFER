@@ -183,7 +183,10 @@ that cannot be compared is shown as not compared and is not counted.
 | `summary_consistency` | Recorded outcomes and diagnostic maxima agree with the trace and manifest. |
 | `model_shapes` | The matrix shapes declared in the GNN source agree with the run |
 
-The pin comparison uses the recorded revision and clean flag. Read the
+The pin comparison uses the recorded revision and clean flag. The export
+record and manifest must also agree on both SHA-256 digests, one for the
+GNN source and one for the canonical artifact. Missing digests cannot
+establish a match. Read the
 scientific checks separately from stage and delivery status. The reference
 page includes stages already completed when its JSON was prepared. The
 dashboard stage is recorded afterward in `local_check.json`. A later rebuild

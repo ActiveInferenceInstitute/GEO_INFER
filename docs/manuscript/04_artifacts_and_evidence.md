@@ -200,12 +200,18 @@ rotation. Each window excludes the same dates from both scores. The
 windows overlap, so the counts describe sensitivity within one year.
 {#tbl:gauge_sensitivity}
 
-Location also mattered. When scoring all three gauges, active querying
+The average obscured a reversal at Redwood Creek. Across its 366 daily
+forecasts, active querying scored 0.00768 lower than the rotation.
+At Smith and Chetco it scored 0.00810 and 0.01128 higher, respectively.
+Each of the three stations contributed equally to the overall score.
+
+Station choice also affected comparisons with fixed policies.
+When scoring all three gauges, active querying
 beat the fixed Chetco policy by 0.00560. When scoring only Smith and
 Chetco, the fixed Chetco policy won by 0.00992. The comparison measures
 the influence of Redwood Creek on the score. A station outage would
 also change what the observer could learn.
-[Study guide, daily inputs and sensitivity analysis](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/93e64d4d48efccd9853128aa60b1960e095a5440/GEO-INFER-INTRA/docs/examples/gauge_replay.md)
+[Study guide, daily inputs and sensitivity analysis](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/fd4cab561a14078c629b97e42b8a7ea945996a53/GEO-INFER-INTRA/docs/examples/gauge_replay.md)
 
 The pinned GNN exporter independently checks the retained model artifact.
 This checks the preserved dimensions, axis order, and numerical tables

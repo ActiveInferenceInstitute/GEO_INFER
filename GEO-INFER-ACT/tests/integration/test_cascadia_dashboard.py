@@ -471,6 +471,23 @@ def test_provenance_comes_from_the_run_manifest(page: str, run_dir: Path) -> Non
     assert "://" not in json.dumps(provenance["flowlines"])
 
 
+@pytest.mark.parametrize(
+    ("record_key", "run_key"),
+    [
+        ("source_sha256", "gnn_source_sha256"),
+        ("artifact_canonical_sha256", "artifact_canonical_sha256"),
+    ],
+)
+def test_pin_match_requires_real_digests(dashboard, run_dir, record_key, run_key):
+    manifest = json.loads((run_dir / "run_manifest.json").read_bytes())
+    assert dashboard.gnn_identity(manifest)["state"] == "match"
+    export = manifest["gnn_export"]
+    del manifest[run_key], export[record_key]
+    assert dashboard.gnn_identity(manifest)["state"] == "differs"
+    manifest[run_key] = export[record_key] = "invalid"
+    assert dashboard.gnn_identity(manifest)["state"] == "differs"
+
+
 def test_pin_verdict_follows_the_manifest_not_the_repository(
     dashboard: Any, run_dir: Path, tmp_path: Path
 ) -> None:

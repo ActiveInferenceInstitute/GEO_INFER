@@ -288,10 +288,9 @@ def gnn_provenance_problems(
 ) -> list[str]:
     """Why a GNN export record does not match the repository's GNN pin.
 
-    The ``gnn_provenance`` stage calls this with the committed export record.
-    It delegates to ``cascadia_homing.gnn_pin_problems`` (imported here, after
-    preflight) so there is one definition of "matches the pin". ``pin_path``
-    defaults to ``.github/gnn-pair.json`` under the repository root.
+    This standalone check compares revision and cleanliness. The staged
+    run uses its manifest verdict, which also compares the model digests.
+    ``pin_path`` defaults to ``.github/gnn-pair.json`` under the repository root.
     """
     import cascadia_homing
 
@@ -527,7 +526,7 @@ def _run_stages(output: Path, report: dict[str, Any], *, figures: bool) -> None:
         return reference_event_problems(manifest["summary"], manifest["fixtures_fresh"])
 
     def gnn_provenance() -> list[str]:
-        return gnn_provenance_problems(state["manifest"].get("gnn_export"))
+        return list(state["manifest"]["gnn_pin"]["problems"])
 
     def figure_files() -> list[str]:
         folder = output / "homing" / "figures"
