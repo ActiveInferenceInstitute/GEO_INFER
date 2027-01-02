@@ -549,6 +549,15 @@ def distribution_for_import_root(root: str) -> str:
     return root.lower().replace("_", "-")
 
 
+def _declares_import(root: str, declared: set[str]) -> bool:
+    """Judge package declarations independently of the local TensorFlow build."""
+    if root == "tensorflow":
+        # Both official distributions expose this namespace. A CPU-only test
+        # environment must not change which extra a portable project declares.
+        return bool(declared & {"tensorflow", "tensorflow-cpu"})
+    return distribution_for_import_root(root) in declared
+
+
 # Complete standard-library root set for the running interpreter; the
 # hand-maintained STDLIB_REQUIREMENT_NAMES stays as a belt-and-braces floor.
 _STDLIB_ROOTS = frozenset(getattr(sys, "stdlib_module_names", ())) | frozenset(
@@ -664,8 +673,7 @@ def validate_import_parity(
                 continue
             if root == "src":
                 continue
-            dist = distribution_for_import_root(root)
-            if dist in declared:
+            if _declares_import(root, declared):
                 continue
             rel = None
             src_dir = module_dir / "src"
@@ -842,9 +850,9 @@ def validate_test_import_parity(
     for root, first in sorted(roots.items()):
         if root not in IMPORT_ROOT_ALIASES and (root in _STDLIB_ROOTS or root in local):
             continue
-        dist = distribution_for_import_root(root)
-        if dist in declared:
+        if _declares_import(root, declared):
             continue
+        dist = distribution_for_import_root(root)
         report.error(
             f"{module_dir.name}: test import '{root}' (distribution {dist!r}) is "
             "not declared in dependencies, an extra, or a dependency group "

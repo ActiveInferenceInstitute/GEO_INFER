@@ -13,6 +13,11 @@ uv sync --package geo-infer-art
 uv sync --package geo-infer-art --extra neural
 ```
 
+ART imports, CLI help, and non-neural map styling work without TensorFlow.
+TensorFlow loads when you create a `StyleTransfer` instance or run neural style
+transfer through the API or CLI. To see the CLI options, run
+`geo-infer-art style-transfer --help`.
+
 ### Reproducibility
 
 Stochastic generators draw from a per-instance ``numpy.random.Generator``:

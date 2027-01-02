@@ -5,7 +5,6 @@ Command-line interface for GEO-INFER-ART.
 
 from typing import Any
 import argparse
-import importlib.util
 import os
 import sys
 
@@ -92,12 +91,6 @@ def process_style_transfer(args: argparse.Namespace) -> int:
     else:
         print(f"Error: Unsupported input file format: {args.input}")
         print("Supported formats: .geojson, .json, .tif, .tiff, .jpg, .png")
-        return 1
-
-    # Check if TensorFlow is available
-    if importlib.util.find_spec("tensorflow") is None:
-        print("Error: TensorFlow is required for style transfer")
-        print("Install it with 'uv sync --package geo-infer-art --extra neural'")
         return 1
 
     # Apply style transfer
@@ -671,7 +664,12 @@ def main() -> int:
 
     # Style Transfer command
     style_transfer_parser = subparsers.add_parser(
-        "style-transfer", help="Apply artistic style transfer to geospatial data"
+        "style-transfer",
+        help="Apply artistic style transfer to geospatial data (requires TensorFlow)",
+        description=(
+            "Apply artistic style transfer to geospatial data. Requires TensorFlow. "
+            "Install it with 'uv sync --package geo-infer-art --extra neural'."
+        ),
     )
     style_transfer_parser.add_argument(
         "--input", required=True, help="Input geospatial file"

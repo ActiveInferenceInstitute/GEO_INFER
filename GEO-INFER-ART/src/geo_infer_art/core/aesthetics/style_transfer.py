@@ -14,14 +14,22 @@ from PIL import Image
 
 logger = logging.getLogger(__name__)
 
-# Conditional import of TensorFlow to allow use of the package without it
-try:
-    import tensorflow as tf
+
+def _load_tensorflow() -> tuple[Any, Any]:
+    """Load the optional neural dependencies when style transfer is requested."""
+    try:
+        import tensorflow as tf
+    except ModuleNotFoundError as exc:
+        if exc.name != "tensorflow":
+            raise
+        raise ImportError(
+            "TensorFlow is required for StyleTransfer. "
+            "Install it with 'uv sync --package geo-infer-art --extra neural'."
+        ) from exc
+
     from tensorflow.keras.applications import vgg19
 
-    TF_AVAILABLE = True
-except ImportError:
-    TF_AVAILABLE = False
+    return tf, vgg19
 
 
 class StyleTransfer:
@@ -75,11 +83,7 @@ class StyleTransfer:
         Raises:
             ImportError: If TensorFlow is not available for neural style transfer
         """
-        if not TF_AVAILABLE:
-            raise ImportError(
-                "TensorFlow is required for StyleTransfer. "
-                "Install it with 'uv sync --package geo-infer-art --extra neural'."
-            )
+        self._tf, self._vgg19 = _load_tensorflow()
 
         self.style_image: Image.Image | None = None
         self.content_image: Image.Image | None = None
@@ -234,11 +238,11 @@ class StyleTransfer:
             )
 
         # Convert to float and preprocess for VGG19
-        img_tensor = tf.convert_to_tensor(img_array, dtype=tf.float32)
-        img_tensor = tf.expand_dims(img_tensor, axis=0)
+        img_tensor = self._tf.convert_to_tensor(img_array, dtype=self._tf.float32)
+        img_tensor = self._tf.expand_dims(img_tensor, axis=0)
 
         # Preprocess using VGG19 preprocessing
-        return vgg19.preprocess_input(img_tensor)
+        return self._vgg19.preprocess_input(img_tensor)
 
     def _build_model(self) -> None:
         """
@@ -259,9 +263,9 @@ class StyleTransfer:
             "block5_conv1",
         ]
 
-        with tf.device(self._tf_device):
+        with self._tf.device(self._tf_device):
             # Load the VGG19 model without the top classification layer
-            vgg = vgg19.VGG19(include_top=False, weights="imagenet")
+            vgg = self._vgg19.VGG19(include_top=False, weights="imagenet")
             vgg.trainable = False
 
             # Get the outputs of the content and style layers
@@ -270,7 +274,7 @@ class StyleTransfer:
 
             # Combine them into a single model
             model_outputs = style_outputs + content_outputs
-            self.model = tf.keras.Model(vgg.input, model_outputs)
+            self.model = self._tf.keras.Model(vgg.input, model_outputs)
 
     @staticmethod
     def apply(
@@ -303,14 +307,7 @@ class StyleTransfer:
             ImportError: If TensorFlow is not available
             ValueError: If both geo_data and content_image are None
         """
-        # Import locally to avoid top-level TensorFlow import
         from geo_infer_art.core.visualization import GeoArt
-
-        if not TF_AVAILABLE:
-            raise ImportError(
-                "TensorFlow is required for StyleTransfer. "
-                "Install it with 'uv sync --package geo-infer-art --extra neural'."
-            )
 
         # Create a StyleTransfer instance
         transferer = StyleTransfer()
@@ -392,6 +389,7 @@ class StyleTransfer:
             self._build_model()
         assert self.model is not None
 
+        tf = self._tf
         with tf.device(self._tf_device):
             # Get the feature representations of the content and style images
             style_features = self.model(self.style_image)
