@@ -173,6 +173,62 @@ with fewer than two usable observations or duplicate instants return an error.
 
 Analyze seismic event rates for temporal patterns.
 
+### Replay the archived Crescent City tide levels
+
+The [NOAA CO-OPS archive](../locations/del_norte_county/del_norte_dashboard/tide_levels_20260125_162113.json)
+contains preliminary six-minute water levels for station 9419750. Its timestamp
+strings omit the time basis. This replay assumes Crescent City local standard
+time (UTC−08:00) for this archive, then converts a copy to UTC. The observation
+values and NOAA quality fields are preserved.
+
+Run from the configured GEO_INFER root. The command uses the
+[native I/O profile](../../GEO-INFER-TEST/docs/native_io_profiles.md) on Linux.
+On other platforms use `uv run --frozen --no-sync python -` as the launcher.
+
+```bash
+uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- python - <<'PY'
+import hashlib
+import json
+from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
+
+from geo_infer_place.core.module_bridge import PlaceTemporalAnalyzer
+
+archive = (
+    Path("GEO-INFER-PLACE/locations/del_norte_county/del_norte_dashboard")
+    / "tide_levels_20260125_162113.json"
+)
+raw = archive.read_bytes()
+assert hashlib.sha256(raw).hexdigest() == (
+    "454c071844295fa9329e815c93e6b1c2be37cf14bd1e7ca4c4741b32fa768a02"
+)
+rows = json.loads(raw)["observations"]
+assert len(rows) == 1603 and all(row["q"] == "p" for row in rows)
+
+station = "9419750"
+analyzer = PlaceTemporalAnalyzer()
+unknown = analyzer.analyze_tide_trends({"series": {station: {"data": rows}}})
+assert unknown[station] == {"error": "no_valid_measurements"}
+
+local_standard = timezone(timedelta(hours=-8))
+utc_rows = []
+for row in rows:
+    local = datetime.fromisoformat(row["t"]).replace(tzinfo=local_standard)
+    utc_rows.append({**row, "t": local.astimezone(UTC).isoformat()})
+
+result = analyzer.analyze_tide_trends({"series": {station: {"data": utc_rows}}})
+assert result[station]["n_measurements"] == 1603
+print(f"{len(utc_rows)} readings: {utc_rows[0]['t']} through {utc_rows[-1]['t']}")
+PY
+```
+
+Expect 1,603 readings from `2026-01-19T08:00:00+00:00` through
+`2026-01-26T00:12:00+00:00`. This checks timestamp handling and ingestion.
+The bridge's forecast horizon is 24 sample steps. Forecast accuracy needs
+a separate evaluation. The [PLACE bridge tests](../tests/unit/test_module_bridge.py)
+include `test_crescent_city_archive_requires_explicit_time_basis`, which checks
+the same input and the UTC endpoints passed to TIME.
+
 ---
 
 ## InteractiveVisualizationEngine
