@@ -49,6 +49,8 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
 - When updating the manuscript tools, verify both archive digests and the
   Pandoc build reported by `pandoc-crossref --version`. Different builds may
   report the same filter version.
+- Keep the full publication sweep separate from the default seven groups.
+  Recheck the selected tier and original measurement after rendering.
 - Keep the template revision aligned with the rendering guide. Preserve the
   separate Python environments and verify the copied attempt before upload.
 

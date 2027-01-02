@@ -3245,6 +3245,7 @@ def _validate_publication_receipts(root: Path, record: VerificationRecord) -> No
             or attempt.get("custody_complete") is not True
             or attempt.get("status") != "PASS"
             or attempt.get("success") is not True
+            or type(attempt.get("returncode")) is not int
             or attempt.get("returncode") != 0
         ):
             raise RuntimeError(
@@ -3267,6 +3268,48 @@ def _validate_publication_receipts(root: Path, record: VerificationRecord) -> No
                 raise RuntimeError(
                     f"missing or changed publication artifact for {result.name}: {name}"
                 )
+
+
+def _check_publication_evidence(root: Path, *, full_validation: bool) -> None:
+    """Recheck local evidence after hydration without starting any tests."""
+    record = _load_stored_verification(root)
+    if not record:
+        raise ValueError("publication check requires retained verification results")
+    payload = json.loads(_verification_record_path(root).read_bytes())
+    if (
+        payload.get("schema_version") != RESEARCH_SCHEMA
+        or payload.get("full_validation_requested") is not full_validation
+    ):
+        raise ValueError("publication verification schema or tier differs")
+    manifest = json.loads((root / "output/data/research_manifest.json").read_bytes())
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("dirty_file_count") != 0
+        or manifest.get("verification_measured_elsewhere") is not False
+        or manifest.get("verification_failures") != []
+        or manifest.get("source_commit") != record.source_commit
+        or manifest.get("verification_source_commit") != record.source_commit
+        or manifest.get("source_hash") != record.source_hash
+        or manifest.get("verification_source_hash") != record.source_hash
+        or _run_git(root, "rev-parse", "--short", "HEAD") != record.source_commit
+        or _source_hash(root) != record.source_hash
+    ):
+        raise ValueError("publication evidence does not describe this clean source")
+
+    # Only accept commands the generator can produce. In particular, never
+    # expand a compileall pattern taken directly from an unchecked record.
+    expected = VERIFICATION_COMMANDS
+    if full_validation:
+        unit = next((r for r in record.results if r.name == "unit-tests"), None)
+        match = re.search(r" --timeout ([0-9]{3,4})$", unit.command) if unit else None
+        if not match:
+            raise ValueError("publication check requires the full unit command")
+        expected = (*expected, *_full_validation_commands(int(match[1])))
+    if tuple((r.name, r.command) for r in record.results) != expected:
+        raise ValueError("publication commands differ from this checkout")
+    if any(type(r.return_code) is not int for r in record.results):
+        raise ValueError("publication results require integer exit codes")
+    _validate_publication_receipts(root, record)
 
 
 def _published_verification_problems(
@@ -3573,7 +3616,8 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help=(
             "require fresh passing verification and complete local receipts "
-            "for every selected group on the clean revision"
+            "for every selected group on the clean revision. With --check, "
+            "validate existing receipts at the selected tier without rerunning"
         ),
     )
     parser.add_argument(
@@ -3631,6 +3675,8 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         )
     ):
         parser.error("--refresh-config cannot be combined with generation/check flags")
+    if args.check and args.publication and (args.verify or args.rerun_verification):
+        parser.error("a publication check cannot run verification commands")
     if args.publication and args.allow_dirty:
         parser.error(
             "--publication requires clean source; --allow-dirty is incompatible"
@@ -3647,6 +3693,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"stale manuscript artifact: {problem}", file=sys.stderr)
         if problems:
             return 1
+        if args.publication:
+            try:
+                _check_publication_evidence(root, full_validation=args.full_validation)
+            except (OSError, RuntimeError, TypeError, ValueError) as exc:
+                print(f"publication check failed: {exc}", file=sys.stderr)
+                return 1
+            print("publication receipts match the selected tier and clean checkout")
         print("manuscript artifacts match the current tree")
         return 0
     try:

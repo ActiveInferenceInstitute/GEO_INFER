@@ -8,6 +8,7 @@ measurements: a clean short SHA stamped onto a dirty checkout, and a literal
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import ModuleType
 
@@ -163,3 +164,48 @@ def inventory_commit_is_marked(inventory) -> bool:
     if inventory.dirty_file_count < 0:
         return inventory.commit.endswith("-unverified")
     return not inventory.commit.endswith(("-dirty", "-unverified"))
+
+
+def test_publication_check_refuses_preview_without_writing(
+    generator: ModuleType, generatable_checkout: Path
+) -> None:
+    root = generatable_checkout
+    generator.generate(root, verify=False)
+    record = generator._verification_record_path(root)
+    saved = record.read_bytes()
+    check = ["--root", str(root), "--check"]
+    assert generator.main(check) == 0
+    assert generator.main([*check, "--publication"]) == 1
+    assert record.read_bytes() == saved
+    assert not (root / ".geo-infer-test-results").exists()
+
+
+def test_publication_check_requires_commands_and_local_receipts(
+    generator: ModuleType, generatable_checkout: Path
+) -> None:
+    root = generatable_checkout
+    inventory = generator.collect_inventory(root)
+    commands = (
+        *generator.VERIFICATION_COMMANDS,
+        *generator._full_validation_commands(900),
+    )
+    results = tuple(
+        generator.VerificationResult(name, command, "passed", 0, 1.0, "")
+        for name, command in commands
+    )
+    record = generator.VerificationRecord(
+        results, inventory.commit, inventory.source_hash, True
+    )
+    path = generator._verification_record_path(root)
+    path.parent.mkdir(parents=True)
+    payload = generator._verification_payload(record)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    generator.generate(root, verify=False)
+    with pytest.raises(ValueError, match="tier differs"):
+        generator._check_publication_evidence(root, full_validation=False)
+    with pytest.raises(RuntimeError, match="missing publication receipt"):
+        generator._check_publication_evidence(root, full_validation=True)
+    payload["results"][0]["command"] = "python -m compileall other"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="commands differ"):
+        generator._check_publication_evidence(root, full_validation=True)

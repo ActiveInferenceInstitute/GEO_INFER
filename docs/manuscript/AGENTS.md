@@ -71,6 +71,8 @@ pass `--verify-template-receipt FILE` to the same script.
 - Ordinary failures and timeouts continue the diagnostic sweep. An interruption
   retains its failed attempt and stops admission; later groups remain visibly
   not run. An incomplete sweep cannot establish acceptance.
+- For a clean publication, add `--publication` to the measurement. Recheck
+  the same tier with `--check --publication` in the original checkout.
 - Add `--full-validation` for the unit, integration, performance and H3 groups.
   Run ROOT manuscript and manuscript-render profiles separately; the render
   profile requires the actual generated PDF.

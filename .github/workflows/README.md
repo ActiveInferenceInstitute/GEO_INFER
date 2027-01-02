@@ -37,6 +37,7 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
 - The manuscript job checks that `pandoc-crossref` was built for the installed
   Pandoc version before it renders the PDF.
 - Use `manuscript-template.yml` for a separate docxology/template PDF.
+  Select `full_validation` on dispatch to measure all eleven groups.
   Download `geo-infer-template-attempt` and keep the receipt digest from the
   job summary for [offline checks](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#verify-an-archived-attempt).
 - Do not add a workflow that weakens the strict repository, test, model, or
