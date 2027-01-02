@@ -70,3 +70,9 @@ def test_rendered_source_declares_axes_time_and_space() -> None:
     assert "E={(0.25, 0.75)}" in source
     assert spec.float_matrices()["B"][0][0] == [1.0, 0.5]
     assert len(spec.sha256()) == 64
+
+
+def test_exact_decimal_preserves_long_terminating_literals() -> None:
+    """A fixed decimal precision loses bits before the exporter sees them."""
+    for value in (F(1, 2**400), F(2**400 - 1, 2**400), F(10**120 + 1, 2)):
+        assert F(exact_decimal(value)) == value

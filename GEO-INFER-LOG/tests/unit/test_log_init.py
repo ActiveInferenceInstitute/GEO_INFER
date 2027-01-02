@@ -1,5 +1,6 @@
 """Behavior tests for the geo_infer_log package (logging core)."""
 
+from datetime import UTC, datetime, timedelta, timezone
 import json
 import logging
 import time
@@ -230,21 +231,22 @@ class TestLogAnalyzer:
 
     @pytest.fixture
     def log_file(self, tmp_path):
+        now = datetime.now(UTC)
         entries = [
             {
-                "timestamp": "2026-01-01T10:00:00+00:00",
+                "timestamp": (now - timedelta(minutes=90)).isoformat(),
                 "level": "INFO",
                 "operation": "deliver",
                 "performance_metrics": {"duration_seconds": 2.0, "success": True},
             },
             {
-                "timestamp": "2026-01-01T11:00:00+00:00",
+                "timestamp": (now - timedelta(minutes=60)).isoformat(),
                 "level": "INFO",
                 "operation": "deliver",
                 "performance_metrics": {"duration_seconds": 4.0, "success": False},
             },
             {
-                "timestamp": "2026-01-01T12:00:00+00:00",
+                "timestamp": (now - timedelta(minutes=30)).isoformat(),
                 "level": "ERROR",
                 "operation": "deliver",
             },
@@ -254,7 +256,7 @@ class TestLogAnalyzer:
                 "operation": "deliver",
             },
             {
-                "timestamp": "2026-01-01T13:00:00+00:00",
+                "timestamp": (now - timedelta(minutes=15)).isoformat(),
                 "level": "INFO",
                 "operation": "spatial",
                 "spatial_context": {"resolution": 9, "region": "eu"},
@@ -288,24 +290,28 @@ class TestLogAnalyzer:
 
     def test_find_errors_skips_bad_timestamps(self, log_file) -> None:
         analyzer = LogAnalyzer(log_file)
-        errors = analyzer.find_errors(hours=24 * 365)
-        assert len(errors) == 1
-        assert errors[0]["level"] == "ERROR"
+        assert analyzer.find_errors(hours=1) == [analyzer.log_entries[2]]
 
     def test_find_errors_inside_window_excludes_old(self, log_file) -> None:
+        now = datetime.now(UTC)
+        # The older error has the later wall clock time.
+        offset = timezone(timedelta(hours=-5))
+        recent = (now - timedelta(minutes=5)).astimezone(offset)
         with open(log_file, "a") as f:
-            f.write(
-                json.dumps(
-                    {
-                        "timestamp": "1999-01-01T00:00:00+00:00",
-                        "level": "ERROR",
-                    }
-                )
-                + "\n"
-            )
-        fresh = LogAnalyzer(log_file).find_errors(hours=1)
-        assert all(e["level"] != "ERROR" or "1999" not in e["timestamp"] for e in fresh)
-        assert len(LogAnalyzer(log_file).find_errors(hours=24 * 365)) == 1
+            for stamp in (
+                (now - timedelta(hours=2)).isoformat(),
+                (now + timedelta(hours=2)).isoformat(),
+                now.replace(tzinfo=None).isoformat(),
+                None,
+                recent.isoformat(),
+            ):
+                f.write(json.dumps({"timestamp": stamp, "level": "CRITICAL"}) + "\n")
+        analyzer = LogAnalyzer(log_file)
+        assert analyzer.find_errors(hours=1) == [
+            analyzer.log_entries[-1],
+            analyzer.log_entries[2],
+        ]
+        assert analyzer.find_errors(hours=3)[-1] == analyzer.log_entries[5]
 
     def test_spatial_analysis(self, log_file) -> None:
         analyzer = LogAnalyzer(log_file)

@@ -46,6 +46,13 @@ SHA-256. Unknown keys, duplicate JSON keys, bool indices, reordered incompatible
 axes, and missing values are rejected. Artifact SHA-256 uses sorted compact
 Python JSON over the full artifact; it is distinct from the exact source digest.
 
+GEO checks each probability column against one with absolute tolerance
+`1e-8`. After admission, scalar and batch evaluators normalize the columns
+and supplied beliefs before multiplying factors. This prevents small rounding
+errors from accumulating into an unusable next prior. The artifact bytes and
+digest stay unchanged. The runtime adapter also checks each independent D
+vector before constructing its joint prior. Explicit policies must be nonempty.
+
 ## Exact reference inference in GEO-INFER
 
 ```python

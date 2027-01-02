@@ -2297,6 +2297,7 @@ record evidence and outstanding acceptance requirements.
 - Local gate arms and measured wall time: [`GEO-INFER-TEST/docs/gate.md`]({link_prefix}GEO-INFER-TEST/docs/gate.md)
 - Manuscript generation and evidence: [`docs/manuscript/README.md`]({link_prefix}docs/manuscript/README.md)
 - Reusable figures and artifact verification: [`research artifacts`]({link_prefix}GEO-INFER-INTRA/docs/integration/research_artifacts.md)
+- GNN models, FEP notation and ontology identifiers: [companion checks]({link_prefix}GEO-INFER-INTRA/docs/integration/companion_releases.md#check-model-annotations-and-formal-references)
 - Active Inference reference: [`GEO-INFER-INTRA/docs/active_inference_guide.md`]({link_prefix}GEO-INFER-INTRA/docs/active_inference_guide.md)
 - Spatial/H3 reference: [`GEO-INFER-INTRA/docs/geospatial/data_formats/h3/index.md`]({link_prefix}GEO-INFER-INTRA/docs/geospatial/data_formats/h3/index.md)
 - Contribution rules: [`CONTRIBUTING.md`]({link_prefix}CONTRIBUTING.md)
@@ -2321,9 +2322,17 @@ uv sync --package geo-infer-ant
 ```
 
 `--all-extras` installs optional scientific, Bayesian, web, IoT, performance,
-quality, and documentation dependencies. CI intentionally omits native-only
-extras that cannot build on its CPU runner; see `.github/workflows/ci.yml` for
-the exact reproducible exception list.
+quality, and documentation dependencies. To reproduce the
+[CPU runner installation]({link_prefix}.github/actions/sync-cpu-workspace/action.yml)
+with Python 3.12 and uv 0.13.7, omit the CUDA and Mayavi extras that need
+different native toolchains.
+
+```bash
+uv sync --locked --python 3.12 --all-packages --all-extras --all-groups --no-install-package cupy --no-install-package mayavi
+```
+
+On Linux, follow the [native I/O profile]({link_prefix}GEO-INFER-TEST/docs/native_io_profiles.md)
+before running validation or scientific workloads.
 
 ## Module Themes
 

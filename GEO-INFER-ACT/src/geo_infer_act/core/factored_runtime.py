@@ -108,11 +108,20 @@ def build_runtime_artifact(model: Any) -> FactoredGNNArtifact:
                 "One initial belief distribution is required per state factor"
             )
         initial = np.array([1.0])
-        for factor, size in zip(factors, sizes):
+        for index, (factor, size) in enumerate(zip(factors, sizes)):
             factor = np.asarray(factor, dtype=float)
             if factor.shape != (size,):
                 raise ValueError("D must match each state-factor dimension")
-            initial = np.kron(initial, factor)
+            if (
+                not np.all(np.isfinite(factor))
+                or np.any(factor < 0)
+                or np.any(factor > 1 + 1e-8)
+                or not np.isclose(factor.sum(), 1, atol=1e-8, rtol=0)
+            ):
+                raise ValueError(
+                    f"D factor {index} must be a normalized probability vector"
+                )
+            initial = np.kron(initial, factor / factor.sum())
         initial = initial.tolist()
     policies = parameters.get("policies")
     if policies is None:
@@ -133,6 +142,8 @@ def build_runtime_artifact(model: Any) -> FactoredGNNArtifact:
             [list(action) for _ in range(horizon)]
             for action in itertools.product(*(range(count) for count in controls))
         ]
+    if not isinstance(policies, list) or not policies:
+        raise ValueError("Factored policies must be a nonempty list")
     data = dict(
         schema_version="gnn-geo-infer/factored/1",
         model_type="categorical_factored",

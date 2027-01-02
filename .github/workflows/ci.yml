@@ -8,6 +8,8 @@ on:
     tags: ["v*"]
   pull_request:
     branches: ["main", "develop"]
+    # Check ci:full on ordinary PR updates without rerunning CI on label edits.
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
   schedule:
     # Scheduled runs confirm the same complete category matrix on the default branch.
@@ -31,6 +33,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  classify-tag:
+    # Match the calendar snapshot guard in release.yml.
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      coordinated: ${{ steps.tag.outputs.coordinated }}
+    steps:
+      - name: Classify the tag namespace
+        id: tag
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$ ]]; then
+            echo "coordinated=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "coordinated=true" >> "$GITHUB_OUTPUT"
+          fi
+
   paired-interchange:
     uses: ./.github/workflows/gnn-interchange.yml
 
@@ -227,9 +247,12 @@ jobs:
 
   process-contracts-windows:
     # Hosted Windows acceptance for the shared process-tree deadline contract.
-    # Kept off the default PR lane and tag pushes; push, weekly schedule,
-    # dispatch and ci:full-labeled PRs run it.
-    if: github.ref_type != 'tag' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
+    # Coordinated releases need this check on the exact tagged revision.
+    needs: classify-tag
+    if: >-
+      !cancelled() &&
+      (github.ref_type != 'tag' || needs.classify-tag.outputs.coordinated == 'true') &&
+      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: windows-latest
     timeout-minutes: 10
     env:
@@ -285,9 +308,9 @@ jobs:
     # GS-006: the real 45-wheel build previously first executed at release
     # time; candidate CI now builds and installs every member outside the
     # checkout, including separate base/extra behavior profiles.
-    # Default PRs skip the 90-minute wheel build; apply the ci:full label to
-    # opt in. Push, schedule and dispatch keep both interpreter legs; tag
-    # pushes skip it because release.yml builds and verifies every wheel.
+    # Default PRs skip the 90-minute wheel build. A ci:full label is picked up
+    # on the next PR update. Branch pushes, schedule and branch dispatch keep
+    # both interpreter legs. release.yml owns wheel verification on release tags.
     if: github.ref_type != 'tag' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full'))
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -372,9 +395,12 @@ jobs:
     # running all categories serially. Keep fail-fast=false; the artifact
     # names geo-infer-<category>-reports-py<version> are unchanged so any
     # required checks keyed on them stay stable.
-    # Tag pushes skip the 12-leg matrix; release.yml builds and verifies the
-    # wheels itself, while push/PR/schedule/dispatch run both interpreters.
-    if: github.ref_type != 'tag'
+    # Calendar snapshots skip the matrix. Coordinated tags need both
+    # interpreters and every category on the exact revision being released.
+    needs: classify-tag
+    if: >-
+      !cancelled() &&
+      (github.ref_type != 'tag' || needs.classify-tag.outputs.coordinated == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:

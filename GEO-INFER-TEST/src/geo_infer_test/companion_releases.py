@@ -53,7 +53,9 @@ def _require(condition: bool, message: str) -> None:
 
 def _git(root: Path, *arguments: str) -> bytes:
     environment = os.environ.copy()
-    environment.update(GIT_NO_REPLACE_OBJECTS="1", GIT_OPTIONAL_LOCKS="0")
+    environment.update(
+        GIT_NO_REPLACE_OBJECTS="1", GIT_OPTIONAL_LOCKS="0", GIT_NO_LAZY_FETCH="1"
+    )
     result = subprocess.run(
         ["git", "-c", "core.fsmonitor=false", *arguments],
         cwd=root,
@@ -103,15 +105,27 @@ def _tracked_bytes(root: Path, relative: str) -> bytes:
 
 
 def _validate_manifest(manifest: dict[str, Any]) -> None:
-    _keys(
-        manifest,
-        {"schema", "geo", "companions", "interchange_schemas", "evidence_boundaries"},
-        "manifest",
-    )
-    _require(
-        manifest["schema"] == "geo-infer-companion-releases/v1",
-        "unknown manifest schema",
-    )
+    fields = {
+        "schema",
+        "geo",
+        "companions",
+        "interchange_schemas",
+        "evidence_boundaries",
+    }
+    if manifest.get("schema") == "geo-infer-companion-releases/v2":
+        fields.add("historical_revisions")
+        historical = manifest.get("historical_revisions")
+        _keys(historical, set(REPOSITORIES), "historical revisions")
+        _require(
+            all(_oid(value) for value in historical.values()),
+            "invalid historical revision",
+        )
+    else:
+        _require(
+            manifest.get("schema") == "geo-infer-companion-releases/v1",
+            "unknown manifest schema",
+        )
+    _keys(manifest, fields, "manifest")
     _keys(manifest["geo"], {"repository", "target_version", "baseline_revision"}, "GEO")
     geo = manifest["geo"]
     _require(geo["repository"] == REPOSITORIES["geo"], "unexpected GEO repository")
@@ -243,6 +257,28 @@ def validate_companion_releases(
             "unexpected GEO event revision",
         )
     baseline = manifest["geo"]["baseline_revision"]
+    # A historical GNN tag records the original commits in its source.
+    # Bind each one to a reviewed current commit by exact Git tree identity.
+    # Never search for an alternative ancestor or accept a moved tag.
+    historical = manifest.get("historical_revisions", {})
+    comparisons = {}
+    for name, original in historical.items():
+        current = baseline if name == "geo" else companions[name]["revision"]
+        trees = []
+        for revision in (original, current):
+            _require(
+                _git(roots[name], "cat-file", "-t", revision).strip() == b"commit",
+                f"{name} source must be a commit",
+            )
+            trees.append(
+                _git(roots[name], "rev-parse", revision + "^{tree}").decode().strip()
+            )
+        _require(trees[0] == trees[1], f"{name} historical source tree differs")
+        comparisons[name] = {
+            "historical_revision": original,
+            "current_revision": current,
+            "tree": trees[0],
+        }
     ancestry = subprocess.run(
         ["git", "merge-base", "--is-ancestor", baseline, geo_before["revision"]],
         cwd=roots["geo"],
@@ -289,9 +325,14 @@ def validate_companion_releases(
             "gnn",
             ".github/fep-lean-pair.json",
             REPOSITORIES["fep"],
-            companions["fep"]["revision"],
+            historical.get("fep", companions["fep"]["revision"]),
         ),
-        ("gnn", ".github/gnn-pair.json", REPOSITORIES["geo"], baseline),
+        (
+            "gnn",
+            ".github/gnn-pair.json",
+            REPOSITORIES["geo"],
+            historical.get("geo", baseline),
+        ),
     )
     for name, relative, repository, revision in pin_expectations:
         pin = _json(read(name, relative))
@@ -353,7 +394,9 @@ def validate_companion_releases(
         "source_dois": {
             name: declaration["source_doi"] for name, declaration in companions.items()
         },
-        "gnn_published_geo_baseline": baseline,
+        "gnn_published_geo_baseline": historical.get("geo", baseline),
+        "verified_ancestor": baseline,
+        "history_comparisons": comparisons,
         "geo_retains_baseline_ancestry": True,
         "source_and_input_bookends_equal": True,
         "claims": {

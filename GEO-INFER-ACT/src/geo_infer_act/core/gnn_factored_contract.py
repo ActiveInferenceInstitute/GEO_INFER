@@ -204,6 +204,12 @@ def validate_factored_artifact(data):
     return states, controls, outcome_sizes
 
 
+def _normalized_columns(values):
+    """Remove admitted roundoff before multiplying independent factors."""
+    array = np.asarray(values, dtype=np.float64)
+    return array / array.sum(axis=0)
+
+
 def _unique_object(pairs):
     result = {}
     for key, value in pairs:
@@ -298,8 +304,9 @@ def _infer_factored_step(artifact, observation, *, prior=None, posterior=None):
         or not np.isclose(q.sum(), 1, atol=1e-8, rtol=0)
     ):
         raise ValueError("prior must be a normalized joint-state vector")
-    a_arrays = [np.asarray(m["likelihood"]) for m in data["modalities"]]
-    b_arrays = [np.asarray(t["probabilities"]) for t in data["transitions"]]
+    q = q / q.sum()
+    a_arrays = [_normalized_columns(m["likelihood"]) for m in data["modalities"]]
+    b_arrays = [_normalized_columns(t["probabilities"]) for t in data["transitions"]]
     emissions = np.ones((len(outcome_tuples), count))
     preferences = np.zeros(len(outcome_tuples))
     for oi, outcome in enumerate(outcome_tuples):

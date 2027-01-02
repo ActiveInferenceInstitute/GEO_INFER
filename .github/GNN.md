@@ -44,3 +44,8 @@ specifications: the committed
 `GEO-INFER-ACT/examples/cascadia/data/smith_river_homing.gnn.md` is covered by
 the reader's parser pass above, not by the export/replay checks. The job is a
 pin, reader and interchange baseline for this repository's GNN surface.
+
+After replay, the same GNN interpreter checks Cascadia's annotation block
+against the ACT renderer and the bundled Active Inference Ontology bridge.
+The [companion checks](../GEO-INFER-INTRA/docs/integration/companion_releases.md#check-model-annotations-and-formal-references)
+explain how to reproduce and interpret `receipts/ontology.json`.

@@ -336,6 +336,54 @@ class CompanionReleaseTests(unittest.TestCase):
         )
         self.assertNotIn(self.temp.name, refused.stdout + refused.stderr)
 
+    def test_reconciled_history_binds_both_commits_and_current_tag(self):
+        """A rewritten commit requires the same tree and exact historical pins."""
+        historical = {
+            "geo": self.baseline,
+            "gnn": self.revision("gnn"),
+            "fep": self.revision("fep"),
+        }
+        self.manifest.update(
+            schema="geo-infer-companion-releases/v2", historical_revisions=historical
+        )
+        for name, version in (("gnn", "5.0.1"), ("fep", "2.1.0")):
+            git(self.roots[name], "commit", "--allow-empty", "-qm", "same source")
+            git(
+                self.roots[name], "tag", "-fa", "v" + version, "-m", "new annotated tag"
+            )
+            self.manifest["companions"][name] = self.release(name, version)
+        self.save_manifest()
+        result = self.review()
+        for name in ("gnn", "fep"):
+            comparison = result["history_comparisons"][name]
+            self.assertEqual(comparison["historical_revision"], historical[name])
+            self.assertEqual(comparison["current_revision"], self.revision(name))
+        historical["fep"] = self.revision("fep")
+        self.save_manifest()
+        with self.assertRaisesRegex(ValueError, "companion pin differs"):
+            self.review()
+
+    def test_reconciliation_refuses_missing_or_different_source_trees(self):
+        historical = {
+            "geo": self.revision("geo"),
+            "gnn": self.revision("gnn"),
+            "fep": self.revision("fep"),
+        }
+        self.manifest.update(
+            schema="geo-infer-companion-releases/v2", historical_revisions=historical
+        )
+        self.save_manifest()
+        with self.assertRaisesRegex(ValueError, "historical source tree differs"):
+            self.review()
+        historical["geo"] = "a" * 40
+        self.save_manifest()
+        with self.assertRaisesRegex(ValueError, "Git identity is unavailable"):
+            self.review()
+        del historical["geo"]
+        self.save_manifest()
+        with self.assertRaisesRegex(ValueError, "historical revisions keys"):
+            self.review()
+
     def test_disconnected_geo_history_cannot_claim_baseline_ancestry(self):
         git(self.roots["geo"], "checkout", "--orphan", "disconnected")
         self.commit("geo", "unrelated source with identical files")

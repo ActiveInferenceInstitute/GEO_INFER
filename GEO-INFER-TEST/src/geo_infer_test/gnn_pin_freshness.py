@@ -21,6 +21,8 @@ import re
 import subprocess
 from typing import Any
 
+from geo_infer_test.companion_releases import _validate_manifest
+
 MANIFEST_PATH = ".github/companion-releases.json"
 MAX_INPUT_BYTES = 128 * 1024
 MAX_RELEASE_TAGS = 200
@@ -162,10 +164,13 @@ def validate_gnn_pin_freshness(
     revision = str(pin.get("commit", "")).strip()
     _require(bool(revision), "pin report records no commit")
     manifest = _read_json(geo, MANIFEST_PATH)
-    _require(
-        manifest.get("schema") == "geo-infer-companion-releases/v1",
-        "unknown companion manifest schema",
-    )
+    if manifest.get("schema") == "geo-infer-companion-releases/v2":
+        _validate_manifest(manifest)
+    else:
+        _require(
+            manifest.get("schema") == "geo-infer-companion-releases/v1",
+            "unknown companion manifest schema",
+        )
     released = manifest.get("companions", {}).get("gnn", {}).get("revision")
     _require(
         isinstance(released, str)

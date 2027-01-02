@@ -46,7 +46,9 @@ def exact_decimal(value: Fraction) -> str:
     if not is_dyadic(value):
         raise ValueError(f"{value} has no exact binary decimal literal")
     with localcontext() as context:
-        context.prec = 80
+        # n / 2**k has the terminating coefficient n * 5**k. Each
+        # numerator bit and each factor of five adds at most one digit.
+        context.prec = value.numerator.bit_length() + value.denominator.bit_length()
         text = format(Decimal(value.numerator) / Decimal(value.denominator), "f")
     if "." not in text:
         text += ".0"

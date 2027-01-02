@@ -601,19 +601,25 @@ class LogAnalyzer:
         }
 
     def find_errors(self, hours: int = 24) -> list[dict]:
-        """Find error entries in the last N hours."""
-        cutoff_time = datetime.now(UTC) - timedelta(hours=hours)
+        """Return errors in (now - hours, now], newest first, with known offsets."""
+        now = datetime.now(UTC)
+        cutoff_time = now - timedelta(hours=hours)
 
         errors = []
         for entry in self.log_entries:
             try:
                 entry_time = datetime.fromisoformat(entry["timestamp"])
-                if entry_time > cutoff_time and entry["level"] in ["ERROR", "CRITICAL"]:
-                    errors.append(entry)
-            except (KeyError, ValueError):
+            except (KeyError, TypeError, ValueError):
                 continue
+            if (
+                entry_time.tzinfo is not None
+                and cutoff_time < entry_time <= now
+                and entry.get("level") in ("ERROR", "CRITICAL")
+            ):
+                errors.append((entry_time, entry))
 
-        return sorted(errors, key=lambda x: x["timestamp"], reverse=True)
+        errors.sort(key=lambda pair: pair[0], reverse=True)
+        return [entry for _, entry in errors]
 
     def spatial_analysis(self) -> dict[str, Any]:
         """Analyze spatial operations from logs."""

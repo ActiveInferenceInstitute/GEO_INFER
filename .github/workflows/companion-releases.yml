@@ -31,7 +31,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ActiveInferenceInstitute/Generalized_Notation_Notation
-          ref: e54813b4197df36f7ae0054d5e79f3ad2d5db0ff
+          ref: 74c7c537a2ca92cddfaa71dd2e1241541b116bcf
           path: gnn
           fetch-depth: 0
           persist-credentials: false
@@ -39,10 +39,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ActiveInferenceInstitute/fep_formal
-          ref: 96bf714d91c088e79b9dea54af0f9151f70de64f
+          ref: 11137e715795814c9db833af46a1a301457a52ea
           path: fep
           fetch-depth: 0
           persist-credentials: false
+      - name: Fetch the historical commits for exact source tree comparison
+        run: |
+          git -C geo fetch --no-tags --filter=blob:none origin 21b65a26dd15288d6e578baef86a8bcfd6a7b5db
+          git -C gnn fetch --no-tags --filter=blob:none origin e54813b4197df36f7ae0054d5e79f3ad2d5db0ff
+          git -C fep fetch --no-tags --filter=blob:none origin 96bf714d91c088e79b9dea54af0f9151f70de64f
       - name: Select the stdlib-only identity interpreter
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -58,11 +63,21 @@ jobs:
             --geo-root geo --gnn-root gnn --fep-root fep \
             --expected-geo-revision "$GEO_EVENT_REVISION" \
             > receipts/companion-identities.json
+      - name: Resolve published FEP notation anchors in GEO source
+        env:
+          PYTHONPATH: geo/GEO-INFER-TEST/src
+        run: |
+          # CPython 3.11 Linux x86_64 wheel from geo/uv.lock. The preceding
+          # source identity review remains independent of YAML dependencies.
+          python -m pip install --only-binary=:all: --require-hashes -r /dev/stdin <<'REQ'
+          PyYAML==6.0.2 --hash=sha256:3ad2a3decf9aaba3d29c8f537ac4b243e36bef957511b4766cb0057d32b0be85
+          REQ
+          python -B -m geo_infer_test.companion_links --geo-root geo --fep-root fep > receipts/notation.json
       - name: Retain the actual offline identity disposition
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: geo-infer-companion-release-identities
-          path: receipts/companion-identities.json
+          path: receipts/
           if-no-files-found: error
           retention-days: 30
