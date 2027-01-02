@@ -26,8 +26,7 @@ from geo_infer_act.runners.model_matrix_design import (
 from geo_infer_act.runners.model_pair import PairDesign
 
 
-@pytest.fixture
-def inputs(tmp_path: Path) -> tuple[Path, MatrixDesign]:
+def _make_inputs(tmp_path: Path) -> tuple[Path, MatrixDesign]:
     agent = GNNArtifact.from_dict(
         dict(
             schema_version="gnn-geo-infer/1",
@@ -72,11 +71,22 @@ def inputs(tmp_path: Path) -> tuple[Path, MatrixDesign]:
 
 
 @pytest.fixture
-def edition(inputs: tuple[Path, MatrixDesign], tmp_path: Path) -> Path:
-    root, design = inputs
-    output = tmp_path / "matrix"
+def inputs(tmp_path: Path) -> tuple[Path, MatrixDesign]:
+    return _make_inputs(tmp_path)
+
+
+@pytest.fixture(scope="module")
+def pristine_edition(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    workspace = tmp_path_factory.mktemp("pristine_matrix")
+    root, design = _make_inputs(workspace)
+    output = workspace / "matrix"
     create_model_matrix(design, root, output)
     return output
+
+
+@pytest.fixture
+def edition(pristine_edition: Path, tmp_path: Path) -> Path:
+    return shutil.copytree(pristine_edition, tmp_path / "matrix")
 
 
 def test_real_matrix_preserves_order_clock_scores_and_both_model_identities(
