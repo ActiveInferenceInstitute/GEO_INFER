@@ -7,8 +7,8 @@ faked via monkeypatched sessions — no real network access.
 """
 
 import asyncio
-import time
 import threading
+from types import SimpleNamespace
 
 import pytest
 
@@ -125,7 +125,6 @@ class TestAPIConnectorAuthModes:
             authentication={"type": "bearer", "token": "tok-42"},
         )
         session = _fake_session(connector, monkeypatch, [{"data": []}])
-        monkeypatch.setattr(time, "sleep", lambda s: None)
         _run(connector.query_endpoint("/points"))
         # Session-level bearer header is applied by requests on the wire; the
         # recorded call must target the right URL with the session in place.
@@ -207,19 +206,26 @@ class TestAPIConnectorRateLimiting:
             "https://api.example.com", rate_limiting={"requests_per_minute": 1}
         )
         _fake_session(connector, monkeypatch, [{}, {}])
+        # Only the connector should see the test clock. Patching time.sleep
+        # globally also records unrelated waits in the event loop and workers.
+        now = 10.0
         sleeps = []
 
         def sleep(seconds):
+            nonlocal now
             sleeps.append(seconds)
+            now += seconds
 
-        monkeypatch.setattr(_api.time, "sleep", sleep)
+        monkeypatch.setattr(
+            _api, "time", SimpleNamespace(monotonic=lambda: now, sleep=sleep)
+        )
 
         _run(connector.query_endpoint("/a"))
         _run(connector.query_endpoint("/b"))
 
         assert connector.request_count == 2
-        assert len(sleeps) == 1
-        assert sleeps[0] > 0
+        assert sleeps == [60.0]
+        assert connector.last_request_time == 70.0
 
     @pytest.mark.parametrize("rate", [0, -1, float("nan"), float("inf"), True, "2"])
     def test_invalid_rate_rejected_before_session(self, rate):
@@ -353,8 +359,6 @@ async def test_close_waits_for_inflight_request_without_blocking_loop(
 
 
 async def test_queued_workers_space_actual_starts_after_long_request(monkeypatch):
-    from types import SimpleNamespace
-
     connector = APIConnector(
         "https://example.invalid", rate_limiting={"requests_per_minute": 60}
     )
