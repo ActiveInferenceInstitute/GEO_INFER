@@ -410,6 +410,9 @@ exclude_lines = [
 package = false
 # Keep the official Torch CUDA12 build coherent with XGBoost on Linux x86_64.
 constraint-dependencies = [
+    # Use upstream HTML sanitizers without the archived Bleach dependency.
+    "nbconvert>=7.18.0",
+    "panel>=1.9.6",
     "torch==2.13.0+cu126; sys_platform == 'linux' and platform_machine == 'x86_64'",
 ]
 
