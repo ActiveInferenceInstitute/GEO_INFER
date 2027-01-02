@@ -120,6 +120,48 @@ Template version, interpreter, toolchain and pagination are part of that
 render's evidence. A successful byte hash does not establish readability or
 tagged-PDF accessibility certification.
 
+## Verify an archived attempt
+
+Keep the original attempt directory name, including its 32-character ID,
+and copy the whole directory when moving a render. Use the path printed by
+the template command. From a configured GEO root, replace the example path
+below with the retained receipt.
+
+```bash
+receipt=/path/to/0123456789abcdef0123456789abcdef/receipt.json
+uv run --frozen --no-sync python -B scripts/render_manuscript_pdf.py \
+  --verify-template-receipt "$receipt"
+```
+
+This reads the archive without running Git, the template worker or LaTeX.
+It uses GEO's Python dependencies. It does not hydrate a manuscript,
+replace the shared PDF or follow commands and checkout paths from JSON.
+A successful check prints the local PDF path, both revisions, the receipt
+and PDF digests, the figure count and a `development` flag. That flag
+stays true for an attempt that opted out of the clean-source requirement.
+
+For the configured PNG cover, new receipts record its path in
+`cover_image`. The verifier checks the digest at that exact path and
+reports `cover_binding` as `path_and_digest`. Original v1 receipts omit
+the path. For these the check can only confirm that a staged PNG matches
+the cover digest. It reports `legacy_digest_only` and a null path.
+A cover outside the retained PNG set cannot be verified by this command.
+
+The check compares the five retained PDF-directory artifacts, original
+and processed Markdown digests, staged PNGs including the cover, render log
+and runtime record. A failed attempt, a missing file or conflicting evidence
+returns a nonzero exit status. For a transfer, keep the original
+`receipt_sha256` separately. On the receiving machine, add
+`--expect-receipt-sha256 "$digest"` with that trusted value to check the
+receipt bytes too. Without an independent digest, a consistent replacement
+of a receipt and its files could pass.
+
+This check covers retained evidence only. It does not reproduce the original
+checkout, validate unstaged inputs or assess page layout. The default
+renderer's `docs/default-render-receipt.json` has a different format.
+Use the [publication procedure](research_artifacts.md#build-and-check-a-clean-publication)
+for fresh source verification.
+
 ## Python, CLI and MCP
 
 Discover `geo_infer_test.manuscript_rendering:render_template_pdf` and

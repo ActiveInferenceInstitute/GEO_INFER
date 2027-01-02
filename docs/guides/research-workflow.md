@@ -79,6 +79,11 @@ A later build can replace the convenient copy under `output/pdf/`.
 Read the [output checks](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#cover-and-output-checks)
 before distributing a PDF.
 
+To [check an archived template attempt](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#verify-an-archived-attempt)
+without rebuilding the paper, set `receipt` to the saved `receipt.json` path
+and run `geo_paper scripts/render_manuscript_pdf.py --verify-template-receipt "$receipt"`.
+The check uses the files beside that receipt and runs no rendering tools.
+
 ## Refresh source metadata
 
 Edit [authored sections](../manuscript/SYNTAX.md) and the bibliography.

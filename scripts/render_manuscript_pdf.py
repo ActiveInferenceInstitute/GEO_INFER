@@ -503,7 +503,40 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="check inputs, tools and template imports without generating artifacts",
     )
+    parser.add_argument(
+        "--verify-template-receipt",
+        type=Path,
+        metavar="FILE",
+        help="verify the retained files beside a template receipt without rendering",
+    )
+    parser.add_argument(
+        "--expect-receipt-sha256",
+        metavar="HEX",
+        help="pin the exact bytes of the supplied template receipt",
+    )
     args = parser.parse_args(argv)
+    if args.verify_template_receipt is not None:
+        if (
+            args.template_root is not None
+            or args.template_python is not None
+            or args.template_revision is not None
+            or args.allow_dirty_template_render
+            or args.preflight
+        ):
+            parser.error("receipt verification cannot be combined with render options")
+        from geo_infer_test.manuscript_rendering import _verify_template_receipt
+
+        try:
+            report = _verify_template_receipt(
+                args.verify_template_receipt.absolute(),
+                expected_sha256=args.expect_receipt_sha256,
+            )
+        except (OSError, ValueError, RuntimeError) as error:
+            raise RenderError(str(error)) from error
+        print(json.dumps(report, indent=2))
+        return 0
+    if args.expect_receipt_sha256 is not None:
+        parser.error("--expect-receipt-sha256 requires --verify-template-receipt")
     if args.template_root and not args.template_revision:
         parser.error(
             "--template-root requires --template-revision with the full Git commit"
