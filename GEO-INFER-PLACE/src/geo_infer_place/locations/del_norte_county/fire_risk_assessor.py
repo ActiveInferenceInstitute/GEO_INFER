@@ -149,7 +149,13 @@ class FireRiskAssessor:
                 "NOAA weather response is missing fire-weather measurements"
             )
         temperature_c = float(weather["temperature"])
-        wind_speed_mph = float(weather["wind_speed"]) * 2.236936
+        if "wind_speed_kmh" in weather:
+            if weather["wind_speed_kmh"] is None:
+                raise RuntimeError("Missing or unsupported NOAA wind speed or unit")
+            wind_speed_mph = weather["wind_speed_kmh"] / 1.609344
+        else:
+            # Older custom integrators expose just wind_speed in m/s.
+            wind_speed_mph = float(weather["wind_speed"]) * 2.236936
         weather_data = {
             "data_source": "NOAA weather observations",
             "measurements": [
@@ -159,6 +165,11 @@ class FireRiskAssessor:
                     "temperature_f": temperature_c * 9 / 5 + 32,
                     "relative_humidity": float(weather["humidity"]),
                     "wind_speed_mph": wind_speed_mph,
+                    **{
+                        axis: weather[axis]
+                        for axis in ("lat", "lon")
+                        if axis in weather
+                    },
                     "fire_weather_index": self._calculate_fwi(
                         temperature_c, float(weather["humidity"]), wind_speed_mph
                     ),

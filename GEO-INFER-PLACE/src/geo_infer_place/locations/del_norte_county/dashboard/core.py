@@ -398,9 +398,13 @@ class AdvancedDashboard:
             and self.dashboard_data["weather_data"]["success"]
         ):
             w = self.dashboard_data["weather_data"]
+            if w.get("lat") is None or w.get("lon") is None:
+                return
+            wind = w.get("wind_speed_kmh")
+            wind_label = f"{wind:.1f} km/h" if wind is not None else "unavailable"
             folium.Marker(
-                location=[41.7450, -124.1840],
-                popup=f"<b>Weather (KCEC)</b><br>Temp: {w.get('temperature')} C<br>Wind: {w.get('wind_speed')} km/h",
+                location=[w["lat"], w["lon"]],
+                popup=f"<b>Weather (KCEC)</b><br>Temp: {w.get('temperature')} C<br>Wind: {wind_label}",
                 icon=folium.Icon(color="blue", icon="cloud"),
             ).add_to(self.layer_groups["weather"])
 

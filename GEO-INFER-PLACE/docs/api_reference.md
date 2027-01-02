@@ -66,9 +66,16 @@ Get or create a named analyzer. Supported analyzers:
 
 The Del Norte `FireRiskAssessor` computes a snapshot proxy from measured
 air temperature, relative humidity, and wind speed. Results retain the
-`fire_weather_index` and `mean_fwi` keys for compatibility. The dashboard
-labels it **Fire weather proxy (snapshot-based)**. The distribution bins
-are local PLACE score bands. The daily Canadian Fire Weather Index in
+`fire_weather_index` and `mean_fwi` keys for compatibility. When the
+NOAA observation includes a valid GeoJSON point, the dashboard can map
+the measurement and labels it **Fire weather proxy (snapshot-based)**.
+Observations without coordinates remain available for the analysis but
+do not create map markers. The NOAA wrapper preserves the provider's
+`wind_speed` and `wind_speed_unit`. It converts km/h, m/s, knots or mph to
+`wind_speed_kmh` for display. The proxy converts that value to mph. Missing
+or ambiguous nonzero wind measurements prevent scoring. Legacy custom
+integrators that only supply `wind_speed` must use m/s. The distribution
+bins are local PLACE score bands. The daily Canadian Fire Weather Index in
 [GEO-INFER-FOREST](../../GEO-INFER-FOREST/docs/api_reference.md#daily-fire-weather-at-one-station) also uses rainfall and
 prior moisture codes. Use that daily model when those inputs are available.
 
