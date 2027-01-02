@@ -61,8 +61,8 @@ export to verify how that table and the model were produced.
 The [plotter](../../../GEO-INFER-ACT/examples/plot_gauge_replay.py) checks
 the Smith River, Redwood Creek, Chetco River station order and verifies the
 six displayed Brier scores against the daily forecast and outcome traces
-before drawing the figures. To independently rerun the forecasts and compare
-the complete receipt, use the paired replay test below.
+before drawing the figures. Use the [read-only verification command](#verify-an-existing-report-without-writing-a-new-one)
+to check the complete receipt.
 
 ## Observations and dates
 
@@ -357,13 +357,13 @@ run this April comparison from the configured repository root.
 ```bash
 set -eu
 g=GEO-INFER-ACT/examples/gauges
-out=$(mktemp -d ./gauge-notice.XXXXXXXX)
+notice_out=$(mktemp -d ./gauge-notice.XXXXXXXX)
 uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- \
-  python -m geo_infer_act.runners.gauge_replay "$g/discharge.json" "$out/notice.json" \
+  python -m geo_infer_act.runners.gauge_replay "$g/discharge.json" "$notice_out/notice.json" \
   --artifact "$g/gauges.geo-infer.json" \
   --expect-data-sha256 286acfe91387b2851841f93c7fc41387ad0f7b4f01ebf3da25995519483a9c68 \
   --outage USGS-14400000 2024-04-01 2024-04-30 --announce-outage
-python3 - "$out/notice.json" <<'PYTHON'
+python3 - "$notice_out/notice.json" <<'PYTHON'
 import json
 from pathlib import Path
 import sys
@@ -459,8 +459,109 @@ print(f"Rotation Brier score {score:.6f}")
 PYTHON
 ```
 
-To verify the complete CLI report, including its normalized input digest,
-against a fresh replay, run the same checks as paired CI.
+### Verify an existing report without writing a new one
+
+Use the original dataset, exported model and scenario flags. Replace the
+positional output filename with `--verify REPORT`. These commands assume
+the output directories from the preceding examples are still in the same
+shell. Run the first check alone if you only generated the benchmark.
+
+```bash
+g=GEO-INFER-ACT/examples/gauges
+verify_gauge_report() {
+  uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- \
+    python -m geo_infer_act.runners.gauge_replay "$g/discharge.json" \
+    --artifact "$g/gauges.geo-infer.json" \
+    --expect-data-sha256 286acfe91387b2851841f93c7fc41387ad0f7b4f01ebf3da25995519483a9c68 \
+    --verify "$@"
+}
+verify_gauge_report "$out/replay.json"
+verify_gauge_report "$outage_out/outage.json" --outage USGS-14400000 2024-04-01 2024-04-30
+verify_gauge_report "$notice_out/notice.json" --outage USGS-14400000 2024-04-01 2024-04-30 --announce-outage
+```
+
+Success prints the 1,098 station-day count and the normalized input digest.
+The verifier replays the requested scenario from the supplied inputs. It
+checks every field, including model provenance, daily queries, forecasts,
+observations, delivery flags and summary scores. It never takes file paths
+or scenario settings from the receipt. A changed value yields a nonzero
+exit and the first differing path, such as `$.days[0].active.outage.queried`.
+Indices start at zero.
+
+Receipts must be UTF-8 JSON up to four MiB. Reordering object keys or
+changing indentation is fine. Array order, JSON types and decoded numeric
+values must match exactly. Floating-point differences between environments
+can fail this check. Use the original locked environment to reproduce them.
+Verification checks reproducibility against the chosen inputs. The
+[paired workflow](../../../.github/workflows/gnn-interchange.yml) also
+checks raw archive normalization, the GNN export and independent numerical
+tests.
+
+### Where does the annual error gap come from?
+
+Use the ordinary benchmark. After verification, group the **saved**
+pre-query forecasts by station and observed flow class. The grouping happens
+after the entire replay, so it cannot affect the query decisions.
+
+```bash
+verify_gauge_report "$out/replay.json" && python3 - "$out/replay.json" <<'PYTHON'
+import csv
+import json
+import statistics
+import sys
+from pathlib import Path
+
+report = json.loads(Path(sys.argv[1]).read_bytes())
+writer = csv.writer(sys.stdout, lineterminator="\n")
+writer.writerow(["site", "high", "station_days", "active_mse", "rotation_mse",
+                 "contribution_to_annual_gap"])
+n = report["station_days"]
+assert n == 1098
+totals = [[], []]
+for index, site in enumerate(report["stations"]):
+    for high in (0, 1):
+        pairs = []
+        for day in report["days"]:
+            if day["actual"][index] == high:
+                a = day["forecast"][index]
+                r = day["baselines"]["rotate"]["forecast"][index]
+                pairs.append(((a-high)**2, (r-high)**2))
+        totals[high].extend(pairs)
+        left, right = zip(*pairs, strict=True)
+        writer.writerow([site["id"], high, len(pairs), statistics.mean(left),
+                         statistics.mean(right), sum(a-r for a, r in pairs)/n])
+for high, pairs in enumerate(totals):
+    left, right = zip(*pairs, strict=True)
+    writer.writerow(["all", high, len(pairs), statistics.mean(left),
+                     statistics.mean(right), sum(a-r for a, r in pairs)/n])
+assert [len(rows) for rows in totals] == [704, 394]
+for i, policy in enumerate(("active", "rotate")):
+    score = statistics.mean(pair[i] for rows in totals for pair in rows)
+    assert abs(score - report["scores"][policy]["brier"]) < 1e-12
+PYTHON
+```
+
+| Observed class | Station-days | Active mean squared error | Rotation mean squared error | Contribution to annual gap |
+| --- | ---: | ---: | ---: | ---: |
+| Below threshold | 704 | 0.02902 | 0.02755 | +0.00094 |
+| At or above threshold | 394 | 0.08417 | 0.07593 | +0.00296 |
+
+The last column sums active loss minus rotation loss within a group and
+divides by all 1,098 station-days. The two contributions add to the annual
+gap of 0.00390 before rounding. Sum either the six station rows or the
+two `all` rows. Combining both would count the observations twice.
+
+High-flow cases account for about 76% of the net gap. The largest single
+contribution is from the 127 high-flow cases at Chetco (+0.00224).
+At Redwood Creek active querying had lower error in both classes. These
+are retrospective conditional errors from one year. High flow means the
+station's training threshold was reached. It carries no flood warning
+classification.
+
+### Repeat the paired CI checks locally
+
+To exercise the integration tests against the benchmark, run the following
+command from the same shell as the benchmark example.
 
 ```bash
 GEO_GAUGE_RECEIPT="$PWD/$out/replay.json" uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- \
