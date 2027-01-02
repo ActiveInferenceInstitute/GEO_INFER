@@ -13,7 +13,18 @@ needs additional math, table, or figure support.
 \usepackage{booktabs}
 \usepackage{longtable}
 \usepackage{array}
+\usepackage{xcolor}
 \usepackage{hyperref}
+% Dark ink for internal navigation, deep red for sources on white paper.
+\definecolor{GIink}{HTML}{283643}
+\definecolor{GIsource}{HTML}{941D28}
+\AtBeginDocument{\hypersetup{linkcolor=GIink,citecolor=GIsource,urlcolor=GIsource}}
+% Display the calendar date. Keep the full commit timestamp in the source record.
+\makeatletter
+\def\GIcalendardate#1T#2\relax{#1}
+\AtBeginDocument{\edef\@date{\expandafter\GIcalendardate\@date T\relax}}
+\makeatother
+\setcounter{tocdepth}{2}
 \usepackage[capitalise,noabbrev]{cleveref}
 \usepackage{natbib}
 % Shared line-breaking policy for both the local and template-backed renderers.

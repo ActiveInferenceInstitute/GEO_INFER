@@ -1,7 +1,104 @@
 # Reproducing the GEO-INFER paper
 
-Start with the [manuscript source](../manuscript/README.md), then use the [research artifact contract](../../GEO-INFER-INTRA/docs/integration/research_artifacts.md) to identify what each verification group measures. The [module index](../index.md#modules-by-theme) points to each module's own documentation and implementation.
+Start in a [configured workspace](../../README.md#choose-an-installation-profile)
+at the GEO_INFER repository root. Choose the result you need.
 
-Run the verification, convergence, and rendering arms from a clean checkout with the workspace dependencies and TeX tools installed. The [gate guide](../../GEO-INFER-TEST/docs/gate.md) covers the required commands and receipts. Use [the renderer guide](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md) when invoking the pinned `docxology/template` lane.
+| Goal | Start with | What to inspect |
+| --- | --- | --- |
+| Understand the paper | [Abstract](../manuscript/00_abstract.md), [methods](../manuscript/03_methods.md), [evidence](../manuscript/04_artifacts_and_evidence.md) | The authors' Markdown contains variables. The rendered paper resolves them from the measured checkout. |
+| Reproduce the river study | [Gauge replay](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md) | A separate offline experiment fits daily flow patterns, queries one station per day and scores all three. |
+| Preview a change | [Local PDF](#local-pdf) | Pandoc and XeLaTeX lay out the paper. A preview may carry an older or unrun verification record. |
+| Include cover art and contents | [Template PDF](#template-pdf) | The isolated docxology/template interpreter adds the cover, contents and bibliography. |
+| Support an evidence claim | [Measure a revision](#measure-a-revision) | Compare source revision, fingerprint, verification tier and individual outcomes. |
 
-The authored sections, bibliography, preamble, and configuration are under `docs/manuscript/`. The generator produces resolved sections and figures under `output/`. A development render can reuse an existing verification record or explicitly report that no matching verification was run. To make evidence claims about a publication revision, generate and retain a fresh verification record for that revision.
+## Local PDF
+
+Use Pandoc, pandoc-crossref and XeLaTeX on PATH. The following shell helper
+uses the [Linux native library profile](../../GEO-INFER-TEST/docs/native_io_profiles.md).
+On other platforms run the same Python commands in your configured workspace
+without the Linux wrapper.
+
+```bash
+geo_paper() {
+  uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- python "$@"
+}
+geo_paper scripts/render_manuscript_pdf.py --preflight
+geo_paper scripts/render_manuscript_pdf.py
+```
+
+Open `output/pdf/GEO-INFER_combined.pdf`. Compare its SHA-256 with
+`docs/default-render-receipt.json`. The default renderer intentionally writes
+a Git-visible receipt. Keep it with that PDF. Use a separate clean checkout
+for a clean template render if the receipt or other work is uncommitted.
+Both commands target the same convenient PDF path.
+
+## Template PDF
+
+The [template setup](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#select-a-clean-template-checkout)
+uses a separate checkout and environment. With the variables from that guide
+and the helper above, run the following from the GEO_INFER root.
+
+```bash
+geo_template_pdf() {
+  geo_paper scripts/render_manuscript_pdf.py \
+    --template-root "$GEO_TEMPLATE_ROOT" \
+    --template-python "$GEO_TEMPLATE_PYTHON" \
+    --template-revision "$GEO_TEMPLATE_COMMIT" "$@"
+}
+geo_template_pdf --preflight
+geo_template_pdf
+```
+
+Preflight checks the source list, module catalog, executable paths, checkout
+and template imports before generating figures. It does not compile TeX.
+Use `--allow-dirty-template-render` on both calls for an explicitly labeled
+development preview. The template checkout must always be clean.
+
+Keep the printed receipt and its adjacent `pdf/` and `figures/` directories.
+The receipt identifies the retained PDF and the rendering environment.
+A later build can replace the convenient copy under `output/pdf/`.
+Read the [output checks](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#cover-and-output-checks)
+before distributing a PDF.
+
+## Measure a revision
+
+1. Edit [authored sections](../manuscript/SYNTAX.md) and the bibliography.
+   Commit the source. Run the following from the repository root, review
+   the generator's metadata change and commit just the refreshed config
+   if it changed.
+
+   ```bash
+   geo_paper docs/manuscript/generate_research_artifacts.py --refresh-config
+   git diff -- docs/manuscript/config.yaml
+   ```
+
+2. From the clean revision, run the default verification groups and check
+   the resolved manuscript, registry and artifacts.
+
+   ```bash
+   geo_paper docs/manuscript/generate_research_artifacts.py --verify --rerun-verification
+   geo_paper docs/manuscript/generate_research_artifacts.py --check
+   ```
+
+   For a publication build follow the [full verification procedure](../../GEO-INFER-INTRA/docs/integration/research_artifacts.md#build-and-check-a-clean-publication).
+   It also runs the unit, integration, performance and H3 groups. Preserve
+   the original receipts, including any failures or unrun groups.
+
+3. Render from that checkout. Check the resulting PDF immediately, before
+   switching renderers. Poppler supplies pdfinfo, pdftotext and pdfimages.
+
+   ```bash
+   geo_paper GEO-INFER-TEST/run_unified_tests.py --module ROOT --category manuscript-render --timeout 600 --show-failures
+   geo_paper GEO-INFER-TEST/run_unified_tests.py --module ROOT --category manuscript --timeout 600 --show-failures
+   ```
+
+## Diagnose a failed build
+
+| Symptom | Next check |
+| --- | --- |
+| Missing or mismatched catalog entry | Match the filename and opening heading under [sections](../manuscript/sections/) to the package that owns the source. |
+| Unknown or unused citation | Compare the citation key with [references.bib](../manuscript/references.bib). Also check the module chapters. |
+| Stale metadata | Refresh after committing the source, then measure the clean revision again. |
+| Template import or revision failure | Verify the two checkouts separately and use the absolute path to the template environment's Python. |
+| PDF exists after an error | Inspect the current attempt's receipt and log. A previous PDF can remain at the shared path. |
+| Numbers differ across runs | Compare `source_commit`, `source_hash` and verification provenance in `output/data/research_manifest.json`. |

@@ -112,6 +112,59 @@ class TestValidateDocumentation:
         )
         assert any("missing_target.md" in error for error in errors)
 
+    def test_docs_navigation_checks_markdown_fragments(self, tmp_path, docs_git):
+        module = self._docs_module(
+            tmp_path,
+            {
+                "docs/README.md": (
+                    "# Documentation\n"
+                    "[Home](#documentation)\n"
+                    "[Guide](guides/start%20here.md#setup--usage)\n"
+                    "[Second heading][setup]\n"
+                    "[Explicit anchor](guides/start%20here.md#pinned)\n"
+                    "[Accent](guides/start%20here.md#caf%C3%A9)\n"
+                    "[Setext](guides/start%20here.md#next-steps)\n"
+                    "[Linked heading](guides/start%20here.md#read-the-guide)\n"
+                    "[Source](tool.py#L20)\n"
+                    "[External](https://example.org/missing.md#section)\n"
+                    "[Protocol-relative](//example.org/missing.md#section)\n"
+                    "[setup]: guides/start%20here.md?view=1#setup--usage-1\n"
+                ),
+                "docs/guides/start here.md": (
+                    "## Setup & usage\n## Setup & usage\n"
+                    "## Read [the guide](../README.md)\n"
+                    '## Café\n<a id="pinned"></a>\n\nNext steps\n----------\n'
+                ),
+                "docs/tool.py": "# line anchors are outside the Markdown check\n",
+            },
+        )
+        docs_git("add", ".")
+        assert module.validate_links((tmp_path / "docs/README.md",)) == []
+
+    def test_docs_fragments_reject_hidden_or_missing_headings(self, tmp_path, docs_git):
+        guide = "docs/guides/index.md"
+        module = self._docs_module(
+            tmp_path,
+            {
+                "docs/README.md": "[Guide](guides/index.md)\n",
+                guide: (
+                    "[Removed topic](#removed)\n"
+                    "[Comment](#comment)\n"
+                    "[Fenced example](#example)\n"
+                    "~~~markdown\n## Example\n<!--\n~~~\n"
+                    "<!--\n## Comment\n-->\n"
+                    "## Visible\n"
+                    "[Visible section](#visible)\n"
+                ),
+            },
+        )
+        docs_git("add", ".")
+        assert module.validate_links((tmp_path / "docs/README.md",)) == [
+            f"{guide}:1: missing anchor #removed",
+            f"{guide}:2: missing anchor #comment",
+            f"{guide}:3: missing anchor #example",
+        ]
+
     def test_github_entrypoint_is_authoritative_and_uses_parent_links(
         self, tmp_path, docs_git
     ):

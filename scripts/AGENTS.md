@@ -39,6 +39,8 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
 
 ## Manuscript Tooling Rules
 
+- Check `scripts/render_manuscript_pdf.py --preflight` and follow the
+  [manuscript workflow](../docs/guides/research-workflow.md) for both renderers.
 - Keep these scripts as thin orchestration surfaces over tracked data.
 - Regenerate with `uv run python docs/manuscript/generate_research_artifacts.py`;
   never hand-edit generated figures or the resolved manuscript.

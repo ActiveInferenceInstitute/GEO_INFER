@@ -1,6 +1,9 @@
 # Manuscript Syntax - GEO-INFER
 
-This manuscript uses the shared template conventions from `docs/guides/manuscript-semantics.md` in the sibling template repository.
+Follow the [standalone manuscript contract](https://github.com/docxology/template/blob/d1b97eee637ae0a2f3baaf800fbbbd288e90fc1e/docs/guides/manuscript-semantics.md#standalone-manuscript-contract)
+and the [GEO-INFER build procedure](../guides/research-workflow.md). Edit the
+sources in this directory. The generator resolves variables under
+`output/manuscript/` and both renderers consume the same section order below.
 
 ## Section Labels
 
@@ -26,8 +29,8 @@ for GEO-INFER-SEC). They are not published files in the table above: the
 render script concatenates every `docs/manuscript/sections/*.md` in alphabetical
 stem order after `S02_module_catalog.md` when it builds the combined
 document (`MODULE_CATALOG_ENTRY` and `_module_catalog_sections` in
-`scripts/render_manuscript_pdf.py`). A missing or empty `sections/`
-directory fails the render rather than publishing a truncated catalog.
+`scripts/render_manuscript_pdf.py`). The render preflight checks every source module against the catalog filenames
+and their opening headings. Missing or extra entries stop the build.
 
 Catalog entry files are plain prose with these constraints:
 

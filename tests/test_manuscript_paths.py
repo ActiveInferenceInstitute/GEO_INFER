@@ -32,7 +32,8 @@ REWRITE_RESULT = "../figures/"
 # Pandoc image syntax: the only place the rewrite is wanted.
 IMAGE_TARGET = re.compile(r"!\[[^\]]*\]\(([^)]*)\)")
 STAGED_IMAGE = re.compile(r"!\[.*?\]\(([^)\n]+)\)(?:\{#([\w:-]+)[^}\n]*\})?")
-TEX_IMAGE = re.compile(r"\\includegraphics(?:\[[^\n]*?\])?\{([^{}\n]+)\}")
+TEX_IMAGE = re.compile(r"\\includegraphics(?:\[[^\]]*\])?\{([^{}\n]+)\}")
+TEX_COVER = re.compile(r"\\includegraphics\[([^\]]*)\]\{\\detokenize\{([^{}\n]+)\}\}")
 TEX_FIGURE = re.compile(r"\\begin\{figure\}(.*?)\\end\{figure\}", re.DOTALL)
 TEX_LABEL = re.compile(r"\\label\{(fig:[\w:-]+)\}")
 PUBLISHED = ("[0-9][0-9]_*.md", "S[0-9][0-9]_*.md")
@@ -62,6 +63,21 @@ def _outside_image_targets(text: str, needle: str) -> list[str]:
 def _tex_figure_links(text: str) -> list[tuple[str, str]]:
     """Pair each active Pandoc inclusion with its own figure label."""
     active = re.sub(r"(?<!\\)(?:\\\\)*%[^\n]*", "", text)
+    # Pandoc can define empty figure environments inside preamble macros.
+    _, start, active = active.partition(r"\begin{document}")
+    assert start, "missing document body"
+    if r"\begin{titlepage}" in active:
+        before, _, title = active.partition(r"\begin{titlepage}")
+        title, end, body = title.partition(r"\end{titlepage}")
+        assert end and title.count(r"\includegraphics") == 1, (
+            "expected one active image on the cover"
+        )
+        covers = TEX_COVER.findall(title)
+        assert (
+            len(covers) == 1 and covers[0][1] == "../figures/graphical_abstract.png"
+        ), "wrong cover image"
+        assert re.search(r"alt=\{\S", covers[0][0]), "cover needs alternative text"
+        active = before + body
     links = []
     for block in TEX_FIGURE.findall(active):
         targets = TEX_IMAGE.findall(block)
@@ -144,10 +160,16 @@ def _check_rendered_targets(repo_root: Path, tmp_path: Path) -> None:
 
     original = (tmp_path / tex).read_text(encoding="utf-8")
     first, second, *_ = (target for target, _ in _tex_figure_links(original))
-    before, rest = original.split(first, 1)
+    title, separator, body = original.rpartition(r"\end{titlepage}")
+    if separator:
+        with pytest.raises(AssertionError, match="wrong cover image"):
+            _tex_figure_links(title.replace(first, second, 1) + separator + body)
+    before, rest = body.split(first, 1)
     between, after = rest.split(second, 1)
-    swapped = before + second + between + first + after
-    commented = original.replace(r"\includegraphics", r"%\includegraphics", 1)
+    swapped = title + separator + before + second + between + first + after
+    commented = (
+        title + separator + body.replace(r"\includegraphics", r"%\includegraphics", 1)
+    )
     for broken, reason in (
         (swapped, "wrong figure label"),
         (commented, "one active image"),
@@ -303,3 +325,53 @@ def test_figures_use_neutral_ink_and_red_only(generator) -> None:
         assert red >= green == blue, colour
     assert generator.SOURCE_COLOR != generator.TEST_COLOR
     assert len(set(generator.STATUS_COLORS.values())) == len(generator.STATUS_COLORS)
+
+
+def test_catalog_preflight_requires_a_complete_matched_module_set(
+    repo_root, tmp_path, monkeypatch
+):
+    """Omission or accidental renaming of one chapter must fail before generation."""
+    renderer = runpy.run_path(str(repo_root / "scripts/render_manuscript_pdf.py"))
+    catalog = renderer["_module_catalog_sections"]
+    chapters = tmp_path / "sections"
+    chapters.mkdir()
+    for name in ("SPACE", "TIME"):
+        (tmp_path / f"GEO-INFER-{name}" / "src").mkdir(parents=True)
+    monkeypatch.setitem(catalog.__globals__, "REPO_ROOT", tmp_path)
+    monkeypatch.setitem(catalog.__globals__, "MODULE_SECTIONS_DIR", chapters)
+    (chapters / "space.md").write_text("## GEO-INFER-SPACE — Spatial coordinates")
+    with pytest.raises(renderer["RenderError"], match="missing=.*time"):
+        catalog()
+    time = chapters / "time.md"
+    time.write_text("## GEO-INFER-SPACE — Incorrect heading")
+    with pytest.raises(renderer["RenderError"], match="wrong module heading"):
+        catalog()
+    time.write_text("## GEO-INFER-TIME — Timestamps")
+    assert catalog().count("## GEO-INFER-") == 2
+
+
+def test_cli_preflight_has_no_hydration_side_effects(
+    repo_root, monkeypatch, tmp_path, capsys
+):
+    """Test path discovery without requiring a TeX distribution."""
+    renderer = runpy.run_path(str(repo_root / "scripts/render_manuscript_pdf.py"))
+    main = renderer["main"]
+    monkeypatch.setitem(main.__globals__, "REQUIRED_TOOLS", ("git",))
+    monkeypatch.setitem(
+        main.__globals__, "_hydrate", lambda: pytest.fail("preflight generated outputs")
+    )
+    with pytest.raises(SystemExit) as missing:
+        main(["--template-root", str(tmp_path)])
+    assert missing.value.code == 2
+    assert "requires --template-revision" in capsys.readouterr().err
+    assert main(["--preflight"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["lane"] == "local"
+    assert result["tools"]["git"] == shutil.which("git")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(renderer["RenderError"], match="not installed"):
+        main(["--preflight"])
+    assert result["catalog_entries"] == len(
+        list((repo_root / "docs/manuscript/sections").glob("*.md"))
+    )
+    assert result["sections"] == len(renderer["SECTION_ORDER"])

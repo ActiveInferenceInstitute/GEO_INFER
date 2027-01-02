@@ -47,6 +47,16 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
 
 ## Research Verification
 
+Start with the [build and troubleshooting guide](../guides/research-workflow.md).
+The [syntax reference](SYNTAX.md) lists the published sections and catalog
+rules. The [gauge study](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md)
+provides the empirical inputs and independently reproducible comparisons.
+
+Use `scripts/render_manuscript_pdf.py --preflight` to check the local tools
+and catalog without generating files. The [template procedure](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md)
+adds the graphical cover and table of contents. Each template attempt retains
+its own files. The shared PDF path always refers to the last delivered build.
+
 - After committing source changes, run `uv run python docs/manuscript/generate_research_artifacts.py --refresh-config`
   and commit only `docs/manuscript/config.yaml` separately. Commits limited to
   this config or the standalone INTRA development-tool list leave the

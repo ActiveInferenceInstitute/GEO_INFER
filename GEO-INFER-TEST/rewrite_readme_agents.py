@@ -437,16 +437,16 @@ def validation_commands(path: Path, module: ModuleInfo | None) -> str:
 REPOSITORY_DOC_HUBS: dict[str, str] = {
     "docs": """# GEO-INFER documentation
 
-- Install the workspace, run a geospatial analysis, or exchange a model
-  with GNN. [Guides](guides/README.md)
-- Find a module's package, implementation guide and supported interfaces.
-  [Reference](reference/README.md)
-- Follow a runnable example from its scenario through its model to its
-  verification. [Examples](examples/README.md)
-- Validate documentation and source, contribute, or prepare a release.
-  [Development](development/README.md)
-- Reproduce the framework manuscript and inspect research provenance.
-  [Manuscript](manuscript/README.md)
+| Goal | Start here |
+| --- | --- |
+| Install one package and index a coordinate | [H3 quick start](../README.md#quick-start) |
+| Build a spatial Active Inference model | [First SPACE → ACT analysis](../GEO-INFER-INTRA/docs/getting_started/first_analysis.md) |
+| Replay measured river flows with one query per day | [Three USGS gauges](../GEO-INFER-INTRA/docs/examples/gauge_replay.md) |
+| Inspect an interface or exchange a GNN model | [Workflow guides](guides/README.md) |
+| Find a package and its supported interfaces | [Reference](reference/README.md) |
+| Choose a worked example | [Examples](examples/README.md) |
+| Validate a change or prepare a release | [Development](development/README.md) |
+| Reproduce the framework manuscript | [Manuscript](manuscript/README.md) |
 
 The INTRA module maintains the framework concepts, tutorials and integration
 contracts. Each module owns its own implementation and operational README.
@@ -467,13 +467,15 @@ can conceal different geographical support.
 ## Inspect a spatial operation before using it
 
 For a single coordinate, start with the [H3 example](../../README.md#quick-start).
-For the commands below, use the [full workspace](../../README.md#choose-an-installation-profile)
-and run from the repository root.
+For API discovery in a focused workspace, run these commands from the
+repository root. If API and SPACE are already installed together, start at
+`geo-infer modules`.
 
 ```bash
-uv run --frozen geo-infer modules
-uv run --frozen geo-infer catalog SPACE --query latlng --limit 5
-uv run --frozen geo-infer describe geo_infer_space:latlng_to_cell
+uv sync --locked --no-dev --package geo-infer-api --package geo-infer-space
+uv run --frozen --no-sync geo-infer modules
+uv run --frozen --no-sync geo-infer catalog SPACE --query latlng --limit 5
+uv run --frozen --no-sync geo-infer describe geo_infer_space:latlng_to_cell
 ```
 
 Check the installed status of SPACE first. A catalog search finds definitions
@@ -487,6 +489,7 @@ before using a result in a model.
 
 - [Install GEO-INFER and select a workspace profile](../../GEO-INFER-INTRA/docs/getting_started/installation_guide.md)
 - [Run a first SPACE → ACT analysis](../../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
+- [Replay measured USGS flows offline](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md#reproduce-the-study-offline)
 - [Exchange models with GNN and find FEP_Formal evidence](gnn-interoperability.md)
 - [Compare flood-warning costs across spatial reporting zones](flood-warning-zones.md)
 - [Replay the warning certificate](flood-warning-zones.md#replay-the-zone-policy) or [price a gauge-cell lookup](flood-warning-zones.md#is-it-worth-paying-for-the-gauge-cell-label).
@@ -497,11 +500,11 @@ before using a result in a model.
 These examples connect model inputs to an executable calculation and a way
 to check its results.
 
-- Homeward: an adult salmon infers its position and homes up the lower Smith
-  River from noisy habitat and odor cues. [Homeward](homeward/README.md)
-- Four fictional flood gauges illustrate the cost of sharing a warning across
-  a zone and the value of paying for a precise location. [Warning decisions
-  and replayable certificate](../guides/flood-warning-zones.md)
+| Example | Inputs and task | Reproduce |
+| --- | --- | --- |
+| [Three USGS gauges](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md) | Use historical discharge readings to compare daily sensing policies in a held-out water year | [Offline replay and scores](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md#reproduce-the-study-offline) |
+| [Homeward](homeward/README.md) | USGS river geometry with simulated salmon movement and cues | [Reference replay and tests](homeward/09-verification-and-tests.md) |
+| [Flood-warning decisions](../guides/flood-warning-zones.md) | Use fictional gauge cases to compare zone policies and price a precise cell lookup | [Replay the warning certificate](../guides/flood-warning-zones.md#replay-the-zone-policy) |
 
 To add an example, follow
 [Extending Homeward and writing your own example](homeward/11-extending-and-experiments.md).
@@ -579,26 +582,42 @@ in it. The exhaustive reference stays in
 - [Look up package names and source and test counts](../../README.md#module-index)
 - [Read the framework architecture](../../GEO-INFER-INTRA/docs/overview.md)
 - [Find the public APIs](../../GEO-INFER-INTRA/docs/api/index.md)
+- [Check installed interfaces from the CLI](../guides/README.md#inspect-a-spatial-operation-before-using-it)
 - [Look up Active Inference conventions](../../GEO-INFER-INTRA/docs/active_inference_guide.md)
 - [Look up Bayesian inference conventions](../../GEO-INFER-INTRA/docs/bayesian_inference_guide.md)
 - [Look up H3 cell identifiers and spatial formats](../../GEO-INFER-INTRA/docs/geospatial/data_formats/h3/index.md)
 """,
     "docs/development": """# GEO-INFER development and release
 
+## Choose a check
+
+Use a synchronized [workspace profile](../../README.md#choose-an-installation-profile)
+and run from the repository root. For a documentation change, the local
+docs gate checks generated guide freshness, links and documentation contracts.
+
+```bash
+uv run --frozen --no-sync python scripts/gate.py docs
+```
+
+For Python changes, start with the owning module's focused tests. Use the
+[gate guide](../../GEO-INFER-TEST/docs/gate.md) to select wider checks and
+review native dependencies before running scientific workloads. For a manuscript
+change, follow the [research workflow](../guides/research-workflow.md).
+
 ## Change a generated guide
 
 Both repository landing pages, module signposts and this guide are generated.
 Edit the [generator](../../GEO-INFER-TEST/rewrite_readme_agents.py) or the
-owning module's source metadata. From a synchronized workspace, run
+owning module's source metadata. From the repository root, run
 
 ```bash
-uv run --frozen python GEO-INFER-TEST/rewrite_readme_agents.py
+uv run --frozen --no-sync python GEO-INFER-TEST/rewrite_readme_agents.py
 git diff --stat
-uv run --frozen python GEO-INFER-TEST/rewrite_readme_agents.py --check
+uv run --frozen --no-sync python GEO-INFER-TEST/rewrite_readme_agents.py --check
 ```
 
 Inspect the full diff before staging. The check detects missing directory
-guides and drift. Run the documentation gate below to test the wider set of
+guides and drift. Run the documentation gate above to test the wider set of
 links and examples, then follow the [source and manuscript workflow](../../AGENTS.md#modular-hygiene-contract).
 
 ## Contributor references
@@ -828,8 +847,9 @@ design before running it.
     "scripts": """
 ## Manuscript Tooling
 
-- These seven tracked helpers build the manuscript figures and render the PDF;
-  the manuscript source and artifact generator live in `manuscript/`.
+- Use the [manuscript workflow](../docs/guides/research-workflow.md) to
+  preflight the catalog and tools, then render the local or template PDF.
+  Sources and the generator live in [docs/manuscript](../docs/manuscript/README.md).
 - The `manuscript_fig_*.py` scripts export the framework, theme, and verification
   figures into generated `output/figures/`.
 - `z_generate_manuscript_variables.py` and `render_manuscript_pdf.py` hydrate the
@@ -1059,6 +1079,8 @@ services separately before using the optional streaming tools.
     "scripts": """
 ## Manuscript Tooling Rules
 
+- Check `scripts/render_manuscript_pdf.py --preflight` and follow the
+  [manuscript workflow](../docs/guides/research-workflow.md) for both renderers.
 - Keep these scripts as thin orchestration surfaces over tracked data.
 - Regenerate with `uv run python docs/manuscript/generate_research_artifacts.py`;
   never hand-edit generated figures or the resolved manuscript.
@@ -1112,6 +1134,16 @@ def module_readme_notes(path: Path, module: ModuleInfo | None) -> str:
     if path.parent == REPO_ROOT / "docs" / "manuscript":
         return """
 ## Research Verification
+
+Start with the [build and troubleshooting guide](../guides/research-workflow.md).
+The [syntax reference](SYNTAX.md) lists the published sections and catalog
+rules. The [gauge study](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md)
+provides the empirical inputs and independently reproducible comparisons.
+
+Use `scripts/render_manuscript_pdf.py --preflight` to check the local tools
+and catalog without generating files. The [template procedure](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md)
+adds the graphical cover and table of contents. Each template attempt retains
+its own files. The shared PDF path always refers to the last delivered build.
 
 - After committing source changes, run `uv run python docs/manuscript/generate_research_artifacts.py --refresh-config`
   and commit only `docs/manuscript/config.yaml` separately. Commits limited to
@@ -2223,7 +2255,7 @@ indexing, Bayesian models, agents, and domain workflows for ecological, civic,
 and commercial applications. Developed by the
 [Active Inference Institute](https://activeinference.org).
 
-[Get started](#quick-start) · [Documentation]({link_prefix}GEO-INFER-INTRA/docs/index.md) ·
+[Get started](#quick-start) · [Documentation]({link_prefix}docs/README.md) ·
 [Module index](#module-index) · [Contribute]({link_prefix}CONTRIBUTING.md) ·
 [Open work]({link_prefix}TODO.md)
 

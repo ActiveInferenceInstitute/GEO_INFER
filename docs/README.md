@@ -1,15 +1,15 @@
 # GEO-INFER documentation
 
-- Install the workspace, run a geospatial analysis, or exchange a model
-  with GNN. [Guides](guides/README.md)
-- Find a module's package, implementation guide and supported interfaces.
-  [Reference](reference/README.md)
-- Follow a runnable example from its scenario through its model to its
-  verification. [Examples](examples/README.md)
-- Validate documentation and source, contribute, or prepare a release.
-  [Development](development/README.md)
-- Reproduce the framework manuscript and inspect research provenance.
-  [Manuscript](manuscript/README.md)
+| Goal | Start here |
+| --- | --- |
+| Install one package and index a coordinate | [H3 quick start](../README.md#quick-start) |
+| Build a spatial Active Inference model | [First SPACE → ACT analysis](../GEO-INFER-INTRA/docs/getting_started/first_analysis.md) |
+| Replay measured river flows with one query per day | [Three USGS gauges](../GEO-INFER-INTRA/docs/examples/gauge_replay.md) |
+| Inspect an interface or exchange a GNN model | [Workflow guides](guides/README.md) |
+| Find a package and its supported interfaces | [Reference](reference/README.md) |
+| Choose a worked example | [Examples](examples/README.md) |
+| Validate a change or prepare a release | [Development](development/README.md) |
+| Reproduce the framework manuscript | [Manuscript](manuscript/README.md) |
 
 The INTRA module maintains the framework concepts, tutorials and integration
 contracts. Each module owns its own implementation and operational README.

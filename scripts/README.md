@@ -35,8 +35,9 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
 
 ## Manuscript Tooling
 
-- These seven tracked helpers build the manuscript figures and render the PDF;
-  the manuscript source and artifact generator live in `manuscript/`.
+- Use the [manuscript workflow](../docs/guides/research-workflow.md) to
+  preflight the catalog and tools, then render the local or template PDF.
+  Sources and the generator live in [docs/manuscript](../docs/manuscript/README.md).
 - The `manuscript_fig_*.py` scripts export the framework, theme, and verification
   figures into generated `output/figures/`.
 - `z_generate_manuscript_variables.py` and `render_manuscript_pdf.py` hydrate the

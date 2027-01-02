@@ -158,3 +158,58 @@ def test_actual_worker_deadline_preserves_captured_output_and_failure(tmp_path):
     assert receipt["process_evidence"]["target_returncode"] is None
     assert receipt["process_evidence"]["cleanup_seconds"] >= 0
     assert "native worker deadline waiting" in (attempt / "render.log").read_text()
+
+
+def test_previous_pdf_cannot_satisfy_a_new_attempt(tmp_path):
+    """A successful old build cannot stand in for absent or invalid output."""
+    from geo_infer_test.manuscript_rendering import _deliver_render
+
+    destination = tmp_path / "shared"
+    destination.mkdir()
+    previous = destination / "GEO-INFER_combined.pdf"
+    previous.write_bytes(b"%PDF-previous")
+    attempt = tmp_path / "attempt"
+    files = attempt / "pdf"
+    files.mkdir(parents=True)
+    for name in (
+        "_template_input.md",
+        "_combined_manuscript.md",
+        "_combined_manuscript.tex",
+        "_combined_manuscript.log",
+    ):
+        (files / name).write_text("render record")
+    with pytest.raises(RuntimeError, match="fresh regular"):
+        _deliver_render(attempt, destination)
+    fresh = files / previous.name
+    fresh.write_bytes(b"failed build")
+    with pytest.raises(RuntimeError, match="invalid PDF"):
+        _deliver_render(attempt, destination)
+    assert previous.read_bytes() == b"%PDF-previous"
+    assert list(destination.iterdir()) == [previous]
+
+
+@pytest.mark.parametrize(
+    "defect",
+    [
+        "Missing character: There is no glyph",
+        "LaTeX Warning: There were undefined references.",
+        "Package natbib Warning: There were undefined citations.",
+    ],
+)
+def test_incomplete_final_log_blocks_publication(tmp_path, defect):
+    """The final pass controls delivery even when PDF bytes exist."""
+    from geo_infer_test.manuscript_rendering import _deliver_render
+
+    files = tmp_path / "pdf"
+    files.mkdir()
+    for name in (
+        "_template_input.md",
+        "_combined_manuscript.md",
+        "_combined_manuscript.tex",
+    ):
+        (files / name).write_text("render record")
+    (files / "_combined_manuscript.log").write_text("first line\n" + defect)
+    (files / "GEO-INFER_combined.pdf").write_bytes(b"%PDF-1.5")
+    with pytest.raises(RuntimeError, match="unresolved"):
+        _deliver_render(tmp_path, tmp_path / "absent")
+    assert not (tmp_path / "absent").exists()
