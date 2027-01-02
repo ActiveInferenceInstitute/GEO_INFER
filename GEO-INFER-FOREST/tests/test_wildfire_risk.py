@@ -191,6 +191,39 @@ class TestFireWeatherIndex:
         assert winter["dmc"] < dry["dmc"]
         assert winter["dc"] < dry["dc"]
 
+    def test_southern_hemisphere_shifts_monthly_factors(
+        self, analyzer, high_risk_observation
+    ):
+        # cffdrs moves the DMC day-length and DC seasonal tables by six months
+        # south of the equator. FFMC has no monthly term, so it must not move.
+        weather = replace(
+            high_risk_observation,
+            temperature_c=25,
+            relative_humidity=40,
+            wind_speed_kmh=20,
+            precipitation_mm=0,
+            timestamp="2024-01-15T12:00:00",
+        )
+        south_january = analyzer.calculate_fire_weather_index(
+            weather, hemisphere="south"
+        )
+        north_july = analyzer.calculate_fire_weather_index(
+            replace(weather, timestamp="2024-07-15T12:00:00"),
+            hemisphere="north",
+        )
+        north_january = analyzer.calculate_fire_weather_index(weather)
+        assert south_january["hemisphere"] == "south"
+        assert north_january["hemisphere"] == "north"
+        assert south_january["components"] == north_july["components"]
+        assert south_january["fwi"] == north_july["fwi"]
+        assert (
+            south_january["components"]["ffmc"] == (north_january["components"]["ffmc"])
+        )
+        assert south_january["components"]["dmc"] != north_january["components"]["dmc"]
+        assert south_january["components"]["dc"] != north_january["components"]["dc"]
+        with pytest.raises(ValueError, match="hemisphere"):
+            analyzer.calculate_fire_weather_index(weather, hemisphere="equator")
+
     @pytest.mark.parametrize(
         "old_duff, expected_duff", [(33, 19.581847), (50, 30.858455), (75, 45.900143)]
     )

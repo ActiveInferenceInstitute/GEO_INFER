@@ -42,10 +42,16 @@ class FireRiskAssessor:
         It represents soil moisture deficit in hundredths of an inch
         of water, converted here to the standard 0-800 scale.
 
-        Formula follows Keetch & Byram (1968):
-        dQ = (800 - Q_prev) * (0.968 * exp(0.0486*T) - 8.30) * dt
-             / (1 + 10.88 * exp(-0.00174 * R_annual))
-        where T = max temperature (C), R_annual = mean annual precip (mm).
+        Formula follows Keetch & Byram (1968) on the 0-800 scale.
+        Daily maximum temperature is converted from Celsius to Fahrenheit
+        because the 0.0486 coefficient is for degrees Fahrenheit:
+
+        dQ = (800 - Q) * (0.968 * exp(0.0486*T_F) - 8.30) * dt
+             / (1 + 10.88 * exp(-0.001736 * R_mm))
+
+        R_mm is mean annual precipitation in millimetres. The factor
+        -0.001736 per millimetre is the metric form of -0.0441 per inch
+        (Crane 1982; Alexander 1990) and must not be applied to inches.
 
         Args:
             daily_max_temp_c: Array of daily maximum temperatures (Celsius).
@@ -69,12 +75,12 @@ class FireRiskAssessor:
             temp_c = max(0.0, daily_max_temp_c[i])
             temp_f = temp_c * 9.0 / 5.0 + 32.0
 
-            r_annual_inches = mean_annual_precip_mm / 25.4
-
+            # -0.001736 is the millimetre coefficient. Dividing by 25.4
+            # first would apply it to inches and understate drying.
             numerator = (800.0 - q_after_rain) * (
                 0.968 * np.exp(0.0486 * temp_f) - 8.30
             )
-            denominator = 1.0 + 10.88 * np.exp(-0.001736 * r_annual_inches)
+            denominator = 1.0 + 10.88 * np.exp(-0.001736 * mean_annual_precip_mm)
 
             dq = numerator / (denominator * 1000.0) if denominator != 0 else 0.0
             dq = max(0.0, dq)

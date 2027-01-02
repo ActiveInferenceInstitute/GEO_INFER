@@ -5,6 +5,7 @@ Comprehensive tests for the spatial_statistics module.
 import numpy as np
 import pytest
 from geo_infer_math.core.spatial_statistics import (
+    GetisOrd,
     MoranI,
     getis_ord_g,
     ripley_k,
@@ -118,6 +119,49 @@ def test_getis_ord_g():
 
     # The low values should be cold spots (negative z-scores)
     assert np.all(result["z_scores"][0:4] < 0)
+
+
+def test_getis_ord_g_star_z_uses_sum_of_squared_weights():
+    """Gi* z-scores follow Ord and Getis (1995), not a squared row sum.
+
+    The standard error uses ``n * sum(w**2) - (sum w)**2``. Repeating
+    ``(sum w)**2`` in both terms divides by ``|sum w|`` instead and
+    disagrees with ``GetisOrd`` whenever a row has more than one weight.
+    """
+    values = np.array([1.0, 2.0, 3.0, 6.0])
+    weights = np.array(
+        [
+            [0.0, 1.0, 1.0, 0.0],
+            [1.0, 0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0, 1.0],
+            [0.0, 1.0, 1.0, 0.0],
+        ],
+        dtype=float,
+    )
+
+    result = getis_ord_g(values, weights)
+    n = values.size
+    mean = float(values.mean())
+    spread = float(np.sqrt(np.mean(values**2) - mean**2))
+    expected = np.empty(n)
+    collapsed = np.empty(n)
+    for i in range(n):
+        row = weights[i]
+        row_sum = float(row.sum())
+        numerator = float(np.dot(row, values) - mean * row_sum)
+        scale = (n * float(np.dot(row, row)) - row_sum**2) / (n - 1)
+        expected[i] = numerator / (spread * np.sqrt(scale))
+        collapsed[i] = numerator / (spread * abs(row_sum))
+
+    assert np.allclose(result["z_scores"], expected)
+    assert not np.allclose(result["z_scores"], collapsed)
+    class_z = GetisOrd(weights).compute(values)["z_scores"]
+    assert np.allclose(result["z_scores"], class_z)
+
+    equal = np.ones((n, n))
+    equal_result = getis_ord_g(values, equal)
+    assert np.allclose(equal_result["z_scores"], 0.0)
+    assert np.allclose(equal_result["local_g"], 1.0)
 
 
 def test_ripley_k():
