@@ -884,6 +884,7 @@ design before running it.
 - The manuscript job checks that `pandoc-crossref` was built for the installed
   Pandoc version before it renders the PDF.
 - Use `manuscript-template.yml` for a separate docxology/template PDF.
+  Select `full_validation` on dispatch to measure all eleven groups.
   Download `geo-infer-template-attempt` and keep the receipt digest from the
   job summary for [offline checks](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#verify-an-archived-attempt).
 - Do not add a workflow that weakens the strict repository, test, model, or
@@ -1116,6 +1117,8 @@ services separately before using the optional streaming tools.
 - When updating the manuscript tools, verify both archive digests and the
   Pandoc build reported by `pandoc-crossref --version`. Different builds may
   report the same filter version.
+- Keep the full publication sweep separate from the default seven groups.
+  Recheck the selected tier and original measurement after rendering.
 - Keep the template revision aligned with the rendering guide. Preserve the
   separate Python environments and verify the copied attempt before upload.
 """,
@@ -1171,6 +1174,8 @@ pass `--verify-template-receipt FILE` to the same script.
 - Ordinary failures and timeouts continue the diagnostic sweep. An interruption
   retains its failed attempt and stops admission; later groups remain visibly
   not run. An incomplete sweep cannot establish acceptance.
+- For a clean publication, add `--publication` to the measurement. Recheck
+  the same tier with `--check --publication` in the original checkout.
 - Add `--full-validation` for the unit, integration, performance and H3 groups.
   Run ROOT manuscript and manuscript-render profiles separately; the render
   profile requires the actual generated PDF.

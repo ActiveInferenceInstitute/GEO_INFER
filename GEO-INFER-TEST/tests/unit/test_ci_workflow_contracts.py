@@ -986,3 +986,39 @@ def test_template_pdf_is_a_separate_read_only_render():
     assert "if" not in upload
     assert upload["with"]["path"] == "${{ runner.temp }}/verified-attempts/"
     assert upload["with"]["if-no-files-found"] == "error"
+
+
+def test_template_rechecks_the_selected_measurement_before_upload():
+    workflow = _load("manuscript-template.yml")
+    inputs = _trigger(workflow)["workflow_dispatch"]["inputs"]
+    assert inputs["full_validation"]["type"] == "boolean"
+    assert inputs["full_validation"]["default"] is False
+    job = workflow["jobs"]["template"]
+    assert job["timeout-minutes"] >= 90
+    steps = {step.get("name"): step for step in job["steps"]}
+    names = list(steps)
+    select = steps["Select publication tier"]["run"]
+    assert "docs/manuscript/generate_research_artifacts.py" in select
+    assert ".github/workflows/manuscript-template.yml" in select
+    sweep = steps["Measure all eleven publication groups"]
+    assert sweep["if"] == "steps.tier.outputs.full == 'true'"
+    assert "--full-validation --publication --rerun-verification" in sweep["run"]
+    default = steps["Measure the seven default groups"]
+    assert default["if"] == "steps.tier.outputs.full == 'false'"
+    assert "scripts/gate.py manuscript-artifacts" in default["run"]
+    render = names.index("Preflight and render the clean source")
+    check = "Recheck local publication receipts after rendering"
+    assert render < names.index(check) < names.index("Retain verified template attempt")
+    assert 'sha256sum -c "$RUNNER_TEMP/measurement.sha256"' in steps[check]["run"]
+    assert 'sha256sum -c --quiet "$RUNNER_TEMP/receipts.sha256"' in steps[check]["run"]
+    assert "--check --publication" in steps[check]["run"]
+    assert "--full-validation" in steps[check]["run"]
+    upload = steps["Retain generated research evidence"]
+    assert upload["if"] == "steps.research_evidence.outcome == 'success'"
+    standard = _load("ci.yml")["jobs"]["manuscript"]["steps"]
+    evidence = next(
+        step
+        for step in standard
+        if step.get("name") == "Retain generated research evidence"
+    )
+    assert upload["with"]["path"] == evidence["with"]["path"]

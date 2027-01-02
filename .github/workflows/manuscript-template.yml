@@ -2,6 +2,11 @@ name: GEO-INFER template PDF
 
 on:
   workflow_dispatch:
+    inputs:
+      full_validation:
+        description: Run all eleven publication groups before rendering
+        type: boolean
+        default: false
   pull_request:
     branches: [main, develop]
     paths:
@@ -29,9 +34,14 @@ jobs:
   template:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 150
     env:
       UV_PYTHON: "3.11"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
       GEO_TEMPLATE_COMMIT: d1b97eee637ae0a2f3baaf800fbbbd288e90fc1e
       GEO_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
@@ -65,9 +75,72 @@ jobs:
       - name: Install locked workspace dependencies
         uses: ./.github/actions/sync-cpu-workspace
 
-      - name: Generate research artifacts
+      - name: Select publication tier
+        id: tier
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          REQUESTED: ${{ inputs.full_validation }}
         run: |
-          uv run --no-sync python scripts/gate.py manuscript-artifacts manuscript-convergence
+          set -euo pipefail
+          full=false
+          if [[ "$REQUESTED" == true ]]; then
+            full=true
+          elif [[ -n "$BASE_SHA" ]]; then
+            changed="$(git diff --name-only "$BASE_SHA...HEAD" -- \
+              .github/workflows/manuscript-template.yml docs/manuscript/generate_research_artifacts.py)"
+            if [[ -n "$changed" ]]; then
+              full=true
+            fi
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "Full publication verification requested: $full" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Provision compatible DuckDB Spatial runtime
+        if: steps.tier.outputs.full == 'true'
+        run: |
+          mkdir -p .geo-infer-test-results/provisioning
+          uv run --no-sync python GEO-INFER-DATA/provision_duckdb_spatial.py \
+            > .geo-infer-test-results/provisioning/duckdb-spatial.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          receipt = json.loads(Path('.geo-infer-test-results/provisioning/duckdb-spatial.json').read_text())
+          assert receipt['status'] == 'verified' and receipt['extension'] == 'spatial'
+          PY
+
+      - name: Measure all eleven publication groups
+        id: sweep
+        if: steps.tier.outputs.full == 'true'
+        env:
+          UV_NO_SYNC: "1"
+        run: |
+          uv run --frozen --no-sync python -B docs/manuscript/generate_research_artifacts.py \
+            --full-validation --publication --rerun-verification
+
+      - name: Retain full sweep diagnostics
+        if: always() && (steps.sweep.outcome == 'failure' || steps.sweep.outcome == 'success')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: geo-infer-template-verification-runs
+          path: .geo-infer-test-results/runs/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Measure the seven default groups
+        if: steps.tier.outputs.full == 'false'
+        run: uv run --no-sync python scripts/gate.py manuscript-artifacts
+
+      - name: Check the measured bundle and record its verification digest
+        run: |
+          set -euo pipefail
+          uv run --no-sync python scripts/gate.py manuscript-convergence
+          sha256sum output/data/research_verification.json | tee "$RUNNER_TEMP/measurement.sha256"
+          # Keep the outer receipts and any nested attempts fixed across hydration.
+          find .geo-infer-test-results/runs -type f -name receipt.json -print0 \
+            | sort -z | xargs -0 -r sha256sum > "$RUNNER_TEMP/receipts.sha256"
+          test -s "$RUNNER_TEMP/receipts.sha256"
+          sha256sum "$RUNNER_TEMP/receipts.sha256"
 
       - name: Install the LaTeX render toolchain
         # Minimal fail-closed set: xelatex plus the packages the preamble
@@ -124,6 +197,61 @@ jobs:
           "${command[@]}" --preflight
           "${command[@]}"
 
+      - name: Recheck local publication receipts after rendering
+        env:
+          FULL: ${{ steps.tier.outputs.full }}
+        run: |
+          set -euo pipefail
+          sha256sum -c "$RUNNER_TEMP/measurement.sha256"
+          sha256sum -c --quiet "$RUNNER_TEMP/receipts.sha256"
+          args=(--check --publication)
+          if [[ "$FULL" == true ]]; then
+            args+=(--full-validation)
+          fi
+          uv run --frozen --no-sync python -B docs/manuscript/generate_research_artifacts.py "${args[@]}"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          record = json.loads(Path("output/data/research_verification.json").read_bytes())
+          names = [row["name"] for row in record["results"]]
+          summary = f"{len(names)} publication groups passed: " + ", ".join(names)
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print(summary, file=out)
+          PY
+
+      - name: Validate bounded research evidence custody
+        id: research_evidence
+        run: |
+          mkdir -p .geo-infer-test-results
+          uv run --no-sync python GEO-INFER-TEST/validate_research_evidence.py \
+            --receipt-path .geo-infer-test-results/research-custody.json
+
+      - name: Retain research custody result
+        if: always() && (steps.research_evidence.outcome == 'success' || steps.research_evidence.outcome == 'failure')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: geo-infer-template-research-custody
+          path: .geo-infer-test-results/research-custody.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Retain generated research evidence
+        if: steps.research_evidence.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: geo-infer-template-research-evidence
+          path: |
+            output/data/research_manifest.json
+            output/data/research_inventory.json
+            output/data/research_verification.json
+            output/data/manuscript_variables.json
+            output/figures/figure_registry.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Verify the transferred attempt and inspect the PDF
         run: |
           set -euo pipefail
@@ -137,6 +265,7 @@ jobs:
             --verify-template-receipt "$archive"/*/receipt.json --expect-receipt-sha256 "$digest" \
             | tee "$RUNNER_TEMP/verification.json"
           "$RUNNER_TEMP/geo-paper-template/.venv/bin/python" -I -B - "$RUNNER_TEMP/verification.json" <<'PY'
+          import hashlib
           import json
           import os
           import re
@@ -146,6 +275,11 @@ jobs:
           from PIL import Image
 
           report = json.loads(Path(sys.argv[1]).read_text())
+          receipt_file = Path(report["pdf_path"]).parents[1] / "receipt.json"
+          receipt = json.loads(receipt_file.read_bytes())
+          manifest = "output/data/research_manifest.json"
+          if hashlib.sha256(Path(manifest).read_bytes()).hexdigest() != receipt["input_sha256"][manifest]:
+              raise SystemExit("Template receipt names a different research manifest")
           expected = {
               "verified": True,
               "development": False,
@@ -192,6 +326,15 @@ jobs:
           name: geo-infer-template-attempt
           path: ${{ runner.temp }}/verified-attempts/
           if-no-files-found: error
+          retention-days: 14
+
+      - name: Keep unsuccessful render diagnostics separate
+        if: failure() && hashFiles('output/pdf/template-attempts/*/receipt.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: geo-infer-template-diagnostics
+          path: output/pdf/template-attempts/
+          if-no-files-found: warn
           retention-days: 14
 
       - name: Show worker diagnostics on failure

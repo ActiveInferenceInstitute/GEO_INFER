@@ -26,21 +26,38 @@ the proposed merge with the local renderer.
 `docs/manuscript/config.yaml`.** Its generated date changes on unrelated
 commits, so this file alone does not trigger an automatic template build.
 
-The hosted job runs the default research verification groups and convergence
-check in the locked GEO environment. It installs the pinned template and its
+Select **full_validation** on dispatch to run a fresh
+[eleven-group publication check](research_artifacts.md#measure-and-check-the-publication-revision).
+PRs that change this workflow or the research generator also run all eleven
+groups. Other template runs use the seven default groups. Both paths check
+the measured bundle before rendering. The job installs the pinned template and its
 rendering group in a separate Python 3.14 environment. After rendering, it
 copies the attempt, checks that copy against the original receipt digest and
 compares the PDF with the shared output. It compares the RGB pixels of the
 retained cover with images extracted from page one. It also checks the
 contents heading, text margins, overfull horizontal boxes, sparse text
 pages, preamble leakage and [printed gauge results](../../../docs/guides/research-workflow.md#check-the-printed-gauge-results).
-It does not run the full publication procedure or review every page.
+After rendering, the job rechecks the verification record and all saved
+attempt receipt digests. It validates the selected tier, outer group receipts
+and their logs. It compares the final research
+manifest with the digest in the template receipt. Read the group names in
+the job summary and review the pages before distribution. A publication
+check does not release the paper.
 
 From a successful job, save `receipt_sha256` from the summary separately.
 Download **geo-infer-template-attempt** within 14 days and extract it.
 Open `<id>/pdf/GEO-INFER_combined.pdf`. Keep the directory intact for
 [offline verification](#verify-an-archived-attempt) using the saved digest.
-Use the local procedure below to reproduce the render or diagnose a failure.
+Save the matching `geo-infer-template-research-evidence` archive and
+`geo-infer-template-research-custody` receipt from the same run. The first
+contains the manifest, inventory, verification record, manuscript variables
+and figure registry. Full runs also retain `geo-infer-template-verification-runs`
+for diagnosis, even when a group fails. An uploaded diagnostic file alone
+does not establish a passing run. If a render fails after writing a
+receipt, look for `geo-infer-template-diagnostics` instead of the verified
+attempt. The hosted job has a 150-minute wall limit. Cancellation or a
+runner timeout can prevent any remaining diagnostic upload. Use the local
+procedure below to reproduce the render.
 
 ## Select a clean template checkout
 

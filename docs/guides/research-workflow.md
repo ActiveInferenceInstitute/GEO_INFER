@@ -51,7 +51,8 @@ Both commands target the same convenient PDF path.
 For a clean template render, commit the GEO_INFER source and refresh the
 [manuscript metadata](#refresh-source-metadata) first. For publication, also
 run the [full verification procedure](../../GEO-INFER-INTRA/docs/integration/research_artifacts.md#build-and-check-a-clean-publication).
-For a hosted build, [download a verified attempt](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#download-a-hosted-template-render).
+On manual dispatch, select `full_validation` for eleven groups or leave it
+off for the seven default groups. Then [download a verified attempt](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#download-a-hosted-template-render).
 For local rendering, the [template setup](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#select-a-clean-template-checkout)
 uses a separate checkout and environment. With those variables and the
 [helper](#set-up-the-python-command), run the following from the GEO_INFER root.

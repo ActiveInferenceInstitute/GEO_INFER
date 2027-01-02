@@ -85,8 +85,18 @@ measurement. The second checks the resulting bundle without running tests.
 ```bash
 geo_paper docs/manuscript/generate_research_artifacts.py \
   --full-validation --publication --rerun-verification
-geo_paper docs/manuscript/generate_research_artifacts.py --check
+geo_paper docs/manuscript/generate_research_artifacts.py --check --publication --full-validation
 ```
+
+Run the second command again after a clean template render. Keep the
+original checkout, working directory and local attempts. The check compares
+the full command list and source identity and reopens the outer group
+receipts and hashed logs. It starts no tests. Inspect nested results
+separately for case counts. A seven-group measurement
+requires `--check --publication` without `--full-validation`. Ordinary
+`--check` remains available to inspect a preview without requiring local
+execution logs. For an archive transferred to another machine, use the
+[template receipt verifier](manuscript_rendering.md#verify-an-archived-attempt).
 
 On a slower CPU, add `--module-timeout 3000` to the full measurement
 command if a large module such as ACT reaches its deadline. The option
@@ -139,7 +149,8 @@ Open `output/data/research_verification.json` and follow each `results[].receipt
 relative to the repository root. A path like `../other/attempt.json` belongs
 outside this checkout. Keep that record for diagnosis and use `--verify
 --rerun-verification` to measure again. Older preview records may omit these
-paths. Publication always reruns the selected groups and checks each attempt's
+paths. Publication generation reruns the selected groups and checks each
+outer attempt's
 command, working directory, clean Git revision, outcome and capture status.
 The full publication procedure above selects all eleven groups.
 
