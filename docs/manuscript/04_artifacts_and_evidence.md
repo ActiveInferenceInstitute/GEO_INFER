@@ -175,15 +175,12 @@ not presented as a measurement of this checkout.
 
 ## Gauge-replay evidence
 
-Active querying scored 0.04881 across 1,098 station-days, outperforming
-each fixed gauge and the blind baseline. It selected Smith on 208 of
-366 days. The Smith–Redwood–Chetco rotation queried each gauge 122
-times and achieved a lower Brier score (0.04491).
-
-Rotation won after every seven-day omission [@sec:gauge_replay_method].
-Longer omissions could reverse the ranking [@tbl:gauge_sensitivity].
-Excluding 11 February through 10 May 2024 gave active querying its
-largest lead (0.00239 over 276 days).
+Across 1,098 station-days, active querying (Brier 0.04881) beat every
+fixed gauge and the blind baseline. It chose Smith 208 times in 366 days.
+Smith–Redwood–Chetco rotation scored 0.04491 with 122 visits per site.
+Rotation still won after every seven-day omission [@sec:gauge_replay_method].
+Omitting 11 February through 10 May 2024 gave active querying its largest
+lead, 0.00239 over 276 days [@tbl:gauge_sensitivity].
 
 | Days omitted | Windows | Active lower | Rotation lower |
 | ------------:| -------:| ------------:| --------------:|
@@ -194,59 +191,49 @@ largest lead (0.00239 over 276 days).
 : Paired scores omit the same dates. Windows overlap within one year.
 {#tbl:gauge_sensitivity}
 
-Rotation reduced error by 0.00810 at Smith and 0.01128 at Chetco.
-At Redwood Creek, active querying had lower error in both flow classes
-and led by 0.00768 overall. It beat fixed Chetco by 0.00560 across
-sites but trailed by 0.00992 when Redwood was excluded.
+Rotation led by 0.00810 at Smith and 0.01128 at Chetco. Active querying
+won both flow classes at Redwood Creek, leading by 0.00768 overall there.
+It beat fixed Chetco by 0.00560 across sites but trailed by 0.00992
+without Redwood. On 394 high-flow station-days, mean squared error was
+0.08417 for active querying and 0.07593 for rotation. Weighted by frequency,
+these days contributed 0.00296 of the annual gap and the other 704
+contributed 0.00094.
 
-We grouped the saved forecasts by observed outcome. On 394 high-flow
-station-days, mean squared error was 0.08417 for active querying and
-0.07593 for rotation. Those cases contributed 0.00296 of the annual
-gap after weighting by their share of all station-days. The remaining
-704 contributed 0.00094.
+On 1 October 2023, Smith River averaged 333 cubic feet per second,
+below its threshold of 3,530. That bit raised the probability of all three
+sites being below threshold from 68.30% to 91.84%. Redwood's high-flow forecast for
+2 October fell from 25.36% with the reply withheld to 6.32% with it
+received, reflecting the fitted joint distribution.
 
-A single observation illustrates how a query changed forecasts across
-sites. On 1 October 2023, Smith River's daily mean discharge was 333
-cubic feet per second, below its training threshold of 3,530. Conditioning
-on the low bit raised the probability that all three sites were below
-threshold from 68.30% to 91.84%. For 2 October the model assigned
-Redwood Creek a 6.32% chance of high flow. With the same history and
-that single reply withheld, it assigned 25.36%. The difference reflects
-the fitted joint distribution across basins.
-
-We masked one gauge for one month in each of 36 simulations of the
-same year. Both policies attempted one daily query, retained their
-predictions after a miss and scored all targets. Without notice,
-rotation won all 36 comparisons. The April 2024 Chetco outage cost
-active querying 28 replies and rotation ten (errors 0.05564 and
+We masked each gauge for each month. Both policies attempted one
+daily query, kept their prediction after a miss and scored every target.
+Without notice, rotation won all 36 comparisons. At Chetco in April,
+active querying missed 28 replies and rotation ten (errors 0.05564 and
 0.04741). Active querying missed none in nine scenarios. Its largest
 error increase was 0.01138 at Chetco in March.
 
 With notice, active querying chose the most informative available
-gauge. Rotation skipped to the next gauge for that day only.
-Both received one reply daily. Notice lowered error in 23 of 36 cases
-for active querying and 31 for rotation, raising it in four and five
-respectively. Rotation won 35 comparisons under this rule. Active
-querying won only at Chetco in February 2024 (0.04426 versus 0.04493).
-[Study guide and verification](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/f99cccfeef8f2fcb62e1bfd7769a660885deb7a2/GEO-INFER-INTRA/docs/examples/gauge_replay.md#verify-an-existing-report-without-writing-a-new-one)
+gauge and rotation skipped ahead for that day. Both received a daily
+reply. Notice lowered error in 23 of 36 cases for active querying and
+31 for rotation, raising it in four and five respectively. Rotation
+won 35 comparisons. Active querying won only at Chetco in February 2024
+(0.04426 versus 0.04493).
+[Study guide and verification](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/a2f25effed96e58fe3a39e95a371dc5a9874b6a1/GEO-INFER-INTRA/docs/examples/gauge_replay.md#explain-one-query)
 
-The pinned GNN exporter checks the retained artifact's dimensions, axis
-order and probabilities. Ontology roles describe the likelihood and
-posterior manually. The sole report modality's role,
-`LikelihoodMatrixModality0`, has no release ID. The artifact has no
-automatic annotations. In the separate Smith River model, six of twelve
-labels have paired GNN identifiers. `TransitionMatrix` resolves to
-`term-transition` and `Habit` remains unresolved. These labels specify
+The pinned GNN exporter checks dimensions, axis order and probabilities.
+We interpret likelihood and posterior roles manually. The factored
+export has no automatic annotations and its sole report role,
+`LikelihoodMatrixModality0`, has no release ID. Six of twelve Smith
+River homing labels have paired GNN IDs. `TransitionMatrix` resolves
+to `term-transition` and `Habit` remains unresolved. Labels specify
 neither axis order nor probabilities.
 [GNN factored contract](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/835fd81ef1c17fb49f8122f75ae6f5ec321c2026/src/gnn/export/geo_infer_factored_contract.md) · [Ontology role registry](https://github.com/ActiveInferenceInstitute/Active_Inference_Ontology/blob/8c016850d6e97970bea5d31a1d00d21698a15423/GNN/qualified-roles.json)
 
-FEP_Formal's notation map links posterior reconstruction (017), the
-epistemic–pragmatic balance (021), and forward filtering (157) to GEO-INFER
-constructs. These links clarify the mathematical vocabulary and its
-assumptions. For example, row 021 uses extended nonnegative reals under a
-cost premise, while the replay's real query scores can be negative. Row
-157 links a forward-filter theorem to the general Markov decision process
-implementation. The study uses its own finite conditioning step. The
+FEP_Formal maps posterior reconstruction (017), epistemic–pragmatic
+balance (021) and forward filtering (157). Row 021 uses extended
+nonnegative reals under a cost premise. The replay's expected free energy can be negative.
+Row 157 points to the general Markov decision process, while the study
+implements its own finite conditioning step. The
 [published FEP catalog](https://github.com/ActiveInferenceInstitute/fep_formal/blob/11137e715795814c9db833af46a1a301457a52ea/config/theorem_maturity.yaml)
 lists the symbols in rows 017 and 021 as primary theorems and the symbol
 in row 157 as a supporting theorem. The source check pairs each symbol
