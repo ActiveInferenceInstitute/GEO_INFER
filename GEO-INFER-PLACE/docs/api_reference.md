@@ -235,7 +235,90 @@ the same input and the UTC endpoints passed to TIME.
 
 **Module**: `geo_infer_place.core.visualization_engine`
 
-H3 hexagonal map generation and interactive dashboard creation.
+### Map archived NOAA coverage
+
+A mapped gauge means the input contains a station location and usable
+records. It says nothing about the station's current status. This example
+pairs [the coastal analysis](../locations/del_norte_county/del_norte_dashboard/coastal_resilience_analysis_20260125_162113.json)
+with [the water level archive](../locations/del_norte_county/del_norte_dashboard/tide_levels_20260125_162113.json).
+Run from the configured repository root on Linux with the native I/O
+profile, or use `uv run --frozen --no-sync python -` on other platforms.
+
+```bash
+uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- python - <<'PY'
+import json
+from pathlib import Path
+from tempfile import mkdtemp
+
+from geo_infer_place.core.visualization_engine import InteractiveVisualizationEngine
+
+root = Path("GEO-INFER-PLACE/locations/del_norte_county/del_norte_dashboard")
+coast = json.loads((root / "coastal_resilience_analysis_20260125_162113.json").read_bytes())
+gauges = coast["data_acquisition"]["data_sources"]["tide_gauges"]
+observations = json.loads((root / "tide_levels_20260125_162113.json").read_bytes())
+assert gauges["series"]["9419750"]["data"] == observations["observations"]
+
+bounds = {"north": 41.79, "south": 41.70, "west": -124.24, "east": -124.13}
+config = {"location": {"name": "Crescent City · archived NOAA readings", "bounds": bounds}}
+Path("output").mkdir(exist_ok=True)
+output = Path(mkdtemp(prefix="tide-map-", dir="output"))
+engine = InteractiveVisualizationEngine(config, output)
+path = Path(engine.create_comprehensive_dashboard(
+    {"domain_results": {"coastal_resilience": {"tide_gauges": gauges}}},
+    {"output_name": "crescent-city.html", "zoom_start": 12},
+))
+print(path, path.with_suffix(".manifest.json"))
+PY
+```
+
+Open the printed HTML file and select the gauge. Folium loads its browser
+assets and basemap tiles over the network. Generation and tests use local
+files. The adjacent manifest records the analysis input digest. The title
+shows when the dashboard was generated.
+
+Expect station 9419750 at 41.7456° N, 124.1844° W, with 1,603 records
+flagged preliminary (`q=p`). The popup preserves the first and last
+reported timestamps, 19 January 2026 at 00:00 and 25 January at 16:12.
+The archive omits a time zone. The [temporal replay](#replay-the-archived-crescent-city-tide-levels)
+makes a separate local standard time assumption. The map leaves the time
+zone unspecified unless the series container declares one. It counts rows
+with a parseable NOAA minute timestamp and a finite water level, including
+zero. Duplicate rows count individually. Trend inference still requires
+checking instants, flags, units and datum.
+
+### Supply partial observations
+
+Within `domain_results`, use the following keys. Empty lists and absent
+measurements never supply a default reading. Gray markers indicate sites
+without a numerical health or vulnerability score.
+
+| Key | Expected input and map interpretation |
+| --- | --- |
+| `forest_health` | Supply `forest_inventory.forest_plots`. Canopy cover, NDVI, qualitative ratings and health indices remain separate. If both coordinates are absent, a valid `h3_cell` locates a labeled approximate centroid. |
+| `coastal_resilience` | Supply `tide_gauges.series`, `coastal_infrastructure.infrastructure` or `erosion_analysis.high_risk_areas`. Each gauge requires matching station metadata and records. A missing transect is inconclusive about local risk. |
+| `community_development` | Supply `facilities` with name, type and numeric latitude and longitude in `lat` and `lon`. Include capacity, service area and accessibility only when available. Earlier versions inserted Del Norte examples when this list was empty. |
+| `fire_risk` | Supply `fire_weather.measurements` or `fire_weather.weather_records`. Mean snapshot proxies combine records only for the same station ID and coordinates. Anonymous rows remain separate. Use FOREST for a daily Canadian Fire Weather Index calculation. |
+
+The engine accepts acquisition sources directly or under
+`data_acquisition.data_sources`. The analysis-level erosion results and
+facility list stay at the top level of their respective domains.
+
+### Interpret H3 cells
+
+Supply `integrated_results.h3_cells` for precomputed cells. Each row needs a
+valid H3 key and a numeric `integration_score` in [0, 1]. An explicit empty
+mapping means no cells. Optional counts must be nonnegative integers.
+
+Alternatively, `integrated_results.domain_spatial` maps domain names to
+their own `h3_cells` mappings. For each exact cell ID, the **Risk Proxy**
+is the arithmetic mean of the available bounded domain scores. Each row
+uses the first present key in this order — `fire_risk_score`,
+`coastal_vulnerability_score`, `risk_level`, `vulnerability`. Invalid values,
+metadata-only cells and raw forest NDVI contribute nothing. The popup
+shows how many scores contributed and how many exceeded 0.6. Different
+spatial resolutions remain separate. Compare cells only when the inputs
+use compatible definitions and spatial support. This descriptive mean
+has no calibrated probability interpretation.
 
 ---
 

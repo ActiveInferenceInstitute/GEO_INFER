@@ -442,6 +442,7 @@ REPOSITORY_DOC_HUBS: dict[str, str] = {
 | Install one package and index a coordinate | [H3 quick start](../README.md#quick-start) |
 | Build a spatial Active Inference model | [First SPACE → ACT analysis](../GEO-INFER-INTRA/docs/getting_started/first_analysis.md) |
 | Replay measured river flows with one query per day | [Three USGS gauges](../GEO-INFER-INTRA/docs/examples/gauge_replay.md) |
+| Map preliminary NOAA tide records and inspect time coverage | [Crescent City tide gauge](../GEO-INFER-PLACE/docs/api_reference.md#map-archived-noaa-coverage) |
 | Inspect an interface or exchange a GNN model | [Workflow guides](guides/README.md) |
 | Find a package and its supported interfaces | [Reference](reference/README.md) |
 | Choose a worked example | [Examples](examples/README.md) |
@@ -503,6 +504,7 @@ to check its results.
 | Example | Inputs and task | Reproduce |
 | --- | --- | --- |
 | [Three USGS gauges](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md) | Use historical discharge readings to compare daily sensing policies in a held-out water year | [Offline replay and scores](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md#reproduce-the-study-offline) |
+| [Crescent City tide gauge](../../GEO-INFER-PLACE/docs/api_reference.md#map-archived-noaa-coverage) | Locate a NOAA station and inspect the preliminary record count and time basis | [Temporal replay](../../GEO-INFER-PLACE/docs/api_reference.md#replay-the-archived-crescent-city-tide-levels) |
 | [Homeward](homeward/README.md) | USGS river geometry with simulated salmon movement and cues | [Reference replay and tests](homeward/09-verification-and-tests.md) |
 | [Flood-warning decisions](../guides/flood-warning-zones.md) | Use fictional gauge cases to compare zone policies and price a precise cell lookup | [Replay the warning certificate](../guides/flood-warning-zones.md#replay-the-zone-policy) |
 

@@ -5,6 +5,7 @@
 | Install one package and index a coordinate | [H3 quick start](../README.md#quick-start) |
 | Build a spatial Active Inference model | [First SPACE → ACT analysis](../GEO-INFER-INTRA/docs/getting_started/first_analysis.md) |
 | Replay measured river flows with one query per day | [Three USGS gauges](../GEO-INFER-INTRA/docs/examples/gauge_replay.md) |
+| Map preliminary NOAA tide records and inspect time coverage | [Crescent City tide gauge](../GEO-INFER-PLACE/docs/api_reference.md#map-archived-noaa-coverage) |
 | Inspect an interface or exchange a GNN model | [Workflow guides](guides/README.md) |
 | Find a package and its supported interfaces | [Reference](reference/README.md) |
 | Choose a worked example | [Examples](examples/README.md) |

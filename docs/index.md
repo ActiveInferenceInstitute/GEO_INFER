@@ -14,6 +14,9 @@
 
 - [Three USGS gauges](../GEO-INFER-INTRA/docs/examples/gauge_replay.md) compares
   one-query-per-day sensing policies on a held-out year of measured flow.
+- [Crescent City tide gauge](../GEO-INFER-PLACE/docs/api_reference.md#map-archived-noaa-coverage)
+  maps preliminary NOAA observations and separates reported timestamps
+  from the time basis needed for trend analysis.
 - [Homeward](examples/homeward/README.md) uses observed river geometry and
   simulated movement and cues to explain salmon homing.
 - [Flood-warning decisions](guides/flood-warning-zones.md) uses fictional cases

@@ -240,6 +240,24 @@ with its topic and locates the Python declaration. It supplies no proof
 of the replay or its predictive performance.
 [FEP_Formal notation map](https://github.com/ActiveInferenceInstitute/fep_formal/blob/f01baca56e3600692fd3753ffe0b43dea3f38b45/specs/geo-infer-notation-bridge/data/notation-map.yaml)
 
+## Coastal observation coverage
+
+A separate coastal example illustrates how location and time metadata
+limit the use of an observation. The archived NOAA CO-OPS station record
+locates Crescent City (9419750) at 41.7456° N, 124.1844° W. Its 1,603
+water level records match the archived series row for row. All carry
+the preliminary flag. The reported timestamps run from 19 January 2026
+at 00:00 through 25 January at 16:12 in six-minute increments. The
+archive omits the time zone.
+
+PLACE displays the reported interval and flags. For a temporal analysis,
+the documented replay separately assumes local standard time (UTC−08:00)
+before converting the timestamps to UTC. A location and an ordered
+sequence alone cannot establish the offset needed to align observations
+across stations. These coastal readings play no part in the river-flow
+forecasts above.
+[Coastal station metadata](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/e67e93fdf39e5c99ef8b95965bcf9334d2042f72/GEO-INFER-PLACE/locations/del_norte_county/del_norte_dashboard/coastal_resilience_analysis_20260125_162113.json) · [Water level archive](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/e67e93fdf39e5c99ef8b95965bcf9334d2042f72/GEO-INFER-PLACE/locations/del_norte_county/del_norte_dashboard/tide_levels_20260125_162113.json)
+
 ## Claim Discipline
 
 A claim is manuscript-ready only when it has one of the following support types:
