@@ -450,10 +450,14 @@ def getis_ord_g(values: np.ndarray, weights_matrix: np.ndarray) -> dict[str, Any
         sum_wx = np.sum(w_i * values)
 
         numerator = sum_wx - mean_x * sum_w
-        ss = s * np.sqrt((n * sum_w**2 - sum_w**2) / (n - 1))
+        # Ord and Getis (1995): n * sum(w^2) - (sum w)^2. Squaring the
+        # row sum in both terms collapses the factor to |sum w|.
+        weight_scale = (n * np.sum(w_i**2) - sum_w**2) / (n - 1)
+        ss = s * np.sqrt(weight_scale) if weight_scale > 0 else 0.0
 
-        if ss > 0:
+        if sum_x != 0 and sum_w != 0:
             g_star[i] = sum_wx / sum_x
+        if ss > 0:
             z_scores[i] = numerator / ss
 
     total_weights = np.sum(weights_matrix)
