@@ -22,6 +22,7 @@ and commercial applications. Developed by the
 | --- | --- | --- |
 | Index locations and align observations over time | SPACE, TIME, DATA | [First spatial analysis](GEO-INFER-INTRA/docs/getting_started/first_analysis.md) |
 | Infer hidden states and evaluate actions | ACT, BAYES, MATH | [Active Inference guide](GEO-INFER-INTRA/docs/active_inference_guide.md) |
+| Replay measured river flows with one query per day | ACT, SPACE | [Three USGS gauges](GEO-INFER-INTRA/docs/examples/gauge_replay.md) |
 | Analyze places and regional indicators | PLACE, SPACE, domain modules | [PLACE documentation](GEO-INFER-PLACE/README.md) |
 | Compose applications and agents | EXAMPLES, API, APP, AGENT | [Integration guide](GEO-INFER-INTRA/docs/integration/index.md) |
 
@@ -147,7 +148,7 @@ before running validation or scientific workloads.
 
 | Module | Package | Source files | Test files |
 | --- | --- | ---: | ---: |
-| [GEO-INFER-ACT](GEO-INFER-ACT/) | `geo_infer_act` | 71 | 78 |
+| [GEO-INFER-ACT](GEO-INFER-ACT/) | `geo_infer_act` | 72 | 80 |
 | [GEO-INFER-AG](GEO-INFER-AG/) | `geo_infer_ag` | 16 | 12 |
 | [GEO-INFER-AGENT](GEO-INFER-AGENT/) | `geo_infer_agent` | 26 | 28 |
 | [GEO-INFER-AI](GEO-INFER-AI/) | `geo_infer_ai` | 18 | 21 |
@@ -198,10 +199,10 @@ before running validation or scientific workloads.
 | Metric | Value |
 | --- | ---: |
 | Modules | 45 |
-| Python source files | 1054 |
-| Python test files | 847 |
-| Repository README.md files | 877 |
-| Repository AGENTS.md files | 877 |
+| Python source files | 1055 |
+| Python test files | 849 |
+| Repository README.md files | 878 |
+| Repository AGENTS.md files | 878 |
 
 These are file inventories, not executed-test or coverage counts. Regenerate
 them with `uv run python GEO-INFER-TEST/rewrite_readme_agents.py`.

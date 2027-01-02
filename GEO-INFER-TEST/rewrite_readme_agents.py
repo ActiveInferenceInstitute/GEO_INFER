@@ -1355,6 +1355,15 @@ See [GNN interchange](docs/gnn_interchange.md) for released producer commands.
   separate pymdp agent per cell and stops at about 1,000 cells.
 - All of these use float64 on the CPU. See `docs/planning_depth_study.md`.
 
+## Empirical gauge replay
+
+[Replay one daily query](../GEO-INFER-INTRA/docs/examples/gauge_replay.md)
+across three H3-indexed USGS stations. The archived responses, daily table,
+factored GNN source and exported artifact are in `examples/gauges/`.
+`geo_infer_act.runners.gauge_replay` fits two water years and scores
+the next one before each query. `examples/plot_gauge_replay.py` draws the
+locations, observed high flows and policy comparison.
+
 ## Cascadia River Homing Example
 
 - `examples/cascadia/cascadia_homing.py` compiles the retained NHDPlus HR
@@ -2224,6 +2233,7 @@ and commercial applications. Developed by the
 | --- | --- | --- |
 | Index locations and align observations over time | SPACE, TIME, DATA | [First spatial analysis]({link_prefix}GEO-INFER-INTRA/docs/getting_started/first_analysis.md) |
 | Infer hidden states and evaluate actions | ACT, BAYES, MATH | [Active Inference guide]({link_prefix}GEO-INFER-INTRA/docs/active_inference_guide.md) |
+| Replay measured river flows with one query per day | ACT, SPACE | [Three USGS gauges]({link_prefix}GEO-INFER-INTRA/docs/examples/gauge_replay.md) |
 | Analyze places and regional indicators | PLACE, SPACE, domain modules | [PLACE documentation]({link_prefix}GEO-INFER-PLACE/README.md) |
 | Compose applications and agents | EXAMPLES, API, APP, AGENT | [Integration guide]({link_prefix}GEO-INFER-INTRA/docs/integration/index.md) |
 

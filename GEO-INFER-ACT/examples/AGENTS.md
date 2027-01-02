@@ -22,11 +22,14 @@
 ## Local Contents
 
 - `cascadia/`
+- `gauges/`
 - `output/`
 - `__init__.py`
 - `ecological_model.py`
 - `h3_active_inference.py`
 - `modern_active_inference.py`
+- `plot_gauge_replay.py`
+- `prepare_gauges.py`
 - `run_all_examples.py`
 - `simple_model.py`
 - `spatial_active_inference_gallery.py`

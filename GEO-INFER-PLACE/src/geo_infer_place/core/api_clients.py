@@ -192,6 +192,8 @@ class NOAAClient(BaseAPIManager):
         begin_date: str,
         end_date: str,
         product: str = "water_level",
+        *,
+        time_zone: str = "lst",
     ) -> dict[str, Any]:
         """Fetch tide gauge data with retry.
 
@@ -200,6 +202,7 @@ class NOAAClient(BaseAPIManager):
             begin_date: Start date (YYYYMMDD).
             end_date: End date (YYYYMMDD).
             product: Data product (default: water_level).
+            time_zone: NOAA time basis (default: local standard time).
         """
         params = {
             "station": station,
@@ -207,7 +210,7 @@ class NOAAClient(BaseAPIManager):
             "end_date": end_date,
             "product": product,
             "datum": "MLLW",
-            "time_zone": "lst",
+            "time_zone": time_zone,
             "units": "metric",
             "format": "json",
             "application": "GEO-INFER-PLACE",
