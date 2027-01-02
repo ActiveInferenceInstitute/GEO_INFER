@@ -64,6 +64,14 @@ Get or create a named analyzer. Supported analyzers:
 
 **Returns**: Analyzer instance, or `None` if not implemented for the location.
 
+The Del Norte `FireRiskAssessor` computes a snapshot proxy from measured
+air temperature, relative humidity, and wind speed. Results retain the
+`fire_weather_index` and `mean_fwi` keys for compatibility. The dashboard
+labels it **Fire weather proxy (snapshot-based)**. The distribution bins
+are local PLACE score bands. The daily Canadian Fire Weather Index in
+[GEO-INFER-FOREST](../../GEO-INFER-FOREST/docs/api_reference.md#daily-fire-weather-at-one-station) also uses rainfall and
+prior moisture codes. Use that daily model when those inputs are available.
+
 #### `run_full_analysis(analyzers: Optional[List[str]] = None, include_temporal: bool = True) -> Dict[str, Any]`
 
 Run all configured analyzers and return unified results.

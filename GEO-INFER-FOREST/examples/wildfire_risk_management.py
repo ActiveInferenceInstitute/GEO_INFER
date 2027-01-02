@@ -46,7 +46,7 @@ def main():
         FireWeatherObservation(
             observation_id="FW_001",
             location=(-120.5, 38.5),
-            timestamp="2024-08-15T14:00:00",
+            timestamp="2024-08-15T12:00:00",
             temperature_c=38.0,
             relative_humidity=12.0,
             wind_speed_kmh=35.0,
@@ -56,7 +56,7 @@ def main():
         FireWeatherObservation(
             observation_id="FW_002",
             location=(-120.7, 38.7),
-            timestamp="2024-08-15T14:00:00",
+            timestamp="2024-08-15T12:00:00",
             temperature_c=35.0,
             relative_humidity=18.0,
             wind_speed_kmh=25.0,
@@ -66,7 +66,7 @@ def main():
         FireWeatherObservation(
             observation_id="FW_003",
             location=(-120.3, 38.3),
-            timestamp="2024-08-15T14:00:00",
+            timestamp="2024-08-15T12:00:00",
             temperature_c=40.0,
             relative_humidity=8.0,
             wind_speed_kmh=45.0,
@@ -75,7 +75,7 @@ def main():
         ),
     ]
 
-    print("\n   Station Fire Weather Analysis:")
+    print("\n   Synthetic local noon observations, independent 85/6/15 starts:")
     print(
         f"   {'Station':<12} {'Temp':>8} {'RH':>6} {'Wind':>8} {'FWI':>8} {'Rating':>12}"
     )
@@ -94,7 +94,9 @@ def main():
     print(
         f"\n   Highest FWI: {max_fwi['fwi']:.1f} at station {max_fwi['observation_id']}"
     )
-    print(f"   Regional Danger Rating: {max_fwi['danger_rating'].upper()}")
+    print(
+        f"   Illustrative band at highest-FWI station: {max_fwi['danger_rating'].upper()}"
+    )
 
     # 3. Model Fire Perimeter Growth
     print("\n3. Modeling Fire Spread Scenarios...")

@@ -224,7 +224,70 @@ Compute fragmentation metrics from a binary forest mask using 4-neighbor edge an
 
 **Module**: `geo_infer_forest.core.wildfire_risk`
 
-Wildfire risk scoring and fuel load estimation.
+### Daily fire weather at one station
+
+Use `calculate_fire_weather_index(observation, ...)` for one day or
+`calculate_fire_weather_series(observations, ...)` for an uninterrupted series.
+Group observations by station first. Each location is a (longitude, latitude)
+pair in degrees. Supply temperature in °C, relative humidity in percent, wind
+speed in km/h at local standard noon and rain in mm over the preceding 24 hours.
+A wind direction is part of the observation record but does not enter the index.
+
+```python
+from geo_infer_forest.core.wildfire_risk import FireWeatherObservation, WildfireRiskAnalyzer
+
+weather = [
+    FireWeatherObservation(
+        observation_id=day, location=(-100.0, 40.0), timestamp=day + "T12:00:00",
+        temperature_c=temp, relative_humidity=rh, wind_speed_kmh=25.0,
+        wind_direction_deg=0.0, precipitation_mm=rain,
+    )
+    for day, temp, rh, rain in [
+        ("1985-04-13", 17.0, 42.0, 0.0),
+        ("1985-04-14", 20.0, 21.0, 2.4),
+    ]
+]
+analyzer = WildfireRiskAnalyzer()
+daily = analyzer.calculate_fire_weather_series(weather, coefficients="cffdrs")
+assert [round(row["fwi"], 2) for row in daily] == [10.04, 9.22]
+continued = analyzer.calculate_fire_weather_series(
+    weather[1:], previous_codes=daily[0]["components"], coefficients="cffdrs"
+)
+assert continued == daily[1:]
+```
+
+The series method rejects gaps, reversed dates, duplicate days, changes in
+coordinates or UTC offset, and times other than noon. Convert daylight-saving
+timestamps to local standard time before grouping. A station identifier and
+the preceding date remain the caller's responsibility across batches.
+Retain the full-precision `components` from the last day. A missing
+`previous_codes` starts the fine fuel moisture, duff moisture and drought
+codes (FFMC, DMC, DC) at 85, 6 and 15. Never substitute zero for missing rain.
+A break requires a justified restart or recovered observations.
+
+Each row records the initialization, hemisphere and coefficient choice.
+The components also include initial spread (ISI) and buildup (BUI) indices.
+The final FWI is a weather index. The rating bands are illustrative.
+The [PLACE snapshot proxy](../../GEO-INFER-PLACE/docs/api_reference.md)
+uses different inputs and bands. Keep the two series separate.
+
+#### Reproducing the calibration example
+
+The inputs come from Van Wagner and Pickett (1985), Canadian Forestry
+Technical Report 33, via the [sample description](https://github.com/cffdrs/cffdrs_r/blob/4d20a303bf94febccce62f068cc8ffad0fec57c1/man/test_fwi.Rd).
+The [pinned cffdrs reference table](https://github.com/cffdrs/cffdrs_r/blob/4d20a303bf94febccce62f068cc8ffad0fec57c1/tests/testthat/data/fwi_01.csv)
+contains 48 daily records from April 13 through May 30, 1985. The offline
+[regression test](../tests/test_wildfire_risk.py) checks all six outputs on
+the first ten days, including a 9 mm rain event. These are calibration data.
+Field performance needs independent station and outcome observations.
+
+- `coefficients="van_wagner"` preserves the default 147.2 conversion and
+  rounded wet-day DMC equations used in earlier GEO_INFER runs.
+- `coefficients="cffdrs"` uses 250 × 59.5 / 101 in FFMC and ISI and the
+  revised wet-day DMC coefficients from cffdrs. Both modes use fixed
+  Canadian monthly factors. `hemisphere="south"` shifts them six months.
+  Neither mode implements overwintering or latitude-specific day lengths.
+  Keep the convention fixed for the entire series.
 
 ---
 

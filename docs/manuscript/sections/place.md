@@ -6,4 +6,4 @@ The public interface, verified from `__init__.py`, is broad. Analysis modules: `
 
 The tests exercise regional analysis, data acquisition, and the PLACE-owned Cascadia package. Local layers and reproducible fixtures are distinct from licensed datasets and authenticated external services.
 
-Under the root README's Module Themes, PLACE belongs to Spatial & Place-based with SPACE, TIME, MARINE, WATER, and TRANSPORT. Its role is depth over generality: SPACE provides the indexing substrate, while PLACE demonstrates the framework's full evidence loop — real regions, real agency data, hazard analytics, and dashboard outputs.
+In Del Norte County, the dashboard labels the temperature, humidity and wind score as a snapshot proxy. The daily Canadian Fire Weather Index in FOREST also requires rainfall and a station history or an explicit starting state. Combining the two scores in one time series would confound a change of method with a change of weather.

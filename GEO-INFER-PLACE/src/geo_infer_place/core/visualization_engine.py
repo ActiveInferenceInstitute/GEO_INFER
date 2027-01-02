@@ -380,7 +380,7 @@ class InteractiveVisualizationEngine:
                     <tr><td><b>Site ID:</b></td><td>{site["site_id"]}</td></tr>
                     <tr><td><b>Risk Level:</b></td><td>{site["risk_level"]:.2f}</td></tr>
                     <tr><td><b>Fuel Moisture:</b></td><td>{site["fuel_moisture"]:.1f}%</td></tr>
-                    <tr><td><b>Fire Weather Index:</b></td><td>{site["fire_weather_index"]:.1f}</td></tr>
+                    <tr><td><b>Fire weather proxy (snapshot-based):</b></td><td>{site["fire_weather_index"]:.1f}</td></tr>
                     <tr><td><b>Suppression Distance:</b></td><td>{site["suppression_distance"]:.1f} km</td></tr>
                 </table>
             </div>

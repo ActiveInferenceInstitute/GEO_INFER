@@ -182,6 +182,33 @@ class TestFireRiskAssessor(unittest.TestCase):
         self.assertIn("fire_danger_classes", fc)
         self.assertEqual(len(fc["fire_danger_classes"]), 5)
 
+    def test_snapshot_proxy_retains_legacy_summary_fields(self):
+        proxy = self.analyzer._calculate_fwi(25.0, 40.0, 20.0)
+        self.assertEqual(proxy, 47.0)
+        weather = {
+            "data_sources": {
+                "fire_weather": {
+                    "measurements": [
+                        {
+                            "date": "2026-08-05T14:30:00Z",
+                            "temperature_f": 77.0,
+                            "relative_humidity": 40.0,
+                            "wind_speed_mph": 20.0,
+                            "fire_weather_index": proxy,
+                        }
+                    ]
+                }
+            }
+        }
+
+        result = self.analyzer._analyze_fire_weather(weather)
+
+        self.assertEqual(result["summary_statistics"]["mean_fwi"], 47.0)
+        self.assertEqual(
+            result["fire_danger_distribution"],
+            {"low": 0, "moderate": 0, "high": 1, "very_high": 0, "extreme": 0},
+        )
+
     # -- run_analysis -------------------------------------------------------
 
     def test_run_analysis_returns_dict(self):

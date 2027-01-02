@@ -12,7 +12,7 @@ The module is organized around seven core components:
 | Carbon Sequestration | `CarbonSequestrationModeler` | Carbon stock, sequestration rates, credit valuation |
 | Canopy Analysis | `CanopyAnalyzer` | NDVI/EVI indices, canopy cover, LAI, gap detection |
 | Deforestation Detection | `DeforestationDetector` | Two-date and time-series change detection |
-| Wildfire Risk | `WildfireRiskAnalyzer` | Fire risk scoring and fuel load estimation |
+| Wildfire Risk | `WildfireRiskAnalyzer` | [Daily station weather, moisture codes and FWI](api_reference.md#daily-fire-weather-at-one-station) |
 | Forest Health | `ForestHealthMonitor` | Multi-factor health status monitoring |
 | Fire Risk | `FireRiskAssessor` | Spatial fire risk assessment |
 
