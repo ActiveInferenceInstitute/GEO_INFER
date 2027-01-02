@@ -15,6 +15,7 @@ Wrappers inherit shared caching from ``CachedAPIWrapper``.
 from __future__ import annotations
 
 import logging
+import math
 import h3
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
@@ -176,7 +177,7 @@ class _NOAAWrapper(CachedAPIWrapper):
         Args:
             station_id: Weather station ID (default KCEC for Crescent City).
         """
-        cache_key = self._cache_key("get_weather_data", station_id=station_id)
+        cache_key = self._cache_key("get_weather_data", station_id=station_id, schema=2)
         cached = self._read_cache(cache_key)
         if cached is not None:
             return cast(dict[str, Any], cached)
@@ -185,16 +186,47 @@ class _NOAAWrapper(CachedAPIWrapper):
             data = self._client.fetch_weather_observations(station_id)
             if isinstance(data, dict):
                 properties = data.get("properties", {})
+                wind = properties.get("windSpeed") or {}
+                speed = wind.get("value")
+                unit = wind.get("unitCode")
+                # Preserve the provider value for API users. Derived products
+                # must not assume that every observation is in m/s.
+                factor = {
+                    "wmoUnit:km_h-1": 1.0,
+                    "wmoUnit:m_s-1": 3.6,
+                    "wmoUnit:kn": 1.852,
+                    "wmoUnit:mi_h-1": 1.609344,
+                }.get(unit)
+                kmh = None
+                if type(speed) in (int, float) and math.isfinite(speed) and speed >= 0:
+                    if factor is not None:
+                        kmh = speed * factor
+                    elif speed == 0:
+                        kmh = 0.0
                 result = {
                     "temperature": properties.get("temperature", {}).get("value"),
                     "humidity": properties.get("relativeHumidity", {}).get("value"),
-                    "wind_speed": properties.get("windSpeed", {}).get("value"),
+                    "wind_speed": speed,
+                    "wind_speed_unit": unit,
+                    "wind_speed_kmh": kmh,
                     "wind_direction": properties.get("windDirection", {}).get("value"),
                     "pressure": properties.get("barometricPressure", {}).get("value"),
                     "timestamp": properties.get("timestamp"),
                     "success": True,
                     "data_quality": "empirical",
                 }
+                geometry = data.get("geometry")
+                if isinstance(geometry, dict) and geometry.get("type") == "Point":
+                    coordinates = geometry.get("coordinates")
+                    if isinstance(coordinates, list) and len(coordinates) >= 2:
+                        lon, lat = coordinates[:2]
+                        if (
+                            type(lon) in (int, float)
+                            and type(lat) in (int, float)
+                            and -180 <= lon <= 180
+                            and -90 <= lat <= 90
+                        ):
+                            result.update(lon=lon, lat=lat)
                 self._write_cache(cache_key, result)
                 return result
         except Exception as exc:

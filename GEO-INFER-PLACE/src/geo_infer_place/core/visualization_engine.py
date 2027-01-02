@@ -373,15 +373,22 @@ class InteractiveVisualizationEngine:
                 marker_color = "red"
                 icon = "fire"
 
+            optional_rows = "".join(
+                f"<tr><td><b>{label}:</b></td><td>{site[key]:.1f}{unit}</td></tr>"
+                for key, label, unit in (
+                    ("fuel_moisture", "Fuel Moisture", "%"),
+                    ("suppression_distance", "Suppression Distance", " km"),
+                )
+                if key in site
+            )
             popup_html = f"""
             <div style="font-family: Arial; min-width: 200px;">
                 <h4 style="color: #DC143C; margin: 0 0 8px 0;">🔥 Fire Risk Site</h4>
                 <table style="font-size: 11px; width: 100%;">
                     <tr><td><b>Site ID:</b></td><td>{site["site_id"]}</td></tr>
                     <tr><td><b>Risk Level:</b></td><td>{site["risk_level"]:.2f}</td></tr>
-                    <tr><td><b>Fuel Moisture:</b></td><td>{site["fuel_moisture"]:.1f}%</td></tr>
                     <tr><td><b>Fire weather proxy (snapshot-based):</b></td><td>{site["fire_weather_index"]:.1f}</td></tr>
-                    <tr><td><b>Suppression Distance:</b></td><td>{site["suppression_distance"]:.1f} km</td></tr>
+                    {optional_rows}
                 </table>
             </div>
             """
@@ -598,38 +605,54 @@ class InteractiveVisualizationEngine:
         if fire_data:
             ds = fire_data.get("data_acquisition", fire_data)
             sources = ds.get("data_sources", ds) if isinstance(ds, dict) else {}
-            weather_records = (
-                sources.get("fire_weather", {}).get("weather_records", [])
-                if isinstance(sources, dict)
-                else []
+            weather = (
+                sources.get("fire_weather", {}) if isinstance(sources, dict) else {}
+            )
+            weather_records = weather.get("weather_records") or weather.get(
+                "measurements", []
             )
             if weather_records:
                 # Aggregate by station and build site entries
                 station_map: dict[str, list[dict]] = {}
                 for rec in weather_records:
+                    lat, lon = rec.get("lat"), rec.get("lon")
+                    score = rec.get("fire_weather_index")
+                    if (
+                        type(lat) not in (int, float)
+                        or type(lon) not in (int, float)
+                        or not (-90 <= lat <= 90 and -180 <= lon <= 180)
+                        or type(score) not in (int, float)
+                        or not np.isfinite(score)
+                        or score < 0
+                    ):
+                        continue
                     sid = rec.get("station_id", "UNK")
                     station_map.setdefault(sid, []).append(rec)
                 sites = []
                 for i, recs in enumerate(station_map.values()):
                     latest = recs[-1]
-                    fwi_vals = [r.get("fire_weather_index", 0) for r in recs]
-                    fm_vals = [r.get("fuel_moisture", 15) for r in recs]
+                    fwi_vals = [r["fire_weather_index"] for r in recs]
+                    fm_vals = [
+                        value
+                        for record in recs
+                        if type(value := record.get("fuel_moisture")) in (int, float)
+                        and np.isfinite(value)
+                    ]
                     avg_fwi = sum(fwi_vals) / len(fwi_vals)
-                    avg_fm = sum(fm_vals) / len(fm_vals)
                     risk = min(1.0, avg_fwi / 100)
-                    sites.append(
-                        {
-                            "site_id": f"FR_{i + 1:03d}",
-                            "lat": latest["lat"],
-                            "lon": latest["lon"],
-                            "risk_level": round(risk, 3),
-                            "fuel_moisture": round(avg_fm, 1),
-                            "fire_weather_index": round(avg_fwi, 1),
-                            "suppression_distance": round(
-                                latest.get("suppression_distance", 10.0), 1
-                            ),
-                        }
-                    )
+                    site = {
+                        "site_id": f"FR_{i + 1:03d}",
+                        "lat": latest["lat"],
+                        "lon": latest["lon"],
+                        "risk_level": round(risk, 3),
+                        "fire_weather_index": round(avg_fwi, 1),
+                    }
+                    if fm_vals:
+                        site["fuel_moisture"] = round(sum(fm_vals) / len(fm_vals), 1)
+                    distance = latest.get("suppression_distance")
+                    if type(distance) in (int, float) and np.isfinite(distance):
+                        site["suppression_distance"] = round(distance, 1)
+                    sites.append(site)
                 logger.info(f"Extracted {len(sites)} fire sites from analysis data")
                 return sites
 

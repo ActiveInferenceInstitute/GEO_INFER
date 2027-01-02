@@ -24,6 +24,29 @@ def _dashboard_cls():
     return AdvancedDashboard
 
 
+def test_weather_marker_requires_observed_coordinates_and_uses_normalized_speed():
+    """Use the provider point and label the converted speed in km/h."""
+    weather = {
+        "success": True,
+        "temperature": 18.0,
+        "wind_speed": 10.0,
+        "wind_speed_kmh": 36.0,
+    }
+    layer = folium.FeatureGroup(name="weather")
+    dashboard = SimpleNamespace(
+        dashboard_data={"weather_data": weather}, layer_groups={"weather": layer}
+    )
+    view = folium.Map()
+    layer.add_to(view)
+    _dashboard_cls()._add_weather_layer(dashboard, view)
+    assert "Weather (KCEC)" not in view.get_root().render()
+    weather.update(lat=41.78, lon=-124.24)
+    _dashboard_cls()._add_weather_layer(dashboard, view)
+    html = view.get_root().render()
+    assert "Wind: 36.0 km/h" in html
+    assert "41.78" in html and "-124.24" in html
+
+
 def test_dashboard_tide_cache_preserves_the_utc_basis(tmp_path) -> None:
     rows = [{"t": "2024-01-01 00:00", "v": "0.0"}]
     dashboard_cls = _dashboard_cls()

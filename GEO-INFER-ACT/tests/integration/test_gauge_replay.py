@@ -5,7 +5,9 @@ from __future__ import annotations
 from copy import deepcopy
 import gzip
 import hashlib
+from itertools import permutations
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -43,7 +45,16 @@ def artifact():
 @pytest.fixture(scope="module")
 def replay(data, artifact):
     """Run all policies once on the complete holdout."""
-    return replay_gauges(data, artifact)
+    result = replay_gauges(data, artifact)
+    receipt_path = os.environ.get("GEO_GAUGE_RECEIPT")
+    if receipt_path is not None:
+        receipt = json.loads(Path(receipt_path).read_bytes())
+        assert (
+            receipt.pop("data_sha256")
+            == hashlib.sha256((DATA / "discharge.json").read_bytes()).hexdigest()
+        )
+        assert receipt == result
+    return result
 
 
 def test_original_usgs_bytes_and_calibration(data, replay):
@@ -105,6 +116,48 @@ def test_replay_matches_exact_joint_filter_and_observation_entropy(replay, artif
         )
 
 
+def test_baseline_and_rotation_forecasts_follow_only_the_queried_likelihood(
+    replay, artifact
+):
+    model = artifact.to_dict()
+    transitions = np.asarray(model["transitions"][0]["probabilities"])
+    likelihood = np.asarray(model["modalities"][0]["likelihood"])
+    patterns = np.asarray(
+        [[int(bit) for bit in state] for state in model["state_factors"][0]["states"]]
+    )
+    days = replay["days"]
+    sites = {"smith": 0, "redwood": 1, "chetco": 2}
+    headline = tuple(sites)
+    baseline_orders = {name: (site,) for name, site in sites.items()}
+    baseline_orders.update({"rotate": tuple(sites.values()), "blind": ()})
+    rotation_orders = {
+        "-".join(order): tuple(sites[name] for name in order)
+        for order in permutations(sites)
+        if order != headline
+    }
+    for group, orders in (
+        ("baselines", baseline_orders),
+        ("rotations", rotation_orders),
+    ):
+        assert all(day[group].keys() == orders.keys() for day in days)
+        for name, order in orders.items():
+            belief = np.asarray(model["initial_joint"]).reshape(8, 3).sum(axis=1)
+            for index, day in enumerate(days):
+                query = order[index % len(order)] if order else None
+                record = day[group][name]
+                assert set(record) == {"forecast", "queried"}
+                assert record["queried"] == query
+                predicted = transitions[:, :, 0 if query is None else query] @ belief
+                np.testing.assert_allclose(
+                    record["forecast"], predicted @ patterns, atol=1e-12, rtol=0
+                )
+                # Only the selected gauge can affect the next prior.
+                belief = predicted
+                if query is not None:
+                    weighted = predicted * likelihood[day["actual"][query], :, query]
+                    belief = weighted / weighted.sum()
+
+
 def test_hidden_values_affect_only_scoring_and_queried_values_only_later_forecasts(
     data, replay, artifact
 ):
@@ -118,6 +171,18 @@ def test_hidden_values_affect_only_scoring_and_queried_values_only_later_forecas
     for old, new in zip(replay["days"], other["days"], strict=True):
         assert old["forecast"] == new["forecast"]
         assert old["queried"] == new["queried"]
+    for group in ("baselines", "rotations"):
+        for policy, first_record in first[group].items():
+            assert other["days"][0][group][policy] == first_record
+            if first_record["queried"] == hidden:
+                assert (
+                    other["days"][1][group][policy]["forecast"]
+                    != (replay["days"][1][group][policy]["forecast"])
+                )
+            else:
+                assert [day[group][policy] for day in other["days"]] == [
+                    day[group][policy] for day in replay["days"]
+                ]
     changed["days"][CUT]["cfs"][site] = 0 if first["actual"][site] else 100000
     other = replay_gauges(changed, artifact)
     assert other["days"][0]["forecast"] == first["forecast"]
@@ -143,18 +208,33 @@ def test_monthly_scores_partition_the_continuous_holdout(replay):
         31,
         30,
     ]
-    for month, result in monthly.items():
-        rows = [d for d in replay["days"] if d["date"].startswith(month)]
-        assert len(rows) == result["days"]
-        errors = [
-            (probability - value) ** 2
-            for day in rows
-            for probability, value in zip(day["forecast"], day["actual"], strict=True)
-        ]
-        assert result["brier"]["active"] == pytest.approx(np.mean(errors))
+    days = replay["days"]
+    actual = np.asarray([day["actual"] for day in days])
     for strategy, score in replay["scores"].items():
-        total = sum(m["days"] * m["brier"][strategy] for m in monthly.values())
-        assert total / 366 == pytest.approx(score["brier"])
+        trace = [
+            day if strategy == "active" else day["baselines"][strategy] for day in days
+        ]
+        errors = (np.asarray([row["forecast"] for row in trace]) - actual) ** 2
+        assert score["brier"] == pytest.approx(errors.mean())
+        np.testing.assert_allclose(
+            score["by_station"], errors.mean(axis=0), atol=1e-12, rtol=0
+        )
+        assert score["queries"] == [
+            sum(row["queried"] == site for row in trace) for site in range(3)
+        ]
+        for month, result in monthly.items():
+            selected = [day["date"].startswith(month) for day in days]
+            assert sum(selected) == result["days"]
+            assert result["brier"][strategy] == pytest.approx(errors[selected].mean())
+    for order, score in replay["rotation_brier"].items():
+        trace = [
+            day["baselines"]["rotate"]
+            if order == "smith-redwood-chetco"
+            else day["rotations"][order]
+            for day in days
+        ]
+        errors = (np.asarray([row["forecast"] for row in trace]) - actual) ** 2
+        assert score == pytest.approx(errors.mean())
     assert [
         month
         for month, m in monthly.items()

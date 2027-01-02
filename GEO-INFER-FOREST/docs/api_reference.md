@@ -229,8 +229,9 @@ Compute fragmentation metrics from a binary forest mask using 4-neighbor edge an
 Use `calculate_fire_weather_index(observation, ...)` for one day or
 `calculate_fire_weather_series(observations, ...)` for an uninterrupted series.
 Group observations by station first. Each location is a (longitude, latitude)
-pair in degrees. Supply temperature in °C, relative humidity in percent, wind
-speed in km/h at local standard noon and rain in mm over the preceding 24 hours.
+pair in degrees. At local standard noon, supply screen-level air temperature
+in °C, screen-level relative humidity in percent and open wind speed at 10 m
+in km/h. Supply rain in mm over the preceding 24 hours.
 A wind direction is part of the observation record but does not enter the index.
 
 ```python
@@ -284,8 +285,10 @@ Field performance needs independent station and outcome observations.
 - `coefficients="van_wagner"` preserves the default 147.2 conversion and
   rounded wet-day DMC equations used in earlier GEO_INFER runs.
 - `coefficients="cffdrs"` uses 250 × 59.5 / 101 in FFMC and ISI and the
-  revised wet-day DMC coefficients from cffdrs. Both modes use fixed
-  Canadian monthly factors. `hemisphere="south"` shifts them six months.
+  revised wet-day DMC coefficients from cffdrs. GEO-INFER uses a supplied
+  relative humidity of 100% as given. The pinned [cffdrs wrapper](https://github.com/cffdrs/cffdrs_r/blob/4d20a303bf94febccce62f068cc8ffad0fec57c1/R/fwi.r#L412)
+  uses 99.9999% at saturation, so outputs can differ on those days. Both modes
+  use fixed Canadian monthly factors. `hemisphere="south"` shifts them six months.
   Neither mode implements overwintering or latitude-specific day lengths.
   Keep the convention fixed for the entire series.
 

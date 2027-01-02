@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -193,27 +193,42 @@ def test_missing_controller_dependency_retains_failed_receipt(workspace, monkeyp
     assert any("Final custody unavailable" in error for error in saved["errors"])
 
 
+@pytest.mark.parametrize("expire_before_custody", [False, True])
 def test_exhausted_deadline_does_not_start_commands_or_final_custody(
-    workspace, monkeypatch
+    workspace, monkeypatch, expire_before_custody
 ):
     """A consumed attempt budget never starts another Git or advisory process."""
     custody_calls = []
+    budget = 0.001
+    now = 0.0
+
+    def monotonic():
+        # Set the deadline on the first read. Setup can consume the budget
+        # before the first custody check, regardless of filesystem latency.
+        nonlocal now
+        current = now
+        if expire_before_custody:
+            now = budget
+        return current
 
     def delayed_receipt(**kwargs):
+        nonlocal now
         custody_calls.append(kwargs["timeout"])
-        assert 0 < kwargs["timeout"] <= 0.001
-        time.sleep(0.01)
+        assert 0 < kwargs["timeout"] <= budget
+        now = budget
         return {"custody_complete": True, "revision": "fixture"}
 
     def unexpected_command(*args, **kwargs):
         pytest.fail("A child process started after the attempt deadline")
 
+    # Replace only this module's clock, leaving pytest and subprocesses alone.
+    monkeypatch.setattr(audit, "time", SimpleNamespace(monotonic=monotonic))
     monkeypatch.setattr(audit, "runtime_receipt", delayed_receipt)
     monkeypatch.setattr(audit, "run_process", unexpected_command)
     result = audit.audit(
-        workspace, workspace / "results", uv="unused", auditor="unused", timeout=0.001
+        workspace, workspace / "results", uv="unused", auditor="unused", timeout=budget
     )
-    assert len(custody_calls) == 1
+    assert custody_calls == ([] if expire_before_custody else [budget])
     assert result["status"] == "failed"
     assert result.get("all_package_versions_audited") is not True
     (receipt,) = (workspace / "results").glob("*/receipt.json")

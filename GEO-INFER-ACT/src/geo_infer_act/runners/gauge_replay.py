@@ -183,7 +183,12 @@ def _simulate(model, evaluator, strategy, n_days, observe, order=(0, 1, 2)):
 
 
 def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
-    """Compare one-query policies on the same pre-observation station-days."""
+    """Compare policies and retain each pre-observation forecast alongside its date.
+
+    The active trace keeps its existing fields. Baselines and alternative
+    rotations share the day's actual bits, and a blind query is represented by
+    None. The headline rotation appears in baselines only.
+    """
     cut = (SPLIT - START).days
     model, report = fit_gauges(dataset["stations"], dataset["days"][:cut])
     _check_export(artifact, model)
@@ -200,6 +205,13 @@ def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
         month: {"days": int((months == month).sum()), "brier": {}}
         for month in dict.fromkeys(months.tolist())
     }
+
+    def add_trace(group, name, forecasts, queries):
+        for day, forecast, query in zip(
+            report["days"], forecasts, queries, strict=True
+        ):
+            day[group][name] = {"forecast": forecast.tolist(), "queried": query}
+
     scores = {}
     for strategy in ("active", "rotate", *FIXED, "blind"):
         forecasts, queries, gains = _simulate(
@@ -221,14 +233,21 @@ def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
                     "forecast": forecasts[i].tolist(),
                     "actual": actual[i].tolist(),
                     "information_gain_nats": gains[i],
+                    "baselines": {},
+                    "rotations": {},
                 }
                 for i, day in enumerate(test)
             ]
+        else:
+            aligned_queries = [None] * len(test) if strategy == "blind" else queries
+            add_trace("baselines", strategy, forecasts, aligned_queries)
     # Sensitivity only. The headline rotation starts with Smith, then
     # Redwood and Chetco, regardless of which order scores best.
-    rotations = {}
+    rotations = {"-".join(FIXED): scores["rotate"]["brier"]}
     for order in itertools.permutations(range(3)):
-        forecasts, _, _ = _simulate(
+        if order == (0, 1, 2):
+            continue
+        forecasts, queries, _ = _simulate(
             model,
             evaluator,
             "rotate",
@@ -236,9 +255,9 @@ def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
             lambda t, site: actual[t, site],
             order,
         )
-        rotations["-".join(FIXED[i] for i in order)] = float(
-            np.mean((forecasts - actual) ** 2)
-        )
+        name = "-".join(FIXED[i] for i in order)
+        rotations[name] = float(np.mean((forecasts - actual) ** 2))
+        add_trace("rotations", name, forecasts, queries)
     report.update(
         rotation_brier=rotations,
         scores=scores,
