@@ -304,6 +304,53 @@ reproduce every action and belief exactly, or the run raises.
 | `run_manifest.json` | SHA-256 of every output, versions, the GNN export record (`gnn_export`) and the pin verdict (`gnn_pin`), written last |
 | `domain.json`, `smith_river_homing.gnn.md` | The domain sidecar and rendered GNN source of this run |
 
+### Check replay equivalence and timing
+
+The strict categorical GNN runner passes each new pymdp agent and its
+current beliefs to a shared JAX-compiled policy calculation. The likelihood,
+transitions, preferences and priors remain inputs. A change in dimensions
+or precision can trigger another compilation. Every observation still
+gets its own state update, policy evaluation and action selection. The
+independent replay executes all 48 steps again.
+
+For a timing comparison, run the following in each prepared GEO checkout
+with the same locked environment, CPU settings and seeds. Run from the
+repository root. It prints a fresh output directory and measures two
+complete simulations in one Python process, excluding plots. The first
+measurement includes initial setup and compilation. The second lets JAX
+reuse compiled code.
+
+```bash
+uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- python - <<'PYTHON'
+from pathlib import Path
+import sys
+import tempfile
+from time import perf_counter
+
+sys.path.insert(0, str(Path("GEO-INFER-ACT/examples/cascadia").resolve()))
+import cascadia_homing as homing
+
+root = Path(tempfile.mkdtemp(prefix="homing-"))
+print(root)
+for label in ("first", "repeat"):
+    start = perf_counter()
+    homing.run(homing.DEFAULT_CONFIG, root / label, figures=False)
+    print(label, round(perf_counter() - start, 3), "seconds")
+for name in ("closed_loop.json", "diagnostics.json", "summary.json",
+             "domain.json", "smith_river_homing.gnn.md"):
+    if (root / "first" / name).read_bytes() != (root / "repeat" / name).read_bytes():
+        raise SystemExit(f"Replay changed {name}")
+PYTHON
+```
+
+Compare the same five files across revisions. Keep both manifests alongside
+the measurements. The implementation fingerprint and revision should
+identify the source that produced each run. A matching trajectory alone
+can hide differences in policy probabilities, so inspect the diagnostics
+and the complete trace as well. The [contract regression](../tests/unit/test_gnn_contract.py)
+also alternates two models of the same shape and checks that the compiled
+and eager pymdp calls produce identical traces on those inputs.
+
 ## What the reference run shows
 
 With process seed 7, the fish moves from the sea into the river at step 1,

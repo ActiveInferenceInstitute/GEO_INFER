@@ -84,6 +84,38 @@ def test_actual_pymdp_prior_and_sequential_alignment():
     assert first["free_energy"] == pytest.approx(-np.log(0.5))
 
 
+def test_compiled_policies_match_eager_replay_across_models(monkeypatch):
+    """Changing numerical leaves at fixed shapes must change the next result."""
+    from geo_infer_act.utils import pymdp_adapter
+
+    first = GNNArtifact.from_dict(artifact_data())
+    changed = artifact_data()
+    changed["matrices"].update(
+        A=[[0.25, 0.75], [0.75, 0.25]],
+        B=[[[0, 1], [1, 0]], [[1, 0], [0, 1]]],
+        C=[1, -1],
+        D=[0.75, 0.25],
+        E=[0.9, 0.1],
+    )
+    second = GNNArtifact.from_dict(changed)
+    records = [
+        dict(timestamp=f"2026-01-01T00:0{i}:00Z", observation=o)
+        for i, o in enumerate((0, 1, 1))
+    ]
+    models = (first, second, first)
+    # Both paths use the real pymdp agent, including perception and sampling.
+    with monkeypatch.context() as patch:
+        patch.setattr(pymdp_adapter, "_compiled_policy_method", lambda method: method)
+        eager = [run_gnn_inference(m, records, random_seed=4) for m in models]
+    assert eager[0]["steps"][0]["action"] != eager[1]["steps"][0]["action"]
+    cached = pymdp_adapter._compiled_policy_method
+    before = cached.cache_info()
+    compiled = [run_gnn_inference(m, records, random_seed=4) for m in models]
+    after = cached.cache_info()
+    assert after.hits - before.hits >= len(records) * len(models) - 1
+    assert compiled == eager
+
+
 def test_impossible_observation_is_not_smoothed():
     data = artifact_data()
     data["matrices"]["A"] = [[1, 1], [0, 0]]

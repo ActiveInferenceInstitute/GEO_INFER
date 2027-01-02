@@ -7,6 +7,7 @@ runtime code into inferactively-pymdp. It targets the JAX-first 1.0.5 API.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 from importlib import metadata
 from typing import Any
 import warnings
@@ -198,6 +199,19 @@ def _scalar_free_energy(info: dict[str, Any]) -> float:
     return 0.0
 
 
+@lru_cache(maxsize=1)
+def _compiled_policy_method(method):
+    """Keep one JIT wrapper for the unbound pymdp policy method.
+
+    Passing the agent as a JAX pytree keeps its numerical leaves dynamic.
+    Closing over a bound method would retain the first model or retrace at
+    every step. Only the computation is shared, never a policy or belief.
+    """
+    import jax
+
+    return jax.jit(method)
+
+
 def run_pymdp_step(
     *,
     observation: Any,
@@ -333,7 +347,11 @@ def run_pymdp_step(
             )
         qs = [jnp.asarray(posterior_vector.reshape(1, 1, -1))]
         free_energy = float(perception_free_energy)
-    q_pi, neg_efe = agent.infer_policies(qs)
+    if strict:
+        # Repeated GNN steps otherwise compile pymdp's policy scan afresh.
+        q_pi, neg_efe = _compiled_policy_method(Agent.infer_policies)(agent, qs)
+    else:
+        q_pi, neg_efe = agent.infer_policies(qs)
     rng_key = jr.split(jr.PRNGKey(int(random_seed)), agent.batch_size)
     action = agent.sample_action(q_pi, rng_key=rng_key)
 
