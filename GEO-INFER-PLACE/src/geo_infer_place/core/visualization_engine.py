@@ -7,40 +7,141 @@ and dashboard generation adapted from the climate integration example.
 """
 
 import logging
+import math
+from html import escape
 import hashlib
 import json
 import folium
 import h3
 from datetime import datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 from folium.plugins import MarkerCluster
 import numpy as np
 
 logger = logging.getLogger(__name__)
 
 
+def _mapping(value: Any) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _records(value: Any) -> list[dict]:
+    return (
+        [row for row in value if isinstance(row, dict)]
+        if isinstance(value, list)
+        else []
+    )
+
+
+def _sources(data: dict | None) -> dict:
+    result = _mapping(data)
+    acquisition = _mapping(result.get("data_acquisition", result))
+    return _mapping(acquisition.get("data_sources", acquisition))
+
+
+def _text(value: Any) -> str | None:
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def _number(value: Any, low: float = -math.inf, high: float = math.inf) -> float | None:
+    if isinstance(value, bool) or not isinstance(
+        value, (int, float, np.integer, np.floating)
+    ):
+        return None
+    try:
+        if math.isfinite(value) and low <= value <= high:
+            return float(value)
+    except OverflowError:
+        pass
+    return None
+
+
+def _point(row: dict) -> dict:
+    lat = _number(row.get("lat"), -90, 90)
+    lon = _number(row.get("lon"), -180, 180)
+    if lat is None or lon is None:
+        return {}
+    return {"lat": lat, "lon": lon}
+
+
+def _label(value: Any) -> str:
+    # Folium embeds popup HTML in a JavaScript template literal.
+    return escape(str(value)).translate(_LITERAL_ESCAPES)
+
+
+_LITERAL_ESCAPES = {ord(c): f"&#{ord(c)};" for c in "\\`${}"}
+
+
+def _popup(
+    title: str, site: dict, fields: tuple[tuple[str, str, str, str], ...]
+) -> folium.Popup:
+    rows = "".join(
+        f"<tr><td><b>{label}:</b></td><td>{_label(format(site[key], spec))}{unit}</td></tr>"
+        for key, label, spec, unit in fields
+        if key in site
+    )
+    return folium.Popup(f"<h4>{_label(title)}</h4><table>{rows}</table>", max_width=300)
+
+
+def _gauge_sites(gauges: dict) -> list[dict]:
+    """Locate reported NOAA series without inferring water level units or freshness."""
+    sites = []
+    for station, series in _mapping(gauges.get("series")).items():
+        metadata = _mapping(_mapping(series).get("metadata"))
+        if not _text(station) or metadata.get("id") != station:
+            continue
+        # CO-OPS returns coordinates and levels as decimal strings.
+        try:
+            point = _point(
+                {
+                    key: float(metadata[key])
+                    if isinstance(metadata[key], str)
+                    else metadata[key]
+                    for key in ("lat", "lon")
+                }
+            )
+        except (KeyError, ValueError):
+            continue
+        if not point:
+            continue
+        times = []
+        preliminary = 0
+        for row in _records(series.get("data")):
+            level = row.get("v")
+            try:
+                if _number(float(level) if isinstance(level, str) else level) is None:
+                    continue
+                stamp = datetime.strptime(_text(row.get("t")) or "", "%Y-%m-%d %H:%M")
+            except ValueError:
+                continue
+            times.append(stamp)
+            preliminary += row.get("q") == "p"
+        if times:
+            sites.append(
+                {
+                    **point,
+                    "site_id": station,
+                    "gauge": _text(metadata.get("name")) or station,
+                    "readings": len(times),
+                    "preliminary": preliminary,
+                    "first": min(times).isoformat(sep=" ", timespec="minutes"),
+                    "last": max(times).isoformat(sep=" ", timespec="minutes"),
+                    "time_zone": _text(gauges.get("time_zone")) or "unspecified",
+                }
+            )
+    return sites
+
+
 class InteractiveVisualizationEngine:
-    """
-    Interactive visualization engine for comprehensive place-based dashboards.
+    """Render supplied observations and H3 cells as a layered Folium map.
 
-    Adapted from the climate integration spatial microbiome example, this engine
-    creates sophisticated interactive geospatial visualizations with H3 integration,
-    multi-layer overlays, and real-time data integration for place-based analysis.
+    The input comes from the caller. Generating the HTML requires no network
+    access. Viewing it loads the browser libraries and basemap tiles.
 
-    Features:
-    - H3 hexagonal spatial aggregation and visualization
-    - Multi-layer interactive maps with toggle controls
-    - Real-time data integration and visualization
-    - Professional dashboard generation
-    - Clustering and spatial analysis visualization
-    - Export capabilities for sharing and embedding
-
-    Example Usage:
+    Example:
         >>> engine = InteractiveVisualizationEngine(location_config, output_dir)
-        >>> dashboard = engine.create_comprehensive_dashboard(analysis_results)
-        >>> forest_map = engine.create_forest_health_visualization(forest_data)
-        >>> coastal_map = engine.create_coastal_resilience_visualization(coastal_data)
+        >>> path = engine.create_comprehensive_dashboard(analysis_results)
     """
 
     def __init__(
@@ -80,14 +181,8 @@ class InteractiveVisualizationEngine:
                 "location longitude bounds must satisfy -180 <= west < east <= 180"
             )
         self.location_bounds = bounds
-        self.center_lat = (
-            self.location_bounds.get("north", 42)
-            + self.location_bounds.get("south", 41)
-        ) / 2
-        self.center_lon = (
-            self.location_bounds.get("east", -123)
-            + self.location_bounds.get("west", -125)
-        ) / 2
+        self.center_lat = (bounds["north"] + bounds["south"]) / 2
+        self.center_lon = (bounds["east"] + bounds["west"]) / 2
 
         logger.info("InteractiveVisualizationEngine initialized")
         logger.info(f"Location center: ({self.center_lat:.3f}, {self.center_lon:.3f})")
@@ -229,10 +324,10 @@ class InteractiveVisualizationEngine:
                 🗺️ GEO-INFER Place-Based Analysis
             </div>
             <div style="font-size: 14px; color: #4682B4;">
-                📍 {location_name}
+                📍 {_label(location_name)}
             </div>
             <div style="font-size: 11px; color: #666; margin-top: 5px;">
-                Interactive Geospatial Dashboard • {rendered_at}
+                Interactive Geospatial Dashboard generated • {_label(rendered_at)}
             </div>
         </div>
         """
@@ -259,95 +354,89 @@ class InteractiveVisualizationEngine:
     def _add_forest_health_layers(
         self, m: folium.Map, layer_groups: dict, forest_data: dict[str, Any]
     ) -> None:
-        """Add forest health visualization layers."""
-        logger.info("Adding forest health visualization layers...")
-
-        # Create marker cluster for forest monitoring sites
-        forest_cluster = MarkerCluster(name="Forest Monitoring Sites")
-
-        # Extract forest monitoring sites from analysis data
-        monitoring_sites = self._generate_forest_monitoring_sites(forest_data)
-
-        for site in monitoring_sites:
-            # Color code by health status
-            if site["health_index"] > 0.7:
-                marker_color = "green"
-                icon = "leaf"
-            elif site["health_index"] > 0.4:
-                marker_color = "orange"
-                icon = "exclamation-triangle"
-            else:
-                marker_color = "red"
-                icon = "warning"
-
-            popup_html = f"""
-            <div style="font-family: Arial; min-width: 200px;">
-                <h4 style="color: #228B22; margin: 0 0 8px 0;">🌲 Forest Health Site</h4>
-                <table style="font-size: 11px; width: 100%;">
-                    <tr><td><b>Site ID:</b></td><td>{site["site_id"]}</td></tr>
-                    <tr><td><b>Health Index:</b></td><td>{site["health_index"]:.2f}</td></tr>
-                    <tr><td><b>NDVI:</b></td><td>{site["ndvi"]:.3f}</td></tr>
-                    <tr><td><b>Tree Density:</b></td><td>{site["tree_density"]}/ha</td></tr>
-                    <tr><td><b>Species Diversity:</b></td><td>{site["species_diversity"]:.2f}</td></tr>
-                    <tr><td><b>Last Survey:</b></td><td>{site["last_survey"]}</td></tr>
-                </table>
-            </div>
-            """
-
+        """Map forest inventory without interpreting canopy cover as NDVI."""
+        cluster = MarkerCluster(name="Forest Monitoring Sites")
+        for site in self._generate_forest_monitoring_sites(forest_data):
+            score = site.get("health_index")
+            color = (
+                "gray"
+                if score is None
+                else "green"
+                if score > 0.7
+                else "orange"
+                if score > 0.4
+                else "red"
+            )
+            popup = _popup(
+                "Forest inventory",
+                site,
+                (
+                    ("site_id", "Site ID", "", ""),
+                    ("centroid", "H3 centroid (approximate)", "", ""),
+                    ("health_rating", "Health Rating", "", ""),
+                    ("health_index", "Health Index", ".2f", ""),
+                    ("ndvi", "NDVI", ".3f", ""),
+                    ("canopy_cover_percent", "Canopy Cover", "g", "%"),
+                    ("tree_density", "Tree Density", "g", "/ha"),
+                    ("understory_diversity", "Understory Diversity", ".2f", ""),
+                    ("last_survey", "Last Survey", "", ""),
+                ),
+            )
+            tooltip = (
+                "Forest inventory" if score is None else f"Health Index: {score:.2f}"
+            )
+            if "centroid" in site:
+                tooltip += " (H3 centroid)"
             folium.Marker(
                 location=[site["lat"], site["lon"]],
-                popup=folium.Popup(popup_html, max_width=250),
-                tooltip=f"Health Index: {site['health_index']:.2f}",
-                icon=folium.Icon(color=marker_color, icon=icon, prefix="fa"),
-            ).add_to(forest_cluster)
-
-        forest_cluster.add_to(layer_groups["forest_health"])
+                popup=popup,
+                tooltip=tooltip,
+                icon=folium.Icon(color=color, icon="leaf", prefix="fa"),
+            ).add_to(cluster)
+        cluster.add_to(layer_groups["forest_health"])
 
     def _add_coastal_resilience_layers(
         self, m: folium.Map, layer_groups: dict, coastal_data: dict[str, Any]
     ) -> None:
-        """Add coastal resilience visualization layers."""
-        logger.info("Adding coastal resilience visualization layers...")
-
-        # Create coastal monitoring cluster
-        coastal_cluster = MarkerCluster(name="Coastal Monitoring Sites")
-
-        # Extract coastal monitoring sites from analysis data
-        coastal_sites = self._generate_coastal_monitoring_sites(coastal_data)
-
-        for site in coastal_sites:
-            # Color code by vulnerability level
-            if site["vulnerability"] < 0.3:
-                marker_color = "blue"
-                icon = "anchor"
-            elif site["vulnerability"] < 0.7:
-                marker_color = "orange"
-                icon = "exclamation-triangle"
-            else:
-                marker_color = "red"
-                icon = "warning"
-
-            popup_html = f"""
-            <div style="font-family: Arial; min-width: 200px;">
-                <h4 style="color: #4682B4; margin: 0 0 8px 0;">🌊 Coastal Monitoring</h4>
-                <table style="font-size: 11px; width: 100%;">
-                    <tr><td><b>Site ID:</b></td><td>{site["site_id"]}</td></tr>
-                    <tr><td><b>Vulnerability:</b></td><td>{site["vulnerability"]:.2f}</td></tr>
-                    <tr><td><b>Erosion Rate:</b></td><td>{site["erosion_rate"]:.1f} m/yr</td></tr>
-                    <tr><td><b>Sea Level Trend:</b></td><td>{site["sea_level_trend"]:.1f} mm/yr</td></tr>
-                    <tr><td><b>Storm Exposure:</b></td><td>{site["storm_exposure"]}</td></tr>
-                </table>
-            </div>
-            """
-
+        """Keep tide gauge coverage distinct from coastal vulnerability."""
+        cluster = MarkerCluster(name="Coastal Monitoring Sites")
+        for site in self._generate_coastal_monitoring_sites(coastal_data):
+            score = site.get("vulnerability")
+            title = "NOAA tide gauge" if "gauge" in site else "Coastal monitoring"
+            color = (
+                "gray"
+                if score is None
+                else "blue"
+                if score < 0.3
+                else "orange"
+                if score < 0.7
+                else "red"
+            )
+            popup = _popup(
+                title,
+                site,
+                (
+                    ("site_id", "Site ID", "", ""),
+                    ("gauge", "Station", "", ""),
+                    ("readings", "Water level records", "", ""),
+                    ("preliminary", "Preliminary (p)", "", ""),
+                    ("first", "First timestamp", "", ""),
+                    ("last", "Last timestamp", "", ""),
+                    ("time_zone", "Time zone", "", ""),
+                    ("vulnerability", "Vulnerability", ".2f", ""),
+                    ("erosion_rate", "Erosion Rate", ".1f", " m/yr"),
+                    ("sea_level_trend", "Sea Level Trend", ".1f", " mm/yr"),
+                    ("storm_exposure", "Storm Exposure", "", ""),
+                    ("shoreline_type", "Shoreline Type", "", ""),
+                ),
+            )
             folium.Marker(
                 location=[site["lat"], site["lon"]],
-                popup=folium.Popup(popup_html, max_width=250),
-                tooltip=f"Vulnerability: {site['vulnerability']:.2f}",
-                icon=folium.Icon(color=marker_color, icon=icon, prefix="fa"),
-            ).add_to(coastal_cluster)
-
-        coastal_cluster.add_to(layer_groups["coastal_resilience"])
+                popup=popup,
+                tooltip=title if score is None else f"Vulnerability: {score:.2f}",
+                icon=folium.Icon(color=color, icon="anchor", prefix="fa"),
+            ).add_to(cluster)
+        cluster.add_to(layer_groups["coastal_resilience"])
 
     def _add_fire_risk_layers(
         self, m: folium.Map, layer_groups: dict, fire_data: dict[str, Any]
@@ -373,30 +462,26 @@ class InteractiveVisualizationEngine:
                 marker_color = "red"
                 icon = "fire"
 
-            optional_rows = "".join(
-                f"<tr><td><b>{label}:</b></td><td>{site[key]:.1f}{unit}</td></tr>"
-                for key, label, unit in (
-                    ("fuel_moisture", "Fuel Moisture", "%"),
-                    ("suppression_distance", "Suppression Distance", " km"),
-                )
-                if key in site
+            popup = _popup(
+                "Fire weather",
+                site,
+                (
+                    ("site_id", "Site ID", "", ""),
+                    ("snapshots", "Snapshots", "", ""),
+                    (
+                        "fire_weather_index",
+                        "Fire weather proxy (snapshot-based)",
+                        ".1f",
+                        "",
+                    ),
+                    ("fuel_moisture", "Fuel Moisture", ".1f", "%"),
+                    ("suppression_distance", "Suppression Distance", ".1f", " km"),
+                ),
             )
-            popup_html = f"""
-            <div style="font-family: Arial; min-width: 200px;">
-                <h4 style="color: #DC143C; margin: 0 0 8px 0;">🔥 Fire Risk Site</h4>
-                <table style="font-size: 11px; width: 100%;">
-                    <tr><td><b>Site ID:</b></td><td>{site["site_id"]}</td></tr>
-                    <tr><td><b>Risk Level:</b></td><td>{site["risk_level"]:.2f}</td></tr>
-                    <tr><td><b>Fire weather proxy (snapshot-based):</b></td><td>{site["fire_weather_index"]:.1f}</td></tr>
-                    {optional_rows}
-                </table>
-            </div>
-            """
-
             folium.Marker(
                 location=[site["lat"], site["lon"]],
-                popup=folium.Popup(popup_html, max_width=250),
-                tooltip=f"Risk Level: {site['risk_level']:.2f}",
+                popup=popup,
+                tooltip=f"Mean fire weather proxy: {site['fire_weather_index']:.1f}",
                 icon=folium.Icon(color=marker_color, icon=icon, prefix="fa"),
             ).add_to(fire_cluster)
 
@@ -411,7 +496,6 @@ class InteractiveVisualizationEngine:
         # Create community facilities cluster
         community_cluster = MarkerCluster(name="Community Facilities")
 
-        # Real Del Norte County community facilities (verified coordinates)
         facilities = self._generate_community_facilities(community_data)
 
         for facility in facilities:
@@ -433,22 +517,20 @@ class InteractiveVisualizationEngine:
             color = facility_colors.get(facility["type"], "gray")
             icon = facility_icons.get(facility["type"], "info")
 
-            popup_html = f"""
-            <div style="font-family: Arial; min-width: 200px;">
-                <h4 style="color: #4B0082; margin: 0 0 8px 0;">🏘️ {facility["name"]}</h4>
-                <table style="font-size: 11px; width: 100%;">
-                    <tr><td><b>Type:</b></td><td>{facility["type"].title()}</td></tr>
-                    <tr><td><b>Capacity:</b></td><td>{facility["capacity"]}</td></tr>
-                    <tr><td><b>Service Area:</b></td><td>{facility["service_area"]} km²</td></tr>
-                    <tr><td><b>Accessibility:</b></td><td>{facility["accessibility"]}</td></tr>
-                </table>
-            </div>
-            """
-
+            popup = _popup(
+                facility["name"],
+                facility,
+                (
+                    ("type", "Type", "", ""),
+                    ("capacity", "Capacity", "g", ""),
+                    ("service_area", "Service Area", "g", " km²"),
+                    ("accessibility", "Accessibility", "", ""),
+                ),
+            )
             folium.Marker(
                 location=[facility["lat"], facility["lon"]],
-                popup=folium.Popup(popup_html, max_width=250),
-                tooltip=facility["name"],
+                popup=popup,
+                tooltip=_label(facility["name"]),
                 icon=folium.Icon(color=color, icon=icon, prefix="fa"),
             ).add_to(community_cluster)
 
@@ -462,13 +544,26 @@ class InteractiveVisualizationEngine:
 
         # Add H3 hexagonal overlay for integrated analysis
         h3_cells = self._generate_h3_integration_grid(integration_data)
+        if not h3_cells:
+            return
+        precomputed = isinstance(integration_data.get("h3_cells"), dict)
+        score_label = "Integration Score" if precomputed else "Risk Proxy"
+        score_note = (
+            "" if precomputed else " (mean of supplied risk and vulnerability scores)"
+        )
+        factor_label = "Risk Factors" if precomputed else "Scores Above 0.6"
 
         for h3_cell, cell_data in h3_cells.items():
-            # Get H3 cell boundary
             h3_boundary = h3.cell_to_boundary(h3_cell)
-
-            # Color based on integration score
-            integration_score = cell_data.get("integration_score", 0)
+            integration_score = cell_data["integration_score"]
+            counts = "".join(
+                f"<tr><td><b>{label}:</b></td><td>{cell_data[key]}</td></tr>"
+                for key, label in (
+                    ("domain_count", "Domain Count"),
+                    ("risk_factors", factor_label),
+                )
+                if key in cell_data
+            )
             if integration_score > 0.7:
                 color = "#FF4500"  # High integration (red-orange)
             elif integration_score > 0.4:
@@ -483,9 +578,8 @@ class InteractiveVisualizationEngine:
                 <h4 style="color: #8B4513; margin: 0 0 8px 0;">🔗 H3 Integration Cell</h4>
                 <table style="font-size: 11px; width: 100%;">
                     <tr><td><b>H3 Index:</b></td><td>{h3_cell}</td></tr>
-                    <tr><td><b>Integration Score:</b></td><td>{integration_score:.3f}</td></tr>
-                    <tr><td><b>Domain Count:</b></td><td>{cell_data["domain_count"]}</td></tr>
-                    <tr><td><b>Risk Factors:</b></td><td>{cell_data["risk_factors"]}</td></tr>
+                    <tr><td><b>{score_label}:</b></td><td>{integration_score:.3f}{score_note}</td></tr>
+                    {counts}
                 </table>
             </div>
             """
@@ -493,7 +587,7 @@ class InteractiveVisualizationEngine:
             folium.Polygon(
                 locations=[[lat, lng] for lat, lng in h3_boundary],
                 popup=folium.Popup(popup_html, max_width=250),
-                tooltip=f"Integration Score: {integration_score:.3f}",
+                tooltip=f"{score_label}: {integration_score:.3f}",
                 color="black",
                 weight=1,
                 fill=True,
@@ -504,318 +598,213 @@ class InteractiveVisualizationEngine:
     def _generate_forest_monitoring_sites(
         self, forest_data: dict[str, Any] | None = None
     ) -> list[dict]:
-        """Extract forest monitoring sites from analysis data.
-
-        Uses real plot data from forest health analysis when available.
-        Returns no sites when the analysis contains no forest observations.
-        """
-        # Try to extract from real analysis results
-        if forest_data:
-            # Forest inventory plots from analysis pipeline
-            ds = forest_data.get("data_acquisition", forest_data)
-            inventory = ds.get("data_sources", ds) if isinstance(ds, dict) else {}
-            plots = (
-                inventory.get("forest_inventory", {}).get("forest_plots", [])
-                if isinstance(inventory, dict)
-                else []
+        """Keep inventory measurements separate from ratings and H3 locations."""
+        inventory = _mapping(_sources(forest_data).get("forest_inventory"))
+        sites = []
+        for plot in _records(inventory.get("forest_plots")):
+            point = _point(plot)
+            if not point:
+                cell = plot.get("h3_cell")
+                if (
+                    plot.get("lat") is not None
+                    or plot.get("lon") is not None
+                    or not isinstance(cell, str)
+                    or not h3.is_valid_cell(cell)
+                ):
+                    continue
+                lat, lon = h3.cell_to_latlng(cell)
+                point = {"lat": lat, "lon": lon, "centroid": cell}
+            details = {
+                "site_id": plot.get("plot_id"),
+                "health_rating": _text(plot.get("health_rating")),
+                "health_index": _number(plot.get("health_index"), 0, 1),
+                "ndvi": _number(plot.get("ndvi"), -1, 1),
+                "canopy_cover_percent": _number(
+                    plot.get("canopy_cover_percent"), 0, 100
+                ),
+                "tree_density": _number(plot.get("tree_density_per_ha"), 0),
+                "understory_diversity": _number(plot.get("understory_diversity"), 0),
+                "last_survey": _text(plot.get("survey_date")),
+            }
+            sites.append(
+                {**point, **{k: v for k, v in details.items() if v is not None}}
             )
-            if plots:
-                sites = []
-                for i, plot in enumerate(plots):
-                    ndvi = plot.get("ndvi", plot.get("canopy_cover_percent", 75) / 100)
-                    health_map = {
-                        "Excellent": 0.9,
-                        "Good": 0.7,
-                        "Fair": 0.5,
-                        "Poor": 0.25,
-                    }
-                    health_idx = health_map.get(plot.get("health_rating", "Good"), 0.6)
-                    sites.append(
-                        {
-                            "site_id": plot.get("plot_id", f"FH_{i + 1:03d}"),
-                            "lat": plot["lat"],
-                            "lon": plot["lon"],
-                            "health_index": health_idx,
-                            "ndvi": float(ndvi),
-                            "tree_density": int(plot.get("tree_density_per_ha", 400)),
-                            "species_diversity": float(
-                                plot.get("understory_diversity", 2.5)
-                            ),
-                            "last_survey": plot.get(
-                                "survey_date", datetime.now().strftime("%Y-%m-%d")
-                            ),
-                        }
-                    )
-                logger.info(f"Extracted {len(sites)} forest sites from analysis data")
-                return sites
-
-        logger.info("No forest monitoring observations available for visualization")
-        return []
+        return sites
 
     def _generate_coastal_monitoring_sites(
         self, coastal_data: dict[str, Any] | None = None
     ) -> list[dict]:
-        """Extract coastal monitoring sites from analysis data.
-
-        Uses real coastal analysis data (tide stations, infrastructure) when
-        available.  Returns no sites when the analysis contains no observations.
-        """
-        if coastal_data:
-            infra = (
-                coastal_data.get("data_acquisition", coastal_data).get(
-                    "data_sources", coastal_data
+        """Map supplied infrastructure, qualifying transects and NOAA gauge records."""
+        sources = _sources(coastal_data)
+        assets = _mapping(sources.get("coastal_infrastructure"))
+        erosion = _mapping(_mapping(coastal_data).get("erosion_analysis"))
+        sites = []
+        for rows, id_key, score_key in (
+            (assets.get("infrastructure"), "id", "vulnerability"),
+            (erosion.get("high_risk_areas"), "transect_id", "vulnerability_score"),
+        ):
+            for item in _records(rows):
+                point = _point(item)
+                if not point:
+                    continue
+                details = {
+                    "site_id": item.get(id_key),
+                    "vulnerability": _number(item.get(score_key), 0, 1),
+                    "erosion_rate": _number(item.get("erosion_rate")),
+                    "sea_level_trend": _number(item.get("sea_level_trend")),
+                    "storm_exposure": _text(item.get("storm_exposure")),
+                    "shoreline_type": _text(item.get("shoreline_type")),
+                }
+                sites.append(
+                    {**point, **{k: v for k, v in details.items() if v is not None}}
                 )
-                if isinstance(coastal_data, dict)
-                else {}
-            )
-            infra_items = (
-                infra.get("coastal_infrastructure", {}).get("infrastructure", [])
-                if isinstance(infra, dict)
-                else []
-            )
-            if infra_items:
-                sites = []
-                for i, item in enumerate(infra_items):
-                    sites.append(
-                        {
-                            "site_id": item.get("id", f"CS_{i + 1:03d}"),
-                            "lat": item["lat"],
-                            "lon": item["lon"],
-                            "vulnerability": float(item.get("vulnerability", 0.5)),
-                            "erosion_rate": float(item.get("erosion_rate", 0.5)),
-                            "sea_level_trend": float(item.get("sea_level_trend", 2.1)),
-                            "storm_exposure": item.get("storm_exposure", "Moderate"),
-                        }
-                    )
-                logger.info(f"Extracted {len(sites)} coastal sites from analysis data")
-                return sites
-
-        logger.info("No coastal monitoring observations available for visualization")
-        return []
+        sites.extend(_gauge_sites(_mapping(sources.get("tide_gauges"))))
+        return sites
 
     def _generate_fire_monitoring_sites(
         self, fire_data: dict[str, Any] | None = None
     ) -> list[dict]:
-        """Extract fire monitoring sites from analysis data.
-
-        Uses real fire risk analysis data (weather stations, fuel moisture
-        measurements) when available.  Returns no sites when the analysis
-        contains no observations.
-        """
-        if fire_data:
-            ds = fire_data.get("data_acquisition", fire_data)
-            sources = ds.get("data_sources", ds) if isinstance(ds, dict) else {}
-            weather = (
-                sources.get("fire_weather", {}) if isinstance(sources, dict) else {}
+        """Aggregate only co-located snapshots with the same station identity."""
+        weather = _mapping(_sources(fire_data).get("fire_weather"))
+        rows = _records(weather.get("weather_records") or weather.get("measurements"))
+        groups: dict[tuple, list[dict]] = {}
+        for index, row in enumerate(rows):
+            point = _point(row)
+            if not point or _number(row.get("fire_weather_index"), 0) is None:
+                continue
+            station = _text(row.get("station_id"))
+            # An anonymous observation has no basis for joining another record.
+            key = (
+                station,
+                point["lat"],
+                point["lon"],
+                index if station is None else None,
             )
-            weather_records = weather.get("weather_records") or weather.get(
-                "measurements", []
-            )
-            if weather_records:
-                # Aggregate by station and build site entries
-                station_map: dict[str, list[dict]] = {}
-                for rec in weather_records:
-                    lat, lon = rec.get("lat"), rec.get("lon")
-                    score = rec.get("fire_weather_index")
-                    if (
-                        type(lat) not in (int, float)
-                        or type(lon) not in (int, float)
-                        or not (-90 <= lat <= 90 and -180 <= lon <= 180)
-                        or type(score) not in (int, float)
-                        or not np.isfinite(score)
-                        or score < 0
-                    ):
-                        continue
-                    sid = rec.get("station_id", "UNK")
-                    station_map.setdefault(sid, []).append(rec)
-                sites = []
-                for i, recs in enumerate(station_map.values()):
-                    latest = recs[-1]
-                    fwi_vals = [r["fire_weather_index"] for r in recs]
-                    fm_vals = [
-                        value
-                        for record in recs
-                        if type(value := record.get("fuel_moisture")) in (int, float)
-                        and np.isfinite(value)
-                    ]
-                    avg_fwi = sum(fwi_vals) / len(fwi_vals)
-                    risk = min(1.0, avg_fwi / 100)
-                    site = {
-                        "site_id": f"FR_{i + 1:03d}",
-                        "lat": latest["lat"],
-                        "lon": latest["lon"],
-                        "risk_level": round(risk, 3),
-                        "fire_weather_index": round(avg_fwi, 1),
-                    }
-                    if fm_vals:
-                        site["fuel_moisture"] = round(sum(fm_vals) / len(fm_vals), 1)
-                    distance = latest.get("suppression_distance")
-                    if type(distance) in (int, float) and np.isfinite(distance):
-                        site["suppression_distance"] = round(distance, 1)
-                    sites.append(site)
-                logger.info(f"Extracted {len(sites)} fire sites from analysis data")
-                return sites
+            groups.setdefault(key, []).append(row)
 
-        logger.info("No fire monitoring observations available for visualization")
-        return []
+        sites = []
+        for (station, lat, lon, _), records in groups.items():
+            mean = math.fsum(
+                row["fire_weather_index"] / len(records) for row in records
+            )
+            site: dict[str, Any] = {
+                "lat": lat,
+                "lon": lon,
+                "snapshots": len(records),
+                "risk_level": min(1.0, mean / 100),
+                "fire_weather_index": mean,
+            }
+            if station is not None:
+                site["site_id"] = station
+            moisture = [
+                m
+                for row in records
+                if (m := _number(row.get("fuel_moisture"), 0)) is not None
+            ]
+            if moisture:
+                site["fuel_moisture"] = math.fsum(m / len(moisture) for m in moisture)
+            distances = {_number(row.get("suppression_distance"), 0) for row in records}
+            distances.discard(None)
+            if len(distances) == 1:
+                site["suppression_distance"] = distances.pop()
+            sites.append(site)
+        return sites
 
     def _generate_community_facilities(
         self, community_data: dict[str, Any] | None = None
     ) -> list[dict]:
-        """Return real Del Norte County community facilities.
-
-        Coordinates are from verified public records.  If *community_data*
-        provides a ``facilities`` list, those take precedence.
-        """
-        if community_data:
-            custom = community_data.get("facilities", [])
-            if custom:
-                logger.info(
-                    f"Using {len(custom)} community facilities from analysis data"
-                )
-                return cast(list[dict[Any, Any]], custom)
-
-        # Verified Del Norte County facilities (public record coordinates)
-        return [
-            {
-                "name": "Sutter Coast Hospital",
-                "type": "healthcare",
-                "lat": 41.7558,
-                "lon": -124.2026,
-                "capacity": 150,
-                "service_area": 50,
-                "accessibility": "Good",
-            },
-            {
-                "name": "Del Norte High School",
-                "type": "education",
-                "lat": 41.7500,
-                "lon": -124.1900,
-                "capacity": 800,
-                "service_area": 25,
-                "accessibility": "Good",
-            },
-            {
-                "name": "Crescent City Fire Department",
-                "type": "emergency",
-                "lat": 41.7583,
-                "lon": -124.2014,
-                "capacity": 25,
-                "service_area": 30,
-                "accessibility": "Excellent",
-            },
-            {
-                "name": "Fred Endert Municipal Pool / Community Center",
-                "type": "community",
-                "lat": 41.7522,
-                "lon": -124.1975,
-                "capacity": 200,
-                "service_area": 15,
-                "accessibility": "Good",
-            },
-            {
-                "name": "Gasquet Elementary School",
-                "type": "education",
-                "lat": 41.8485,
-                "lon": -123.9673,
-                "capacity": 100,
-                "service_area": 20,
-                "accessibility": "Moderate",
-            },
-            {
-                "name": "Del Norte County Sheriff",
-                "type": "emergency",
-                "lat": 41.7553,
-                "lon": -124.2003,
-                "capacity": 50,
-                "service_area": 60,
-                "accessibility": "Good",
-            },
-            {
-                "name": "Crescent Elk Middle School",
-                "type": "education",
-                "lat": 41.7611,
-                "lon": -124.1928,
-                "capacity": 500,
-                "service_area": 20,
-                "accessibility": "Good",
-            },
-            {
-                "name": "Del Norte County Library",
-                "type": "community",
-                "lat": 41.7560,
-                "lon": -124.2005,
-                "capacity": 100,
-                "service_area": 40,
-                "accessibility": "Good",
-            },
-        ]
+        """Show only located facilities supplied for this analysis."""
+        sites = []
+        for item in _records(_mapping(community_data).get("facilities")):
+            point = _point(item)
+            name = _text(item.get("name"))
+            kind = _text(item.get("type"))
+            if not point or not name or not kind:
+                continue
+            details = {
+                "capacity": _number(item.get("capacity"), 0),
+                "service_area": _number(item.get("service_area"), 0),
+                "accessibility": _text(item.get("accessibility")),
+            }
+            sites.append(
+                {
+                    **point,
+                    "name": name,
+                    "type": kind,
+                    **{k: v for k, v in details.items() if v is not None},
+                }
+            )
+        return sites
 
     def _generate_h3_integration_grid(
         self, integration_data: dict[str, Any]
     ) -> dict[str, dict]:
-        """Build H3 integration grid from real analysis results.
+        """Return valid precomputed rows or a risk proxy from supplied scores.
 
-        Aggregates domain scores from *integration_data* into H3 cells.  If
-        pre-computed ``h3_cells`` are provided, those are returned directly.
-        Otherwise cells are derived only from domain spatial observations.
+        The derived proxy equally weights available domain risk or
+        vulnerability scores on a zero-to-one scale. It does not convert raw
+        NDVI or impute missing scores. The factor count records inputs above
+        0.6; it is not a count of observed hazards.
         """
-        # Use pre-computed cells if available
         if not isinstance(integration_data, dict):
             return {}  # type: ignore[unreachable]
-        if isinstance(integration_data.get("h3_cells"), dict):
-            return {
-                cell_id: cell_data
-                for cell_id, cell_data in integration_data["h3_cells"].items()
-                if isinstance(cell_id, str)
+
+        def valid_row(cell_id: Any, row: Any) -> bool:
+            return (
+                isinstance(cell_id, str)
                 and h3.is_valid_cell(cell_id)
-                and isinstance(cell_data, dict)
-            }
+                and isinstance(row, dict)
+            )
 
-        h3_cells: dict[str, dict] = {}
-
-        # Collect H3 cells from each domain's spatial data
-        domain_datasets = integration_data.get("domain_spatial", {})
-        if not isinstance(domain_datasets, dict):
-            return h3_cells
-        cell_domains: dict[str, set] = {}
-        cell_scores: dict[str, list[float]] = {}
-
-        for domain_name, domain_spatial in domain_datasets.items():
-            if not isinstance(domain_spatial, dict):
-                continue
-            for cell_id, cell_info in domain_spatial.get("h3_cells", {}).items():
-                if (
-                    not isinstance(cell_id, str)
-                    or not h3.is_valid_cell(cell_id)
-                    or not isinstance(cell_info, dict)
-                ):
+        precomputed = integration_data.get("h3_cells")
+        if isinstance(precomputed, dict):
+            grid = {}
+            for cell_id, row in precomputed.items():
+                if not valid_row(cell_id, row):
                     continue
-                score = cell_info.get(
-                    "forest_health_score",
-                    cell_info.get("vulnerability", cell_info.get("risk_level", 0.5)),
-                )
+                score = _number(row.get("integration_score"), 0, 1)
                 if score is None:
                     continue
-                try:
-                    numeric_score = float(score)
-                except (TypeError, ValueError):
-                    continue
-                if not np.isfinite(numeric_score):
-                    continue
-                cell_domains.setdefault(cell_id, set()).add(domain_name)
-                cell_scores.setdefault(cell_id, []).append(numeric_score)
+                validated = {"integration_score": score}
+                for key in ("domain_count", "risk_factors"):
+                    value = row.get(key)
+                    if (
+                        isinstance(value, (int, np.integer))
+                        and not isinstance(value, bool)
+                        and value >= 0
+                    ):
+                        validated[key] = int(value)
+                grid[cell_id] = validated
+            return grid
 
-        if cell_domains:
-            for cell_id in cell_domains:
-                scores = cell_scores.get(cell_id, [0.5])
-                n_domains = len(cell_domains[cell_id])
-                h3_cells[cell_id] = {
-                    "integration_score": round(sum(scores) / len(scores), 3),
-                    "domain_count": n_domains,
-                    "risk_factors": sum(1 for s in scores if s > 0.6),
-                }
-            return h3_cells
+        domains = integration_data.get("domain_spatial")
+        if not isinstance(domains, dict):
+            return {}
+        cell_scores: dict[str, list[float]] = {}
+        score_fields = (
+            "fire_risk_score",
+            "coastal_vulnerability_score",
+            "risk_level",
+            "vulnerability",
+        )
+        for domain in domains.values():
+            domain_cells = domain.get("h3_cells") if isinstance(domain, dict) else None
+            if not isinstance(domain_cells, dict):
+                continue
+            for cell_id, row in domain_cells.items():
+                if not valid_row(cell_id, row):
+                    continue
+                score = _number(
+                    next((row[key] for key in score_fields if key in row), None), 0, 1
+                )
+                if score is not None:
+                    cell_scores.setdefault(cell_id, []).append(score)
 
-        logger.info("No domain spatial observations available for H3 integration")
-        return h3_cells
+        return {
+            cell_id: {
+                "integration_score": sum(scores) / len(scores),
+                "domain_count": len(scores),
+                "risk_factors": sum(score > 0.6 for score in scores),
+            }
+            for cell_id, scores in cell_scores.items()
+        }

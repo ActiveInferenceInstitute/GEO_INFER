@@ -6,10 +6,13 @@ Validates engine initialization, layer group creation,
 dashboard generation, and monitoring site data generation.
 """
 
+import hashlib
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import h3
 import pytest
 
 from geo_infer_place.core.api_clients import CaliforniaAPIManager
@@ -114,7 +117,59 @@ class TestMonitoringSites:
         sites = engine._generate_forest_monitoring_sites(data)
         assert len(sites) == 2
         assert sites[0]["site_id"] == "P01"
-        assert sites[1]["health_index"] == 0.9  # Excellent
+        assert sites[0]["canopy_cover_percent"] == 80
+        assert "ndvi" not in sites[0]
+        assert sites[1]["health_rating"] == "Excellent"
+        assert sites[1]["ndvi"] == 0.72
+        assert "canopy_cover_percent" not in sites[1]
+        for site in sites:
+            assert (
+                not {"health_index", "tree_density", "species_diversity", "last_survey"}
+                & site.keys()
+            )
+
+    def test_forest_sites_preserve_zeros_and_use_h3_for_missing_coordinates(
+        self, engine
+    ):
+        cell = "88281caaabfffff"
+        data = {
+            "forest_inventory": {
+                "forest_plots": [
+                    {"plot_id": "centroid", "h3_cell": cell, "health_rating": ""},
+                    {
+                        "plot_id": "zero",
+                        "lat": 41.75,
+                        "lon": -124.1,
+                        "health_index": 0,
+                        "ndvi": 0,
+                    },
+                    {"plot_id": "invalid", "lat": 91, "lon": -124.1},
+                    {"plot_id": "missing", "lat": 41.75},
+                    {"plot_id": "invalid-cell", "h3_cell": "invalid"},
+                ]
+            }
+        }
+        sites = engine._generate_forest_monitoring_sites(data)
+        assert [site["site_id"] for site in sites] == ["centroid", "zero"]
+        centroid, measured = sites
+        assert (centroid["lat"], centroid["lon"]) == pytest.approx(
+            h3.cell_to_latlng(cell)
+        )
+        assert not centroid.get("health_rating")
+        assert "health_index" not in centroid
+        assert "ndvi" not in centroid
+        assert measured["health_index"] == 0
+        assert measured["ndvi"] == 0
+
+        path = engine.create_comprehensive_dashboard(
+            {"domain_results": {"forest_health": data}}
+        )
+        html = Path(path).read_text(encoding="utf-8")
+        assert "H3 centroid" in html
+        assert "Health Index:</b></td><td>0.00" in html
+        assert "NDVI:</b></td><td>0.000" in html
+        assert "Health Rating:" not in html
+        assert "Last Survey:" not in html
 
     def test_coastal_sites_without_data(self, engine):
         """Without observations, no coastal sites are rendered."""
@@ -126,16 +181,57 @@ class TestMonitoringSites:
         sites = engine._generate_fire_monitoring_sites()
         assert sites == []
 
-    def test_community_facilities(self, engine):
-        """Returns real verified Del Norte County facilities."""
-        facilities = engine._generate_community_facilities()
-        assert len(facilities) >= 8
-        types = {f["type"] for f in facilities}
-        assert "healthcare" in types
-        assert "education" in types
-        # Verify real facility name
-        names = {f["name"] for f in facilities}
-        assert "Sutter Coast Hospital" in names
+    def test_community_facilities_without_supplied_data(self, engine):
+        assert engine._generate_community_facilities() == []
+        assert engine._generate_community_facilities({}) == []
+        assert engine._generate_community_facilities({"facilities": []}) == []
+
+    def test_community_facilities_map_only_valid_supplied_records(self, engine):
+        minimal = {
+            "name": "Example Clinic",
+            "type": "healthcare",
+            "lat": 41.7,
+            "lon": -124.2,
+        }
+        complete = {
+            **minimal,
+            "name": "Example School",
+            "type": "education",
+            "capacity": 0,
+            "service_area": 1.5,
+            "accessibility": "Step-free",
+        }
+        data = {
+            "facilities": [
+                minimal,
+                complete,
+                {"name": "Missing coordinate", "type": "community", "lat": 41.7},
+                {**minimal, "name": "String coordinate", "lat": "41.7"},
+                {**minimal, "name": "Out of range coordinate", "lon": 181},
+            ]
+        }
+        facilities = engine._generate_community_facilities(data)
+        assert [facility["name"] for facility in facilities] == [
+            "Example Clinic",
+            "Example School",
+        ]
+        assert not {"capacity", "service_area", "accessibility"} & facilities[0].keys()
+        assert facilities[1]["capacity"] == 0
+        assert facilities[1]["service_area"] == 1.5
+        assert facilities[1]["accessibility"] == "Step-free"
+
+        path = engine.create_comprehensive_dashboard(
+            {"domain_results": {"community_development": data}}
+        )
+        html = Path(path).read_text(encoding="utf-8")
+        assert "Example Clinic" in html
+        assert "Example School" in html
+        assert "Capacity:</b></td><td>0" in html
+        assert "Step-free" in html
+        assert "Missing coordinate" not in html
+        assert "String coordinate" not in html
+        assert "Out of range coordinate" not in html
+        assert "Sutter Coast Hospital" not in html
 
     def test_h3_integration_grid_without_domain_data(self, engine):
         """H3 integration has no cells without domain observations."""
@@ -321,3 +417,192 @@ class TestDashboardGeneration:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestObservationCoverage:
+    """Separate delivered measurements, geographic support, and derived scores."""
+
+    def test_crescent_city_sources_match_preliminary_map_counts(self, engine):
+        """Replay the retained CO-OPS series without inferring a local offset."""
+        archive = (
+            Path(__file__).resolve().parents[2]
+            / "locations/del_norte_county/del_norte_dashboard"
+        )
+        result = json.loads(
+            (archive / "coastal_resilience_analysis_20260125_162113.json").read_bytes()
+        )
+        raw = (archive / "tide_levels_20260125_162113.json").read_bytes()
+        assert (
+            hashlib.sha256(raw).hexdigest()
+            == "454c071844295fa9329e815c93e6b1c2be37cf14bd1e7ca4c4741b32fa768a02"
+        )
+        gauges = result["data_acquisition"]["data_sources"]["tide_gauges"]
+        assert gauges["series"]["9419750"]["data"] == json.loads(raw)["observations"]
+        data = {"tide_gauges": gauges}
+        (site,) = engine._generate_coastal_monitoring_sites(data)
+        assert site == {
+            "lat": 41.7456,
+            "lon": -124.1844,
+            "site_id": "9419750",
+            "gauge": "Crescent City",
+            "readings": 1603,
+            "preliminary": 1603,
+            "first": "2026-01-19 00:00",
+            "last": "2026-01-25 16:12",
+            "time_zone": "unspecified",
+        }
+        path = engine.create_comprehensive_dashboard(
+            {"domain_results": {"coastal_resilience": data}}
+        )
+        html = Path(path).read_text(encoding="utf-8")
+        assert "Crescent City" in html
+        assert "Preliminary (p):</b></td><td>1603" in html
+        assert "Time zone:</b></td><td>unspecified" in html
+        assert "Vulnerability:" not in html
+        assert "Sea Level Trend:" not in html
+
+    def test_gauges_require_matching_station_and_observations(self, engine):
+        gauges = {"stations": ["x"], "time_zone": "UTC"}
+        data = {"data_acquisition": {"data_sources": {"tide_gauges": gauges}}}
+        assert not engine._generate_coastal_monitoring_sites(data)
+        row = {"t": "2026-01-01 00:00", "v": "0", "q": "v"}
+        station = {
+            "metadata": {"id": "y", "lat": "41.7", "lon": "-124.2"},
+            "data": [row],
+        }
+        gauges["series"] = {"x": station}
+        assert not engine._generate_coastal_monitoring_sites(data)
+        station["metadata"]["id"] = "x"
+        station["data"] = [dict(row, v=v) for v in ("NaN", "", None, False, "inf")]
+        station["data"].append(dict(row, t="bad date"))
+        assert not engine._generate_coastal_monitoring_sites(data)
+        station["data"].extend([dict(row, t="2026-01-02 00:00", v="-0.02", q="p"), row])
+        (site,) = engine._generate_coastal_monitoring_sites(data)
+        assert (site["readings"], site["preliminary"], site["time_zone"]) == (
+            2,
+            1,
+            "UTC",
+        )
+        assert site["first"] == row["t"]
+        station["metadata"]["lon"] = "181"
+        assert not engine._generate_coastal_monitoring_sites(data)
+
+    def test_partial_coast_assets_and_native_transects(self, engine):
+        point = {"lat": 41.75, "lon": -124.1}
+        data = {
+            "coastal_infrastructure": {
+                "infrastructure": [dict(point, id="C"), None, {"lat": 41.75}]
+            },
+            "erosion_analysis": {
+                "high_risk_areas": [
+                    dict(
+                        point, transect_id="T", vulnerability_score=0, erosion_rate=1.25
+                    )
+                ]
+            },
+        }
+        asset, transect = engine._generate_coastal_monitoring_sites(data)
+        assert asset == dict(point, site_id="C")
+        assert transect == dict(point, site_id="T", vulnerability=0, erosion_rate=1.25)
+
+    def test_forest_popup_reports_canopy_separately(self, engine):
+        plot = {
+            "plot_id": "Grove & Bay",
+            "lat": 41.7,
+            "lon": -124.2,
+            "canopy_cover_percent": 80,
+            "health_rating": "Good",
+            "tree_density_per_ha": 0,
+            "health_index": False,
+            "ndvi": 1.1,
+        }
+        path = engine.create_comprehensive_dashboard(
+            {
+                "domain_results": {
+                    "forest_health": {"forest_inventory": {"forest_plots": [plot]}}
+                }
+            }
+        )
+        html = Path(path).read_text(encoding="utf-8")
+        assert "Canopy Cover:</b></td><td>80%" in html
+        assert "Tree Density:</b></td><td>0/ha" in html
+        assert "Grove &amp; Bay" in html
+        for key in ("Health Index:", "NDVI:", "Last Survey:", "Understory Diversity:"):
+            assert key not in html
+
+    def test_h3_uses_only_reported_risk_and_vulnerability(self, engine):
+        cell = "88281caaabfffff"
+        data = {
+            "domain_spatial": {
+                "fire": {
+                    "h3_cells": {cell: {"fire_risk_score": 0.8, "risk_level": 0.3}}
+                },
+                "coast": {"h3_cells": {cell: {"coastal_vulnerability_score": 0.2}}},
+                "forest": {"h3_cells": {cell: {"forest_health_score": 0.91}}},
+                "metadata": {"h3_cells": {cell: {"name": "Smith"}}},
+                "missing": {"h3_cells": None},
+            }
+        }
+        assert engine._generate_h3_integration_grid(data) == {
+            cell: {"integration_score": 0.5, "domain_count": 2, "risk_factors": 1}
+        }
+        path = engine.create_comprehensive_dashboard({"integrated_results": data})
+        html = Path(path).read_text(encoding="utf-8")
+        assert "Risk Proxy:</b></td><td>0.500" in html
+        assert "Scores Above 0.6:</b></td><td>1" in html
+        data["h3_cells"] = {}
+        assert engine._generate_h3_integration_grid(data) == {}
+
+    def test_precomputed_h3_cells_do_not_invent_counts(self, engine):
+        cell = "88281caaabfffff"
+        for score in (None, True, "0.7", float("inf"), float("nan"), -0.1, 1.1):
+            assert not engine._generate_h3_integration_grid(
+                {"h3_cells": {cell: {"integration_score": score}}}
+            )
+        data = {
+            "h3_cells": {
+                cell: {
+                    "integration_score": 0,
+                    "domain_count": True,
+                    "risk_factors": -1,
+                },
+                "invalid": {"integration_score": 0.5},
+                "8828035927fffff": {"domain_count": 3},
+            }
+        }
+        assert engine._generate_h3_integration_grid(data) == {
+            cell: {"integration_score": 0.0}
+        }
+        html = Path(
+            engine.create_comprehensive_dashboard({"integrated_results": data})
+        ).read_text(encoding="utf-8")
+        assert "Integration Score:</b></td><td>0.000" in html
+        assert "Domain Count:" not in html and "Risk Factors:" not in html
+
+
+def test_fire_snapshots_need_a_common_station_and_point(engine):
+    row = {"station_id": "KCEC", "lat": 41.78, "lon": -124.24, "fire_weather_index": 20}
+    data = {
+        "fire_weather": {
+            "measurements": [
+                dict(row, fuel_moisture=0, suppression_distance=0),
+                dict(row, fire_weather_index=40, suppression_distance=3),
+                dict(row, lat=41.8, fire_weather_index=80),
+                dict(row, station_id=None),
+                dict(row, station_id=None, fire_weather_index=60),
+                dict(row, fire_weather_index=False),
+                dict(row, lon=500),
+                None,
+            ]
+        }
+    }
+    first, moved, *anonymous = engine._generate_fire_monitoring_sites(data)
+    assert (first["site_id"], first["snapshots"], first["fire_weather_index"]) == (
+        "KCEC",
+        2,
+        30,
+    )
+    assert first["fuel_moisture"] == 0 and "suppression_distance" not in first
+    assert (moved["lat"], moved["fire_weather_index"]) == (41.8, 80)
+    assert [site["fire_weather_index"] for site in anonymous] == [20, 60]
+    assert all("site_id" not in site for site in anonymous)
