@@ -272,8 +272,17 @@ def _verify_template_receipt(
         for name, value in inputs.items()
         if name.startswith("output/figures/") and name.endswith(".png")
     }
-    if figures != expected or record.get("cover_sha256") not in figures.values():
-        raise ValueError("template figures or cover mismatch")
+    if figures != expected:
+        raise ValueError("template figures mismatch")
+    cover = record.get("cover_image")
+    if "cover_image" in record:
+        if not isinstance(cover, str) or cover not in figures:
+            raise ValueError("configured template cover is not a retained PNG")
+        if record.get("cover_sha256") != figures[cover]:
+            raise ValueError("template cover hash mismatch")
+    elif record.get("cover_sha256") not in figures.values():
+        # Original v1 receipts recorded a digest without the configured path.
+        raise ValueError("no retained PNG matches the legacy cover hash")
     return {
         "verified": True,
         "receipt_sha256": digest,
@@ -281,6 +290,8 @@ def _verify_template_receipt(
         "template_revision": template["revision"],
         "development": not record["require_clean"],
         "figures": len(figures),
+        "cover_image": cover,
+        "cover_binding": "path_and_digest" if cover else "legacy_digest_only",
         "pdf_sha256": hashes[pdf.name],
         "pdf_path": str(pdf),
     }
@@ -478,6 +489,7 @@ def render_template_pdf(
             artifacts_sha256=artifacts,
             pdf_path=str(pdf.relative_to(repo)),
             processed_markdown_sha256=artifacts["_combined_manuscript.md"],
+            cover_image=cover["image"],
             cover_sha256=inputs[cover["image"]],
             cover_alt=cover["alt"],
         )

@@ -140,6 +140,13 @@ A successful check prints the local PDF path, both revisions, the receipt
 and PDF digests, the figure count and a `development` flag. That flag
 stays true for an attempt that opted out of the clean-source requirement.
 
+For the configured PNG cover, new receipts record its path in
+`cover_image`. The verifier checks the digest at that exact path and
+reports `cover_binding` as `path_and_digest`. Original v1 receipts omit
+the path. For these the check can only confirm that a staged PNG matches
+the cover digest. It reports `legacy_digest_only` and a null path.
+A cover outside the retained PNG set cannot be verified by this command.
+
 The check compares the five retained PDF-directory artifacts, original
 and processed Markdown digests, staged PNGs including the cover, render log
 and runtime record. A failed attempt, a missing file or conflicting evidence

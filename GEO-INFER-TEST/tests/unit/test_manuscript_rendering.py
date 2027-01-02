@@ -140,6 +140,7 @@ def archived_receipt(tmp_path: Path) -> Path:
     figures.mkdir()
     cover = b"retained cover"
     (figures / "cover.png").write_bytes(cover)
+    (figures / "chart.png").write_bytes(b"chart")
     files = {
         "_template_input.md": b"# Original",
         "_combined_manuscript.md": b"# Processed",
@@ -169,10 +170,12 @@ def archived_receipt(tmp_path: Path) -> Path:
         "runtime": runtime,
         "log_sha256": hashlib.sha256(b"log").hexdigest(),
         "cover_alt": "Fixture cover",
+        "cover_image": "output/figures/cover.png",
         "cover_sha256": hashlib.sha256(cover).hexdigest(),
         "input_sha256": {
             "output/pdf/_combined_manuscript.md": hashes["_template_input.md"],
             "output/figures/cover.png": hashlib.sha256(cover).hexdigest(),
+            "output/figures/chart.png": hashlib.sha256(b"chart").hexdigest(),
         },
         "artifacts_sha256": hashes,
         "processed_markdown_sha256": hashes["_combined_manuscript.md"],
@@ -210,7 +213,8 @@ def test_archived_receipt_cli_is_read_only(archived_receipt: Path) -> None:
     report = json.loads(result.stdout)
     assert report["verified"] is True and report["development"] is False
     assert report["receipt_sha256"] == expected
-    assert report["figures"] == 1
+    assert report["figures"] == 2
+    assert report["cover_binding"] == "path_and_digest"
     assert Path(report["pdf_path"]).parent == archived_receipt.parent / "pdf"
     assert run(*verify, pin[0], "0" * 64).returncode == 1
     assert run(*verify, "--preflight").returncode == 2
@@ -249,6 +253,9 @@ def test_archived_file_drift_is_rejected(archived_receipt: Path, name: str) -> N
         ("pdf_bytes", 0),
         ("source_dirty", " M edited.md"),
         ("cover_sha256", "0" * 64),
+        ("cover_sha256", hashlib.sha256(b"chart").hexdigest()),
+        ("cover_image", "output/figures/chart.png"),
+        ("cover_image", "../outside.png"),
         ("processed_markdown_sha256", "0" * 64),
         ("artifacts_sha256", {}),
     ],
@@ -277,4 +284,17 @@ def test_linked_attempt_artifact_is_rejected(archived_receipt: Path, name: str) 
     saved = path.rename(path.with_name("original"))
     path.symlink_to(saved, target_is_directory=saved.is_dir())
     with pytest.raises(ValueError):
+        _verify_template_receipt(archived_receipt)
+
+
+def test_legacy_cover_evidence_is_explicit(archived_receipt: Path) -> None:
+    record = json.loads(archived_receipt.read_bytes())
+    del record["cover_image"]
+    archived_receipt.write_text(json.dumps(record))
+    report = _verify_template_receipt(archived_receipt)
+    assert report["cover_image"] is None
+    assert report["cover_binding"] == "legacy_digest_only"
+    record["cover_sha256"] = "0" * 64
+    archived_receipt.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="legacy cover hash"):
         _verify_template_receipt(archived_receipt)
