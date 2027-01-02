@@ -252,6 +252,13 @@ before converting the timestamps to UTC. A location and an ordered
 sequence alone cannot establish the offset needed to align observations
 across stations. These coastal readings play no part in the river-flow
 forecasts above.
+
+The same archive labels its terrain, shoreline, infrastructure and
+storm inputs as synthetic. The coastal analyzer excludes those layers
+and retains the gauge summary. The short series cannot establish a
+long-term sea level trend. Without independent terrain samples, the
+share of points below a specified elevation remains unknown.
+
 [Coastal station metadata](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/e67e93fdf39e5c99ef8b95965bcf9334d2042f72/GEO-INFER-PLACE/locations/del_norte_county/del_norte_dashboard/coastal_resilience_analysis_20260125_162113.json) · [Water level archive](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/e67e93fdf39e5c99ef8b95965bcf9334d2042f72/GEO-INFER-PLACE/locations/del_norte_county/del_norte_dashboard/tide_levels_20260125_162113.json)
 
 ## Claim Discipline

@@ -20,6 +20,7 @@ from geo_infer_space.utils.config_loader import LocationConfigLoader
 from geo_infer_space.core.visualization_receipt import write_visualization_receipt
 
 from ...utils.data_sources import CaliforniaDataSources
+from ...utils.integration import _synthetic_source
 from ...core.api_clients import CaliforniaAPIManager
 from ...core.visualization_engine import (
     InteractiveVisualizationEngine,
@@ -1121,6 +1122,11 @@ by natural-hazard intent (from the crescent-city-intel contract).</p>
             ("fire_risk", ("fire_risk_score",)),
         ):
             result = _mapping(self.analysis_results.get(domain))
+            if domain == "coastal_resilience" and _synthetic_source(
+                _sources(result).get("shoreline_change")
+            ):
+                # The county analyzer derives these cells from erosion transects.
+                continue
             nested = _mapping(result.get("spatial_data"))
             rows = _mapping(result.get("h3_cells")) or _mapping(nested.get("h3_cells"))
             for key, row in rows.items():
