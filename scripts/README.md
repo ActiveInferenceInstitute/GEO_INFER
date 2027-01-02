@@ -37,6 +37,9 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
 
 - Use the [manuscript workflow](../docs/guides/research-workflow.md) to
   preflight the catalog and tools, then render the local or template PDF.
+- Run `render_manuscript_pdf.py --verify-template-receipt FILE` to check an
+  [archived attempt](../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#verify-an-archived-attempt)
+  without invoking the renderer.
   Sources and the generator live in [docs/manuscript](../docs/manuscript/README.md).
 - The `manuscript_fig_*.py` scripts export the framework, theme, and verification
   figures into generated `output/figures/`.

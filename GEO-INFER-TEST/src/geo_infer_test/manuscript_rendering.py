@@ -119,8 +119,8 @@ def _probe_renderer(template: Path, python: str | Path) -> dict[str, str]:
     return json.loads(result.stdout.strip().splitlines()[-1])
 
 
-def _deliver_render(attempt: Path, destination: Path) -> dict[str, str]:
-    """Retain the attempt files and replace the shared PDF only after validation."""
+def _validate_render(attempt: Path) -> dict[str, str]:
+    """Check the five retained files in publication order, with the PDF last."""
     files = attempt / "pdf"
     names = (
         "_template_input.md",
@@ -146,7 +146,14 @@ def _deliver_render(attempt: Path, destination: Path) -> dict[str, str]:
         )
     if not (files / names[-1]).read_bytes().startswith(b"%PDF-"):
         raise RuntimeError("template renderer produced an invalid PDF")
-    for name in names:
+    return hashes
+
+
+def _deliver_render(attempt: Path, destination: Path) -> dict[str, str]:
+    """Retain the attempt files and replace the shared PDF only after validation."""
+    files = attempt / "pdf"
+    hashes = _validate_render(attempt)
+    for name in hashes:
         staged = attempt / (name + ".tmp")
         shutil.copyfile(files / name, staged)
         staged.replace(destination / name)
@@ -164,6 +171,119 @@ def _render_input(repo: Path, name: str) -> Path:
     ):
         raise ValueError(f"missing or unsafe render input: {name}")
     return path
+
+
+def _receipt_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        raise ValueError("duplicate key in template evidence")
+    return record
+
+
+def _verify_template_receipt(
+    receipt_path: Path, *, expected_sha256: str | None = None
+) -> dict[str, Any]:
+    """Check one archived v1 attempt without resolving historical machine paths."""
+    attempt = receipt_path.parent
+    if (
+        receipt_path.name != "receipt.json"
+        or re.fullmatch(r"[0-9a-f]{32}", attempt.name) is None
+        or attempt.is_symlink()
+        or receipt_path.is_symlink()
+        or not receipt_path.is_file()
+    ):
+        raise ValueError("expected a regular <attempt-id>/receipt.json")
+    raw = receipt_path.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if expected_sha256 is not None and expected_sha256 != digest:
+        raise ValueError("template receipt SHA-256 mismatch")
+    record = json.loads(raw, object_pairs_hook=_receipt_object)
+    if (
+        not isinstance(record, dict)
+        or record.get("schema") != "geo-infer-template-render/v1"
+        or record.get("status") != "passed"
+        or record.get("success") is not True
+        or type(record.get("returncode")) is not int
+        or record["returncode"] != 0
+    ):
+        raise ValueError("expected a successful template render receipt")
+    template = record.get("template")
+    inputs = record.get("input_sha256")
+    runtime = record.get("runtime")
+    if (
+        not isinstance(template, dict)
+        or not isinstance(inputs, dict)
+        or not isinstance(runtime, dict)
+        or not runtime.get("executable")
+        or not runtime.get("renderer_file")
+        or not isinstance(record.get("source_dirty"), str)
+        or type(record.get("require_clean")) is not bool
+        or (record["require_clean"] and record["source_dirty"])
+        or not isinstance(record.get("cover_alt"), str)
+        or not record["cover_alt"].strip()
+    ):
+        raise ValueError("invalid template receipt metadata")
+    for revision in (record.get("source_revision"), template.get("revision")):
+        if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise ValueError("invalid source or template revision")
+
+    # Use only fixed local paths. A render's original checkout can be gone.
+    relative = f"output/pdf/template-attempts/{attempt.name}/pdf/GEO-INFER_combined.pdf"
+    if str(record.get("pdf_path")).replace("\\", "/") != relative:
+        raise ValueError("PDF path does not identify this attempt")
+    files = attempt / "pdf"
+    if files.is_symlink() or not files.is_dir():
+        raise ValueError("missing or linked attempt PDF directory")
+    hashes = _validate_render(attempt)
+    pdf = files / "GEO-INFER_combined.pdf"
+    if (
+        hashes != record.get("artifacts_sha256")
+        or hashes[pdf.name] != record.get("pdf_sha256")
+        or type(record.get("pdf_bytes")) is not int
+        or pdf.stat().st_size != record["pdf_bytes"]
+        or hashes["_template_input.md"] != inputs.get(_COMBINED_MARKDOWN)
+        or hashes["_combined_manuscript.md"] != record.get("processed_markdown_sha256")
+    ):
+        raise ValueError("template PDF or manuscript artifact mismatch")
+    root = attempt.resolve(strict=True)
+    if _sha(_render_input(root, "render.log")) != record.get("log_sha256"):
+        raise ValueError("template render log mismatch")
+    measured = json.loads(
+        _render_input(root, "runtime.json").read_bytes(),
+        object_pairs_hook=_receipt_object,
+    )
+    if json.dumps(measured, sort_keys=True, allow_nan=False) != json.dumps(
+        runtime, sort_keys=True, allow_nan=False
+    ):
+        raise ValueError("template runtime record mismatch")
+
+    # Enumerate the archive instead of following paths supplied by JSON.
+    directory = attempt / "figures"
+    if directory.is_symlink() or not directory.is_dir():
+        raise ValueError("missing or linked attempt figures directory")
+    figures = {}
+    for path in directory.rglob("*"):
+        if path.is_symlink():
+            raise ValueError("linked template figure or directory")
+        if path.suffix == ".png" and path.is_file():
+            figures["output/" + path.relative_to(attempt).as_posix()] = _sha(path)
+    expected = {
+        name: value
+        for name, value in inputs.items()
+        if name.startswith("output/figures/") and name.endswith(".png")
+    }
+    if figures != expected or record.get("cover_sha256") not in figures.values():
+        raise ValueError("template figures or cover mismatch")
+    return {
+        "verified": True,
+        "receipt_sha256": digest,
+        "source_revision": record["source_revision"],
+        "template_revision": template["revision"],
+        "development": not record["require_clean"],
+        "figures": len(figures),
+        "pdf_sha256": hashes[pdf.name],
+        "pdf_path": str(pdf),
+    }
 
 
 def _prepared_inputs(repo: Path, revision: str, dirty: str) -> tuple[dict, dict]:

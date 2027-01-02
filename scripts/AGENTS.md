@@ -39,6 +39,8 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
 
 ## Manuscript Tooling Rules
 
+- Use `--verify-template-receipt FILE` to check retained template files.
+  Keep this read-only path independent of preflight and hydration.
 - Check `scripts/render_manuscript_pdf.py --preflight` and follow the
   [manuscript workflow](../docs/guides/research-workflow.md) for both renderers.
 - Keep these scripts as thin orchestration surfaces over tracked data.
