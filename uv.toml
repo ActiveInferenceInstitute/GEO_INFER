@@ -2,6 +2,9 @@
 # Project-only package/workspace metadata stays in pyproject.toml.
 required-version = "==0.13.7"
 constraint-dependencies = [
+    # Use upstream HTML sanitizers without the archived Bleach dependency.
+    "nbconvert>=7.18.0",
+    "panel>=1.9.6",
     "torch==2.13.0+cu126; sys_platform == 'linux' and platform_machine == 'x86_64'",
 ]
 
