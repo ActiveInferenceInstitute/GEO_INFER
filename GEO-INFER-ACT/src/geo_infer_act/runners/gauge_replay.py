@@ -7,6 +7,7 @@ archived threshold bit to condition on. It cannot change the physical dynamics.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable, Sequence
 from datetime import date, timedelta
 import hashlib
 import itertools
@@ -15,6 +16,7 @@ import math
 from pathlib import Path
 import re
 import sys
+from typing import Any, TypeGuard
 
 import numpy as np
 
@@ -31,12 +33,16 @@ STOP = date(2024, 10, 1)
 PATTERNS = np.array(list(itertools.product((0, 1), repeat=3)))
 
 
-def _finite_number(value):
+def _finite_number(value: object) -> TypeGuard[int | float]:
     # Large JSON integers can overflow when NumPy converts the series to float.
-    return type(value) in (int, float) and abs(value) <= sys.float_info.max
+    if type(value) is not int and type(value) is not float:
+        return False
+    return abs(value) <= sys.float_info.max
 
 
-def _daily_arrays(days, start, stop):
+def _daily_arrays(
+    days: list[dict], start: date, stop: date
+) -> tuple[np.ndarray, np.ndarray]:
     """Keep dates on their original grid, including missing-quality days."""
     if not isinstance(days, list) or len(days) != (stop - start).days:
         raise ValueError("Expected one row per reporting date")
@@ -163,7 +169,7 @@ def encode_source(model: dict) -> bytes:
     return (json.dumps(model, indent=2, allow_nan=False) + "\n").encode()
 
 
-def _check_export(artifact, model):
+def _check_export(artifact: FactoredGNNArtifact, model: dict) -> None:
     data = artifact.to_dict()
     digest = hashlib.sha256(encode_source(model)).hexdigest()
     if (
@@ -175,7 +181,14 @@ def _check_export(artifact, model):
         raise ValueError("Exported model differs from fitted tables")
 
 
-def _simulate(model, evaluator, strategy, n_days, observe, order=(0, 1, 2)):
+def _simulate(
+    model: dict,
+    evaluator: FactoredPolicyEvaluator,
+    strategy: str,
+    n_days: int,
+    observe: Callable[[int, int], int | None],
+    order: tuple[int, ...] = (0, 1, 2),
+) -> tuple[np.ndarray, list[int], list[list[float]]]:
     """Forecast and choose before observing. Only the queried bit is accessible."""
     kernel = np.asarray(model["transitions"][0]["probabilities"])[:, :, 0]
     q = np.asarray(model["initial_joint"]).reshape(8, 3).sum(axis=1)
@@ -199,6 +212,10 @@ def _simulate(model, evaluator, strategy, n_days, observe, order=(0, 1, 2)):
             query = FIXED.index(strategy)
         queries.append(query)
         value = observe(t, query)
+        if value is None:
+            # A failed query consumes the day but gives no information.
+            q = predicted
+            continue
         # Exact Bayes filter for this deterministic report modality.
         conditioned = predicted * (PATTERNS[:, query] == value)
         q = conditioned / conditioned.sum()
@@ -231,7 +248,7 @@ def _paired_sensitivity(days: list[dict]) -> dict:
                 remaining = (total - removed) / (n - length)
                 lower = int(np.count_nonzero(remaining < -1e-12))
                 higher = int(np.count_nonzero(remaining > 1e-12))
-                summary = {
+                summary: dict[str, Any] = {
                     "windows": len(remaining),
                     "active_lower": lower,
                     "comparator_lower": higher,
@@ -258,16 +275,102 @@ def _paired_sensitivity(days: list[dict]) -> dict:
     return comparisons
 
 
-def _dataset_rows(dataset):
+def _dataset_rows(dataset: dict) -> tuple[list[dict], list[dict]]:
     if not isinstance(dataset, dict) or not isinstance(dataset.get("days"), list):
         raise ValueError("Expected a gauge dataset with a daily series")
-    return dataset.get("stations"), dataset["days"]
+    return dataset.get("stations", []), dataset["days"]
 
 
-def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
+def _outage_report(
+    model: dict,
+    evaluator: FactoredPolicyEvaluator,
+    days: list[dict],
+    actual: np.ndarray,
+    outage: tuple[str, str, str],
+) -> dict:
+    """Run two policies with and without an unannounced loss of telemetry."""
+    if (
+        not isinstance(outage, tuple)
+        or len(outage) != 3
+        or not all(isinstance(value, str) for value in outage)
+    ):
+        raise ValueError("Expected outage (SITE, START, END)")
+    site, start, end = outage
+    if site not in SITES:
+        raise ValueError(f"Outage site must be one of {', '.join(SITES)}")
+    # Only exact ISO reporting dates in the validated holdout are eligible.
+    dates = [day["date"] for day in days]
+    if start not in dates or end not in dates or start > end:
+        raise ValueError(
+            f"Outage requires ordered YYYY-MM-DD dates from {dates[0]} to {dates[-1]}"
+        )
+    missing_site = SITES.index(site)
+    first, last = dates.index(start), dates.index(end)
+
+    def blocked(t: int, station: int) -> bool:
+        return station == missing_site and first <= t <= last
+
+    def full_service(t: int, station: int) -> int:
+        return int(actual[t, station])
+
+    def receive(t: int, station: int) -> int | None:
+        return None if blocked(t, station) else full_service(t, station)
+
+    traces: list[dict] = [
+        {"date": stamp, "actual": bits.tolist()}
+        for stamp, bits in zip(dates, actual, strict=True)
+    ]
+    scores = {}
+    for strategy in ("active", "rotate"):
+        paired: dict[str, Any] = {}
+        for condition, observe in (
+            ("full_service", full_service),
+            ("outage", receive),
+        ):
+            forecasts, queries, _ = _simulate(
+                model, evaluator, strategy, len(days), observe
+            )
+            delivered = [0] * len(SITES)
+            for t, (forecast, query) in enumerate(zip(forecasts, queries, strict=True)):
+                received = condition == "full_service" or not blocked(t, query)
+                delivered[query] += int(received)
+                traces[t].setdefault(strategy, {})[condition] = {
+                    "forecast": forecast.tolist(),
+                    "queried": query,
+                    "received": received,
+                }
+            errors = (forecasts - actual) ** 2
+            paired[condition] = {
+                "brier": float(errors.mean()),
+                "by_station": errors.mean(axis=0).tolist(),
+                "attempts": [queries.count(i) for i in range(len(SITES))],
+                "received": delivered,
+                "missed": len(days) - sum(delivered),
+            }
+        paired["brier_delta"] = (
+            paired["outage"]["brier"] - paired["full_service"]["brier"]
+        )
+        scores[strategy] = paired
+    return {
+        "schema": "geo-infer-gauge-outage/v1",
+        "outage": {"site": site, "start": start, "end": end},
+        "scores": scores,
+        "station_days": actual.size,
+        "days": traces,
+    }
+
+
+def replay_gauges(
+    dataset: dict,
+    artifact: FactoredGNNArtifact,
+    *,
+    outage: tuple[str, str, str] | None = None,
+) -> dict:
     """Compare policies and retain each pre-observation forecast alongside its date.
 
-    The active trace keeps its existing fields. Baselines and alternative
+    With an inclusive (USGS site ID, start date, end date) outage, return
+    a separate paired report for active and rotating queries only.
+    Otherwise the active trace keeps its existing fields. Baselines and alternative
     rotations share the day's actual bits, and a blind query is represented by
     None. The headline rotation appears in baselines only.
     """
@@ -282,14 +385,24 @@ def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
     thresholds = [station["threshold_cfs"] for station in report["stations"]]
     actual = (flow >= thresholds).astype(int)
     evaluator = FactoredPolicyEvaluator(artifact)
+    provenance = {
+        "artifact_sha256": artifact.digest,
+        "source_sha256": artifact.to_dict()["provenance"]["source_sha256"],
+    }
+    if outage is not None:
+        report.update(_outage_report(model, evaluator, test, actual, outage))
+        report.update(provenance)
+        return report
     # Group scores after forecasting. Never restart the filter at a month boundary.
     months = np.array([row["date"][:7] for row in test])
-    periods = {
+    periods: dict[str, dict[str, Any]] = {
         month: {"days": int((months == month).sum()), "brier": {}}
         for month in dict.fromkeys(months.tolist())
     }
 
-    def add_trace(group, name, forecasts, queries):
+    def add_trace(
+        group: str, name: str, forecasts: np.ndarray, queries: Sequence[int | None]
+    ) -> None:
         for day, forecast, query in zip(
             report["days"], forecasts, queries, strict=True
         ):
@@ -348,8 +461,7 @@ def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
         monthly=periods,
         station_days=actual.size,
         high_days=actual.sum(axis=0).tolist(),
-        artifact_sha256=artifact.digest,
-        source_sha256=artifact.to_dict()["provenance"]["source_sha256"],
+        **provenance,
     )
     return report
 
@@ -394,11 +506,30 @@ def main(argv: list[str] | None = None) -> None:
         metavar="HEX",
         help="Require this SHA-256 of the complete normalized input before fitting or replay",
     )
+    parser.add_argument(
+        "--outage",
+        action="append",
+        nargs=3,
+        metavar=("SITE", "START", "END"),
+        help=(
+            "Compare active and rotating queries with and without missed readings "
+            "at one site (" + ", ".join(SITES) + ") over inclusive YYYY-MM-DD dates. "
+            "Requires --artifact."
+        ),
+    )
     args = parser.parse_args(argv)
+    if args.outage and len(args.outage) != 1:
+        parser.error("Specify only one outage per comparison")
+    if args.outage and not args.artifact:
+        parser.error("--outage requires --artifact")
     try:
         dataset, digest = _read_dataset(args.data, args.expect_data_sha256)
         if args.artifact:
-            report = replay_gauges(dataset, FactoredGNNArtifact.load(args.artifact))
+            report = replay_gauges(
+                dataset,
+                FactoredGNNArtifact.load(args.artifact),
+                outage=tuple(args.outage[0]) if args.outage else None,
+            )
             report["data_sha256"] = digest
             payload = encode_source(report)
         else:

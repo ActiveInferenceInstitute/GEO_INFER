@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path
 
+from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.dates import DateFormatter, MonthLocator, date2num
 from matplotlib.figure import Figure
@@ -35,7 +36,7 @@ START = date(2023, 10, 1)
 END = date(2024, 9, 30)
 
 
-def _unique_object(pairs):
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     fields = dict(pairs)
     if len(fields) != len(pairs):
         raise ValueError("Duplicate JSON key in replay")
@@ -51,6 +52,10 @@ def load_replay(
     data = json.loads(
         path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object
     )
+    if isinstance(data, dict) and data.get("schema") == "geo-infer-gauge-outage/v1":
+        raise ValueError(
+            "Outage comparison supplied. Plot a replay made without --outage."
+        )
     stations, days = data["stations"], data["days"]
     if (
         not isinstance(stations, list)
@@ -82,7 +87,7 @@ def load_replay(
     ]
     if dates != expected:
         raise ValueError("Expected every day of water year 2024 in chronological order")
-    losses = {key: [] for key in POLICIES}
+    losses: dict[str, list[float]] = {key: [] for key in POLICIES}
     for day in days:
         query = day["queried"]
         actual = day["actual"]
@@ -121,14 +126,14 @@ def load_replay(
     return stations, dates, days, scores, losses
 
 
-def style_axis(axis) -> None:
+def style_axis(axis: Axes) -> None:
     axis.set_axisbelow(True)
     axis.tick_params(axis="both", colors=MUTED, labelsize=9, length=0, pad=6)
     for spine in axis.spines.values():
         spine.set_visible(False)
 
 
-def draw_map(axis, stations: list[dict]) -> None:
+def draw_map(axis: Axes, stations: list[dict]) -> None:
     lons = [station["lon"] for station in stations]
     lats = [station["lat"] for station in stations]
     cos_lat = math.cos(math.radians(sum(lats) / len(lats)))
@@ -164,7 +169,7 @@ def draw_map(axis, stations: list[dict]) -> None:
     axis.set_ylabel("Latitude (°)", color=MUTED, fontsize=9)
 
 
-def draw_scores(axis, scores: dict[str, float]) -> None:
+def draw_scores(axis: Axes, scores: dict[str, float]) -> None:
     order = sorted(POLICIES, key=lambda key: scores[key])
     values = [scores[key] for key in order]
     colors = ["#00736c" if key == "active" else "#819aa8" for key in order]
@@ -191,7 +196,7 @@ def draw_scores(axis, scores: dict[str, float]) -> None:
 
 
 def draw_timeline(
-    axis, stations: list[dict], dates: list[date], days: list[dict]
+    axis: Axes, stations: list[dict], dates: list[date], days: list[dict]
 ) -> None:
     first, last = date2num([dates[0], dates[-1]])
     axis.set_xlim(first - 0.5, last + 0.5)
@@ -207,7 +212,7 @@ def draw_timeline(
             when for when, day in zip(dates, days, strict=True) if day["actual"][index]
         ]
         axis.scatter(
-            queried,
+            date2num(queried),
             [index - 0.17] * len(queried),
             marker="|",
             s=53,
@@ -216,7 +221,7 @@ def draw_timeline(
             zorder=3,
         )
         axis.scatter(
-            high,
+            date2num(high),
             [index + 0.17] * len(high),
             marker="o",
             s=8,
@@ -338,7 +343,7 @@ def render(
     return png
 
 
-def _render_sensitivity(dates, losses) -> BytesIO:
+def _render_sensitivity(dates: list[date], losses: dict[str, list[float]]) -> BytesIO:
     """Draw paired curves from the verified daily losses."""
     n = len(dates)
     delta = [a - b for a, b in zip(losses["active"], losses["rotate"], strict=True)]
@@ -394,11 +399,12 @@ def _render_sensitivity(dates, losses) -> BytesIO:
         fontsize=10,
         ha="right",
     )
+    positions = date2num(dates)
     for row, (length, remaining) in enumerate(curves.items()):
         bottom = 0.61 - 0.205 * row
         axis = figure.add_axes((0.265, bottom, 0.68, 0.17))
         style_axis(axis)
-        axis.set_xlim(dates[0], dates[-1])
+        axis.set_xlim(positions[0], positions[-1])
         axis.set_ylim(low - pad, high + pad)
         axis.xaxis.set_major_locator(MonthLocator())
         axis.xaxis.set_major_formatter(DateFormatter("%b"))
@@ -406,7 +412,7 @@ def _render_sensitivity(dates, losses) -> BytesIO:
         axis.tick_params(labelbottom=row == 2)
         axis.axhline(0, color=INK, lw=0.9)
         axis.axhline(total / n, ls="--", lw=1.0, color=MUTED)
-        x = dates[: len(remaining)]
+        x = positions[: len(remaining)]
         for sign, color in ((1, STATION_COLORS[0]), (-1, STATION_COLORS[1])):
             axis.fill_between(
                 x,
@@ -422,8 +428,10 @@ def _render_sensitivity(dates, losses) -> BytesIO:
             (when, v) for when, v in zip(x, remaining, strict=True) if v < -1e-12
         ]
         if favored:
+            dates_won, values_won = zip(*favored, strict=True)
             axis.scatter(
-                *zip(*favored, strict=True),
+                dates_won,
+                values_won,
                 s=9,
                 color=STATION_COLORS[1],
                 linewidths=0,
