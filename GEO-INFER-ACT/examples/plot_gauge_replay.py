@@ -293,13 +293,171 @@ def render(
     return png
 
 
+def _render_sensitivity(dates, days, scores) -> BytesIO:
+    """Reconstruct the paired curves from traces, including older replay files."""
+
+    def losses(day, forecast):
+        if len(forecast) != 3 or any(
+            type(p) not in (int, float) or not 0 <= p <= 1 for p in forecast
+        ):
+            raise ValueError(f"Invalid three-station forecast on {day['date']}")
+        return (
+            math.fsum(
+                (p - y) ** 2 for p, y in zip(forecast, day["actual"], strict=True)
+            )
+            / 3
+        )
+
+    active = [losses(d, d["forecast"]) for d in days]
+    rotate = [losses(d, d["baselines"]["rotate"]["forecast"]) for d in days]
+    n = len(days)
+    for key, series in (("active", active), ("rotate", rotate)):
+        if not math.isclose(
+            math.fsum(series) / n, scores[key], abs_tol=1e-12, rel_tol=0
+        ):
+            raise ValueError(f"Daily forecasts disagree with the {key} Brier score")
+    delta = [a - b for a, b in zip(active, rotate, strict=True)]
+    total = math.fsum(delta)
+    curves = {
+        length: [
+            (total - math.fsum(delta[i : i + length])) / (n - length)
+            for i in range(n - length + 1)
+        ]
+        for length in (7, 30, 90)
+    }
+    all_values = [value for series in curves.values() for value in series]
+    low, high = min(0, *all_values), max(0, *all_values)
+    pad = max((high - low) * 0.10, 0.0001)
+    figure = Figure(figsize=(12, 7.6), facecolor="white")
+    FigureCanvasAgg(figure)
+    figure.text(
+        0.055,
+        0.925,
+        "Which dates change the ranking?",
+        fontsize=24,
+        color=INK,
+        weight="bold",
+    )
+    figure.text(
+        0.055,
+        0.872,
+        "Active query minus Smith → Redwood → Chetco rotation   /   Brier score difference",
+        fontsize=13,
+        color=MUTED,
+    )
+    figure.text(
+        0.055,
+        0.813,
+        "Above zero favors rotation",
+        color=STATION_COLORS[0],
+        weight="bold",
+        fontsize=10,
+    )
+    figure.text(
+        0.32,
+        0.813,
+        "Below zero favors active",
+        color=STATION_COLORS[1],
+        weight="bold",
+        fontsize=10,
+    )
+    figure.text(
+        0.945,
+        0.813,
+        f"Full year  {total / n:+.5f}   ·   dashed line",
+        color=MUTED,
+        fontsize=10,
+        ha="right",
+    )
+    for row, (length, remaining) in enumerate(curves.items()):
+        bottom = 0.61 - 0.205 * row
+        axis = figure.add_axes((0.265, bottom, 0.68, 0.17))
+        style_axis(axis)
+        axis.set_xlim(dates[0], dates[-1])
+        axis.set_ylim(low - pad, high + pad)
+        axis.xaxis.set_major_locator(MonthLocator())
+        axis.xaxis.set_major_formatter(DateFormatter("%b"))
+        axis.grid(axis="x", color=GRID, lw=0.7)
+        axis.tick_params(labelbottom=row == 2)
+        axis.axhline(0, color=INK, lw=0.9)
+        axis.axhline(total / n, ls="--", lw=1.0, color=MUTED)
+        x = dates[: len(remaining)]
+        for sign, color in ((1, STATION_COLORS[0]), (-1, STATION_COLORS[1])):
+            axis.fill_between(
+                x,
+                remaining,
+                0,
+                where=[v * sign >= 0 for v in remaining],
+                interpolate=True,
+                color=color,
+                alpha=0.22,
+            )
+        axis.plot(x, remaining, lw=1.25, color=INK)
+        favored = [
+            (when, v) for when, v in zip(x, remaining, strict=True) if v < -1e-12
+        ]
+        if favored:
+            axis.scatter(
+                *zip(*favored, strict=True),
+                s=9,
+                color=STATION_COLORS[1],
+                linewidths=0,
+                zorder=3,
+            )
+        wins = len(favored)
+        figure.text(
+            0.055,
+            bottom + 0.102,
+            f"Omit {length} days",
+            color=INK,
+            fontsize=14,
+            weight="bold",
+        )
+        figure.text(
+            0.055,
+            bottom + 0.053,
+            f"Active lower in\n{wins} of {len(x)} windows",
+            color=MUTED,
+            fontsize=10,
+            va="center",
+        )
+    figure.text(
+        0.605,
+        0.121,
+        "First omitted day   /   October 2023 – September 2024",
+        ha="center",
+        fontsize=10,
+        color=MUTED,
+    )
+    figure.text(
+        0.055,
+        0.049,
+        "USGS daily discharge   •   Each window excludes dates only from scoring. Forecasts stay fixed. Windows end by 30 September.",
+        fontsize=9.5,
+        color=MUTED,
+    )
+    png = BytesIO()
+    figure.savefig(png, format="png", dpi=156)
+    return png
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="Three-gauge replay JSON")
     parser.add_argument("output", type=Path, help="New PNG image")
+    parser.add_argument(
+        "--sensitivity",
+        action="store_true",
+        help="Plot how omitting consecutive dates from scoring affects the active versus rotation comparison",
+    )
     args = parser.parse_args()
     try:
-        png = render(*load_replay(args.input))
+        stations, dates, days, scores = load_replay(args.input)
+        png = (
+            _render_sensitivity(dates, days, scores)
+            if args.sensitivity
+            else render(stations, dates, days, scores)
+        )
         with args.output.open("xb") as output:
             output.write(png.getbuffer())
     except (OSError, KeyError, TypeError, ValueError) as exc:

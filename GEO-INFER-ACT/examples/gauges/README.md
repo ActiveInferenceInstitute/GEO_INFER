@@ -11,6 +11,7 @@ Gauges workspace within `GEO-INFER-ACT`.
 - `gauges.geo-infer.json`
 - `gauges.gnn.json`
 - `replay.png`
+- `sensitivity.png`
 
 ## Public Interface
 
