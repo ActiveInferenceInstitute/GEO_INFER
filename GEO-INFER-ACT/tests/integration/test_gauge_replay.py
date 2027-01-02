@@ -509,3 +509,155 @@ def test_plot_rejects_inconsistent_replay(
     assert diagnostic in result.stderr
     assert b"Traceback" not in result.stderr
     assert not figure.exists()
+
+
+@pytest.fixture(scope="module")
+def april_outage(tmp_path_factory, replay):
+    """Generate the documented CLI comparison once with the retained GNN export."""
+    tmp_path = tmp_path_factory.mktemp("gauge-outage")
+    source = DATA / "discharge.json"
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    path = tmp_path / "outage.json"
+    window = ("USGS-14400000", "2024-04-01", "2024-04-30")
+    main(
+        [
+            str(source),
+            str(path),
+            "--artifact",
+            str(DATA / "gauges.geo-infer.json"),
+            "--expect-data-sha256",
+            digest,
+            "--outage",
+            *window,
+        ]
+    )
+    result = json.loads(path.read_bytes())
+    assert result["schema"] == "geo-infer-gauge-outage/v1"
+    assert result["outage"] == dict(zip(("site", "start", "end"), window, strict=True))
+    assert result["data_sha256"] == digest
+    for key in (
+        "artifact_sha256",
+        "source_sha256",
+        "stations",
+        "training",
+        "station_days",
+    ):
+        assert result[key] == replay[key]
+
+    return result, window, path
+
+
+def test_outage_filters_and_paired_scores(april_outage, replay, artifact):
+    """A failed attempt advances the calendar without revealing the hidden bit."""
+    result, window, _ = april_outage
+    model = artifact.to_dict()
+    kernel = np.asarray(model["transitions"][0]["probabilities"])[:, :, 0]
+    for strategy, missed in (("active", 28), ("rotate", 10)):
+        q = np.array(model["initial_joint"]).reshape(8, 3).sum(axis=1)
+        losses = []
+        attempts = [0, 0, 0]
+        received = [0, 0, 0]
+        for i, (row, day) in enumerate(
+            zip(result["days"], replay["days"], strict=True)
+        ):
+            assert (row["date"], row["actual"]) == (day["date"], day["actual"])
+            reference = day if strategy == "active" else day["baselines"]["rotate"]
+            assert row[strategy]["full_service"] == {
+                "queried": reference["queried"],
+                "forecast": reference["forecast"],
+                "received": True,
+            }
+            predicted = kernel @ q
+            predicted /= predicted.sum()
+            p = predicted @ PATTERNS
+            step = row[strategy]["outage"]
+            np.testing.assert_allclose(step["forecast"], p, atol=1e-12, rtol=0)
+            entropy = -p * np.log(p) - (1 - p) * np.log1p(-p)
+            site = int(entropy.argmax()) if strategy == "active" else i % 3
+            assert step["queried"] == site
+            attempts[site] += 1
+            losses.append((p - row["actual"]) ** 2)
+            if site == 2 and window[1] <= row["date"] <= window[2]:
+                assert step["received"] is False
+                q = predicted
+            else:
+                assert step["received"] is True
+                received[site] += 1
+                q = predicted * (PATTERNS[:, site] == row["actual"][site])
+                q /= q.sum()
+        paired = result["scores"][strategy]
+        score = paired["outage"]
+        original = replay["scores"][strategy]
+        assert paired["full_service"]["brier"] == original["brier"]
+        assert paired["full_service"]["received"] == original["queries"]
+        assert score["attempts"] == attempts
+        assert score["received"] == received
+        assert score["missed"] == 366 - sum(received) == missed
+        assert score["brier"] == pytest.approx(np.mean(losses))
+        np.testing.assert_allclose(score["by_station"], np.mean(losses, axis=0))
+        assert paired["brier_delta"] == pytest.approx(
+            np.mean(losses) - original["brier"]
+        )
+
+
+def test_outage_targets_only_affect_scoring(april_outage, data, artifact):
+    result, window, _ = april_outage
+    # Change all hidden Chetco targets, including both inclusive endpoints.
+    changed = deepcopy(data)
+    for row in changed["days"][CUT:]:
+        if window[1] <= row["date"] <= window[2]:
+            row["cfs"][2] = (
+                0 if row["cfs"][2] >= result["stations"][2]["threshold_cfs"] else 100000
+            )
+    other = replay_gauges(changed, artifact, outage=window)
+    for policy in ("active", "rotate"):
+        assert (
+            other["scores"][policy]["outage"]["brier"]
+            != result["scores"][policy]["outage"]["brier"]
+        )
+        for old, new in zip(result["days"], other["days"], strict=True):
+            assert old[policy]["outage"] == new[policy]["outage"]
+
+
+def test_outage_report_cannot_be_plotted_as_benchmark(april_outage, tmp_path):
+    import subprocess
+    import sys
+
+    _, _, path = april_outage
+    figure = tmp_path / "outage.png"
+    plot = subprocess.run(
+        [
+            sys.executable,
+            str(DATA.parent / "plot_gauge_replay.py"),
+            str(path),
+            str(figure),
+        ],
+        capture_output=True,
+        check=False,
+        timeout=90,
+    )
+    assert plot.returncode == 1 and b"without --outage" in plot.stderr
+    assert not figure.exists()
+
+
+def test_outage_requires_one_valid_holdout_interval(tmp_path, capsys):
+    """No output should survive invalid site, date, or model choices."""
+    output = tmp_path / "invalid.json"
+    command = [str(DATA / "discharge.json"), str(output)]
+    model = ["--artifact", str(DATA / "gauges.geo-infer.json")]
+    start, end = "2023-10-01", "2024-09-30"
+    site = "USGS-11532500"
+    window = ["--outage", site, start, end]
+    for args, expected in (
+        (window, "requires --artifact"),
+        (model + window + window, "one outage"),
+        (model + ["--outage", "Smith", start, end], "Outage site"),
+        (model + ["--outage", site, end, start], "ordered"),
+        (model + ["--outage", site, "2023-09-30", end], "ordered"),
+        (model + ["--outage", site, start, "2024-10-01"], "ordered"),
+        (model + ["--outage", site, "20240229", end], "ordered"),
+    ):
+        with pytest.raises(SystemExit) as error:
+            main(command + args)
+        assert error.value.code != 0 and expected in capsys.readouterr().err
+        assert not output.exists()

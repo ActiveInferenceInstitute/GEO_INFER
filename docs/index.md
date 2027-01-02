@@ -14,6 +14,8 @@
 
 - [Three USGS gauges](../GEO-INFER-INTRA/docs/examples/gauge_replay.md) compares
   one-query-per-day sensing policies on a held-out year of measured flow.
+  [Simulate a gauge outage](../GEO-INFER-INTRA/docs/examples/gauge_replay.md#simulate-a-gauge-outage)
+  to see how missing readings affect later forecasts.
 - [Crescent City tide gauge](../GEO-INFER-PLACE/docs/api_reference.md#map-archived-noaa-coverage)
   maps preliminary NOAA observations and separates reported timestamps
   from the time basis needed for trend analysis.

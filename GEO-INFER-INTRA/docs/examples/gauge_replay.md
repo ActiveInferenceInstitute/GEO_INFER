@@ -197,8 +197,8 @@ above. The Smith–Redwood–Chetco rotation still beats active after excluding
 any one station from scoring. Its margin falls to 0.00021 without Chetco.
 
 The model still learned from all three stations and each policy still saw
-its original sequence of readings. Estimating the effect of a sensor outage
-would require a new replay with a different observation process.
+its original sequence of readings. To change what reaches the
+observer, [simulate a gauge outage](#simulate-a-gauge-outage).
 
 ### Read the paired comparisons
 
@@ -232,6 +232,122 @@ The chart reconstructs the curves from daily forecasts and checks the two
 annual scores. Earlier reports with these daily traces can still be plotted.
 For the complete receipt check, use the same GEO revision to produce and
 test the report.
+
+## Simulate a gauge outage
+
+What happens when a query gets no reply? Use the same archived measurements
+and model as the [offline replay](#reproduce-the-study-offline). The command
+below simulates loss of Chetco telemetry for April 2024. It makes no claim
+about the station's actual availability. Run it at the repository root in a
+[configured workspace](../../../README.md#quick-start).
+
+```bash
+set -e
+g=GEO-INFER-ACT/examples/gauges
+out=$(mktemp -d ./gauge-outage.XXXXXXXX)
+uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- \
+  python -m geo_infer_act.runners.gauge_replay "$g/discharge.json" "$out/outage.json" \
+  --artifact "$g/gauges.geo-infer.json" \
+  --expect-data-sha256 286acfe91387b2851841f93c7fc41387ad0f7b4f01ebf3da25995519483a9c68 \
+  --outage USGS-14400000 2024-04-01 2024-04-30
+python3 - "$out/outage.json" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+
+report = json.loads(Path(sys.argv[1]).read_text())
+for policy, pair in report["scores"].items():
+    print(policy, "missed", pair["outage"]["missed"],
+          "change in annual Brier score", round(pair["brier_delta"], 5))
+PYTHON
+```
+
+Choose one site and one inclusive interval from 2023-10-01 through
+2024-09-30. Station indices follow the model order.
+
+| Index | Station | Site argument |
+| --- | --- | --- |
+| 0 | Smith River | `USGS-11532500` |
+| 1 | Redwood Creek | `USGS-11482500` |
+| 2 | Chetco River | `USGS-14400000` |
+
+Both policies make one attempt per day. Neither knows about the outage in
+advance or retries a failed query. After a miss the filter carries the
+predicted distribution forward without conditioning on a high or low flow.
+The rotation keeps its calendar phase. Active querying still selects the
+gauge with the greatest expected information gain assuming delivery.
+It does not learn a failure rate.
+
+On April 1 the active policy chose Chetco in both runs. Only the full-service
+run received the reading. On April 2 it chose Redwood, while the run with
+the missed reading chose Chetco again. The two active schedules differed
+on 26 days across the year.
+
+| Policy | Missed attempts | Annual Brier, full service | Annual Brier, outage | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Active | 28 | 0.04881 | 0.05564 | +0.00683 |
+| Rotation | 10 | 0.04491 | 0.04741 | +0.00249 |
+
+The score uses all 1,098 station-days, including the hidden targets. It
+compares forecasts made before each attempt. Each change subtracts the
+same policy's full-service score before rounding. A positive change means
+higher error. This one interval illustrates a weakness of assuming reliable
+delivery. Other sites and dates can give different results.
+
+**Read the output.** The separate `geo-infer-gauge-outage/v1` report
+contains `days` with the archived `actual` bits for scoring. Under each
+day, `active` and `rotate` each have `full_service` and `outage` records.
+A record holds the three probabilities in `forecast`, the attempted station
+index in `queried` and a boolean `received`. In `scores`, each condition
+has per-station arrays for `attempts`, `received` and `by_station` Brier
+scores. Use the ordinary replay without `--outage` for the benchmark plots
+and the daily audit below.
+
+### Compare all 36 station-month combinations
+
+To check how much the example depends on April, mask one station at a
+time for each of the 12 calendar months. Each run starts at the beginning
+of the held-out year with the same initial distribution. Each row below
+prints the site, month and change in annual Brier score for active querying
+and rotation, in that order.
+
+```bash
+uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- python - <<'PYTHON'
+import hashlib
+import json
+from pathlib import Path
+
+from geo_infer_act.core.gnn_factored_contract import FactoredGNNArtifact
+from geo_infer_act.runners.gauge_replay import replay_gauges
+
+folder = Path("GEO-INFER-ACT/examples/gauges")
+raw = (folder / "discharge.json").read_bytes()
+assert hashlib.sha256(raw).hexdigest() == "286acfe91387b2851841f93c7fc41387ad0f7b4f01ebf3da25995519483a9c68"
+data = json.loads(raw)
+model = FactoredGNNArtifact.load(folder / "gauges.geo-infer.json")
+months = {}
+for row in data["days"]:
+    if "2023-10-01" <= row["date"] <= "2024-09-30":
+        months.setdefault(row["date"][:7], []).append(row["date"])
+
+for station in data["stations"]:
+    for month, dates in months.items():
+        outage = (station["id"], dates[0], dates[-1])
+        scores = replay_gauges(data, model, outage=outage)["scores"]
+        print(station["id"], month, scores["active"]["brier_delta"],
+              scores["rotate"]["brier_delta"])
+PYTHON
+```
+
+Across these 36 scenarios, active querying had a higher annual error than
+its own full-service run in 23 cases and a lower error in four. In nine
+cases it never requested the unavailable station and its score was
+unchanged. Rotation had higher error in 34 cases and lower error in two.
+Rotation still scored better than active querying in every paired scenario.
+The largest increase for active querying came from masking Chetco in March
+2024 (+0.01138). These comparisons reuse the same year's flows, so they
+do not measure failure probabilities or provide independent replications.
+
 
 ## Audit every policy from the saved report
 

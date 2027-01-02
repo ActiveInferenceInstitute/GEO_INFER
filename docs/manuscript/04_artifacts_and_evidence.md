@@ -175,19 +175,15 @@ not presented as a measurement of this checkout.
 
 ## Gauge-replay evidence
 
-The active policy scored 0.04881 across 1,098 held-out station-days,
-ahead of all three fixed-gauge policies and the no-reading baseline.
-The Smith–Redwood–Chetco rotation scored 0.04491. Both policies queried
-one gauge per day. The rotation visited each site 122 times, while
-the active policy chose Smith on 208 of 366 days. Maximizing immediate
-information about the joint state gave a different ranking from
-minimizing the error of subsequent marginal forecasts.
+The active policy scored 0.04881 across 1,098 station-days, beating all
+fixed-site policies and the blind baseline. It maximized immediate information
+gain and queried Smith on 208 of 366 days. The Smith–Redwood–Chetco rotation
+visited each site 122 times and achieved lower forecast error (0.04491).
 
-The rotation retained its advantage after every seven-day omission in
-the paired comparison [@sec:gauge_replay_method]. Some longer omissions
-reversed the ranking [@tbl:gauge_sensitivity]. The largest reversal came
-from excluding 11 February through 10 May 2024. Over the remaining 276
-days, active querying scored 0.00239 lower than rotation.
+Rotation won after every seven-day omission [@sec:gauge_replay_method].
+Longer omissions sometimes reversed the ranking [@tbl:gauge_sensitivity].
+Excluding 11 February through 10 May 2024 gave active querying its largest
+advantage, 0.00239 over the remaining 276 days.
 
 | Days omitted | Windows | Active lower | Rotation lower |
 | ------------:| -------:| ------------:| --------------:|
@@ -195,35 +191,33 @@ days, active querying scored 0.00239 lower than rotation.
 | 30           | 337     | 12           | 325            |
 | 90           | 277     | 31           | 246            |
 
-: Paired Brier scores for active querying and the Smith–Redwood–Chetco
-rotation. Each window excludes the same dates from both scores. The
-windows overlap, so the counts describe sensitivity within one year.
+: Paired Brier scores after excluding identical dates from both scores.
+The overlapping windows share one year of observations.
 {#tbl:gauge_sensitivity}
 
-The average obscured a reversal at Redwood Creek. Across its 366 daily
-forecasts, active querying scored 0.00768 lower than the rotation.
-At Smith and Chetco it scored 0.00810 and 0.01128 higher, respectively.
-Each of the three stations contributed equally to the overall score.
+Each site contributed equally. Active querying scored 0.00768 below
+rotation at Redwood Creek and 0.00810 and 0.01128 above it at Smith and
+Chetco. It beat fixed Chetco by 0.00560 overall but lost by 0.00992 when
+Redwood alone was excluded from scoring.
 
-Station choice also affected comparisons with fixed policies.
-When scoring all three gauges, active querying
-beat the fixed Chetco policy by 0.00560. When scoring only Smith and
-Chetco, the fixed Chetco policy won by 0.00992. The comparison measures
-the influence of Redwood Creek on the score. A station outage would
-also change what the observer could learn.
-[Study guide, daily inputs and sensitivity analysis](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/fd4cab561a14078c629b97e42b8a7ea945996a53/GEO-INFER-INTRA/docs/examples/gauge_replay.md)
+We also withheld replies from one gauge for one month at a time.
+Each policy attempted one query daily, assumed delivery and retained
+its prediction after a miss. All historical targets remained in scoring.
+A simulated April 2024 outage at Chetco cost active querying 28 replies
+and rotation ten. Annual errors rose to 0.05564 and 0.04741 respectively.
+Rotation scored lower in all 36 paired scenarios across the same year.
+Active querying missed no replies in nine scenarios. Its largest increase
+in error was 0.01138 at Chetco in March.
+[Study guide and outage replay](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/3ee2e10f7fba078b8882c854c1c73de641ec10b2/GEO-INFER-INTRA/docs/examples/gauge_replay.md#simulate-a-gauge-outage)
 
-The pinned GNN exporter independently checks the retained model artifact.
-This checks the preserved dimensions, axis order, and numerical tables
-across the export boundary. The ontology vocabulary adds a manual reading of
-the report likelihood and posterior belief. The scoped
-`LikelihoodMatrixModality0` role describes the sole report modality, and its
-release ID stays null. The serialized model carries no automatically
-assigned ontology annotations. The separate Smith River model illustrates
-why this distinction matters. Its twelve declared labels include six with
-identifiers in the paired GNN vocabulary. For example, `TransitionMatrix`
-resolves to `term-transition`, while `Habit` remains unresolved. Neither
-outcome determines the axis order or probabilities in the gauge model.
+The pinned GNN exporter checks the retained artifact's dimensions, axis
+order and probabilities. Ontology roles describe the likelihood and
+posterior manually. The sole report modality's role,
+`LikelihoodMatrixModality0`, has no release ID. The artifact has no
+automatic annotations. In the separate Smith River model, six of twelve
+labels have paired GNN identifiers. `TransitionMatrix` resolves to
+`term-transition` and `Habit` remains unresolved. These labels specify
+neither axis order nor probabilities.
 [GNN factored contract](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/835fd81ef1c17fb49f8122f75ae6f5ec321c2026/src/gnn/export/geo_infer_factored_contract.md) · [Ontology role registry](https://github.com/ActiveInferenceInstitute/Active_Inference_Ontology/blob/8c016850d6e97970bea5d31a1d00d21698a15423/GNN/qualified-roles.json)
 
 FEP_Formal's notation map links posterior reconstruction (017), the
