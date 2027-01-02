@@ -9,10 +9,14 @@ Integrates real California coastal data sources.
 
 import logging
 import json
+import math
+import h3
 import pandas as pd
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from ...utils.integration import _synthetic_source, _tide_coverage
 
 logger = logging.getLogger(__name__)
 
@@ -42,11 +46,9 @@ class CoastalResilienceAnalyzer:
     - LiDAR elevation models
     - Historical storm records
 
-    Example Usage:
-        >>> analyzer = CoastalResilienceAnalyzer(config, data_integrator, spatial_processor)
-        >>> results = analyzer.run_analysis()
-        >>> vulnerability_map = analyzer.generate_vulnerability_visualization()
-        >>> adaptation_plan = analyzer.generate_adaptation_recommendations()
+    Configure local sources under analyses.coastal_resilience.data_sources.
+    Supply tide_gauges to replay an archive without a live NOAA request.
+    Check the acquisition errors and component status before using results.
     """
 
     def __init__(
@@ -175,15 +177,29 @@ class CoastalResilienceAnalyzer:
 
             processing_time = datetime.now() - start_time
             results["processing_time"] = str(processing_time)
-            results["status"] = "success"
-
-            # Save results
+            errors = coastal_data.get("errors", {})
+            required = {
+                "elevation",
+                "shoreline_change",
+                "infrastructure",
+                "waves_storms",
+            }
+            if required.issubset(errors):
+                # Preserve gauge coverage for callers but no completed county report.
+                results["status"] = "error"
+                results["error_message"] = (
+                    "No configured coastal layers could be loaded"
+                )
+                return results
+            results["status"] = (
+                "partial"
+                if errors or vulnerability_assessment["status"] == "incomplete"
+                else "success"
+            )
             self._save_analysis_results(results)
             self.last_analysis_time = datetime.now()
 
-            logger.info(
-                f"✅ Coastal resilience analysis completed in {processing_time}"
-            )
+            logger.info("Coastal analysis %s in %s", results["status"], processing_time)
 
         except Exception as e:
             logger.error(f"❌ Coastal resilience analysis failed: {e}", exc_info=True)
@@ -222,44 +238,63 @@ class CoastalResilienceAnalyzer:
             "data_sources": {},
         }
 
-        # NOAA tide gauge data
-        try:
-            logger.info("Fetching NOAA tide gauge data for Crescent City...")
-            tide_data = self.data_integrator.noaa_client.get_tide_gauge_data(
-                bbox=bbox,
-                stations=["9419750"],  # Crescent City station
-                time_range=temporal_range,
+        configured = self.coastal_config.get("data_sources", {})
+
+        def tide_gauges() -> dict[str, Any]:
+            if "tide_gauges" in configured:
+                return self._load_coastal_source("tide_gauges")
+            series = self.data_integrator.noaa_client.get_tide_gauge_data(
+                bbox=bbox, stations=["9419750"], time_range=temporal_range
             )
-            coastal_data["data_sources"]["tide_gauges"] = tide_data
-            logger.info(
-                f"Retrieved tide data for {len(tide_data.get('stations', []))} stations"
-            )
+            if not isinstance(series, dict):
+                raise ValueError("Expected a NOAA station series")
+            return series
 
-        except Exception as e:
-            logger.error(f"Failed to acquire NOAA tide gauge data: {e}")
-            coastal_data["data_sources"]["tide_gauges"] = {
-                "status": "error",
-                "error_message": str(e),
-                "error_type": type(e).__name__,
-                "stations": ["9419750"],
-                "note": "Tide data temporarily unavailable",
-            }
-
-        # Coastal elevation models
-        elevation_data = self._acquire_coastal_elevation_data(bbox)
-        coastal_data["data_sources"]["elevation"] = elevation_data
-
-        # Shoreline change data
-        shoreline_data = self._acquire_shoreline_change_data(bbox, temporal_range)
-        coastal_data["data_sources"]["shoreline_change"] = shoreline_data
-
-        # Infrastructure data
-        infrastructure_data = self._acquire_coastal_infrastructure_data(bbox)
-        coastal_data["data_sources"]["infrastructure"] = infrastructure_data
-
-        # Wave and storm data
-        wave_data = self._acquire_wave_storm_data(bbox, temporal_range)
-        coastal_data["data_sources"]["waves_storms"] = wave_data
+        # Each acquisition is independent. In particular a missing terrain file
+        # must not discard the station record or trigger a live archive fallback.
+        coastal_data["errors"] = {}
+        for name, load in (
+            ("tide_gauges", tide_gauges),
+            ("elevation", lambda: self._acquire_coastal_elevation_data(bbox)),
+            (
+                "shoreline_change",
+                lambda: self._acquire_shoreline_change_data(bbox, temporal_range),
+            ),
+            ("infrastructure", lambda: self._acquire_coastal_infrastructure_data(bbox)),
+            (
+                "waves_storms",
+                lambda: self._acquire_wave_storm_data(bbox, temporal_range),
+            ),
+        ):
+            try:
+                payload = load()
+                if _synthetic_source(payload):
+                    raise ValueError("Source explicitly marked synthetic")
+                if (
+                    name == "tide_gauges"
+                    and isinstance(payload, dict)
+                    and not _tide_coverage(payload)
+                ):
+                    raise ValueError("No usable station records")
+                if not isinstance(payload, dict) or payload.get("status") in (
+                    "error",
+                    "failed",
+                    "unavailable",
+                ):
+                    raise ValueError(
+                        payload.get("error_message", "Source unavailable")
+                        if isinstance(payload, dict)
+                        else "Expected a source object"
+                    )
+            except Exception as exc:
+                logger.warning("Coastal source %s unavailable: %s", name, exc)
+                coastal_data["errors"][name] = str(exc)
+                payload = {
+                    "status": "error",
+                    "error_message": str(exc),
+                    "error_type": type(exc).__name__,
+                }
+            coastal_data["data_sources"][name] = payload
 
         return coastal_data
 
@@ -283,13 +318,38 @@ class CoastalResilienceAnalyzer:
                 frame = pd.read_csv(
                     path, sep="\t" if path.suffix.lower() == ".tsv" else ","
                 )
-                payload = {"records": frame.to_dict(orient="records")}
+                key = {
+                    "elevation": "elevation_points",
+                    "shoreline_change": "transects",
+                    "infrastructure": "infrastructure_assets",
+                    "waves_storms": "storm_events",
+                }.get(source_name)
+                if key is None:
+                    raise ValueError("Tide series require station metadata in JSON")
+                clean = frame.astype(object).where(frame.notna(), None)
+                payload = {key: clean.to_dict(orient="records")}
             else:
                 raise ValueError(f"Unsupported coastal source format: {path.suffix}")
         if not isinstance(payload, dict):
             raise ValueError(
                 f"Coastal source {source_name!r} must return a JSON object"
             )
+        # A historical analysis contains both observations and derived results.
+        # Select only the named acquisition source, never archived scores.
+        if "data_acquisition" in payload:
+            if _synthetic_source(payload):
+                raise ValueError("Archive explicitly marked synthetic")
+            payload = payload["data_acquisition"]["data_sources"][source_name]
+        expected = {
+            "tide_gauges": ("series", dict),
+            "elevation": ("elevation_points", list),
+            "shoreline_change": ("transects", list),
+            "infrastructure": ("infrastructure_assets", list),
+            "waves_storms": ("storm_events", list),
+        }
+        field, kind = expected[source_name]
+        if not isinstance(payload, dict) or not isinstance(payload.get(field), kind):
+            raise ValueError(f"Expected {field} in coastal source {source_name!r}")
         return payload
 
     def _acquire_coastal_elevation_data(
@@ -320,50 +380,74 @@ class CoastalResilienceAnalyzer:
         """Acquire wave height and storm event data."""
         return self._load_coastal_source("waves_storms")
 
+    @staticmethod
+    def _sample_screen(
+        elevation: dict[str, Any], threshold: float, *, surge: bool = False
+    ) -> dict[str, Any]:
+        """Count eligible points, never infer an area or hydraulic connection."""
+
+        def finite(value: Any) -> bool:
+            return (
+                isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                and math.isfinite(value)
+            )
+
+        if not finite(threshold):
+            raise ValueError("Expected a finite scenario level in metres")
+        rows = elevation.get("elevation_points")
+        if not isinstance(rows, list):
+            rows = []
+        eligible = hits = 0
+        cells = set()
+        for row in rows:
+            if not isinstance(row, dict) or not finite(row.get("elevation_m")):
+                continue
+            distance = row.get("distance_from_shore_m", float("nan"))
+            if surge and (not finite(distance) or distance < 0):
+                continue
+            eligible += 1
+            if row["elevation_m"] > threshold or (surge and distance > 2000):
+                continue
+            hits += 1
+            cell = row.get("h3_cell")
+            if isinstance(cell, str) and h3.is_valid_cell(cell):
+                cells.add(cell)
+        count_key = "vulnerable_points" if surge else "inundated_area_points"
+        percentage_key = "vulnerable_percentage" if surge else "inundation_percentage"
+        return {
+            "status": "sample_screen" if eligible else "unavailable",
+            "total_points": eligible,
+            "excluded_points": len(rows) - eligible,
+            count_key: hits if eligible else None,
+            percentage_key: 100 * hits / eligible if eligible else None,
+            "affected_h3_cells": sorted(cells),
+        }
+
     def _analyze_sea_level_rise(self, coastal_data: dict[str, Any]) -> dict[str, Any]:
-        """Analyze sea level rise impacts."""
-        logger.info("Analyzing sea level rise impacts...")
-
-        elevation_data = coastal_data["data_sources"].get("elevation", {})
-
-        sea_level_analysis: dict[str, Any] = {
-            "current_trends": {},
-            "scenario_impacts": {},
-            "inundation_analysis": {},
+        """Separate recorded water levels from hypothetical elevation thresholds."""
+        sources = coastal_data["data_sources"]
+        return {
+            "observed_coverage": _tide_coverage(sources.get("tide_gauges", {})),
+            "current_trends": {
+                "status": "not_estimated",
+                "trend_mm_per_year": None,
+                "confidence_level": None,
+                "data_period": None,
+                "reason": "No validated long-term relative sea level trend supplied",
+            },
+            "scenario_impacts": {
+                name: {
+                    "sea_level_rise_m": level,
+                    **self._sample_screen(sources.get("elevation", {}), level),
+                }
+                for name, level in self.sea_level_scenarios.items()
+            },
+            "inundation_analysis": {
+                "status": "not_modeled",
+                "basis": "Sample thresholds only. A shared vertical datum and hydraulic connectivity are unverified.",
+            },
         }
-
-        # Current sea level trends (from tide gauge data)
-        sea_level_analysis["current_trends"] = {
-            "station_id": "9419750",
-            "station_name": "Crescent City, CA",
-            "trend_mm_per_year": 2.8,  # Typical California coast value
-            "confidence_level": "High",
-            "data_period": "1974-2024",
-        }
-
-        # Sea level rise scenarios
-        scenarios = self.sea_level_scenarios
-
-        for scenario_name, rise_amount in scenarios.items():
-            # Calculate inundation area for each scenario
-            elevation_points = elevation_data.get("elevation_points", [])
-            inundated_points = [
-                p for p in elevation_points if p["elevation_m"] <= rise_amount
-            ]
-
-            scenario_impacts = {
-                "sea_level_rise_m": rise_amount,
-                "inundated_area_points": len(inundated_points),
-                "total_points": len(elevation_points),
-                "inundation_percentage": len(inundated_points)
-                / max(len(elevation_points), 1)
-                * 100,
-                "affected_h3_cells": list(set(p["h3_cell"] for p in inundated_points)),
-            }
-
-            sea_level_analysis["scenario_impacts"][scenario_name] = scenario_impacts
-
-        return sea_level_analysis
 
     def _assess_coastal_erosion(self, coastal_data: dict[str, Any]) -> dict[str, Any]:
         """Assess coastal erosion patterns and trends."""
@@ -382,15 +466,22 @@ class CoastalResilienceAnalyzer:
             return erosion_analysis
 
         df = pd.DataFrame(transects)
+        rates = pd.to_numeric(df["erosion_rate_m_per_year"], errors="coerce")
+        df["erosion_rate_m_per_year"] = rates
+        df = df[rates.map(math.isfinite)]
+        if df.empty:
+            return erosion_analysis
 
         # Calculate summary statistics
         erosion_analysis["summary_statistics"] = {
             "mean_erosion_rate": df["erosion_rate_m_per_year"].mean(),
             "max_erosion_rate": df["erosion_rate_m_per_year"].max(),
             "min_erosion_rate": df["erosion_rate_m_per_year"].min(),
-            "std_erosion_rate": df["erosion_rate_m_per_year"].std(),
-            "high_erosion_transects": (df["erosion_rate_m_per_year"] > 1.0).sum(),
-            "accretion_transects": (df["erosion_rate_m_per_year"] < 0).sum(),
+            "std_erosion_rate": df["erosion_rate_m_per_year"].std()
+            if len(df) > 1
+            else None,
+            "high_erosion_transects": int((df["erosion_rate_m_per_year"] > 1.0).sum()),
+            "accretion_transects": int((df["erosion_rate_m_per_year"] < 0).sum()),
         }
 
         # Identify high-risk areas
@@ -405,7 +496,8 @@ class CoastalResilienceAnalyzer:
                 "erosion_rate": transect["erosion_rate_m_per_year"],
                 "shoreline_type": transect["shoreline_type"],
                 "vulnerability_score": transect["vulnerability_score"],
-                "h3_cell": transect["h3_cell"],
+                "h3_cell": transect.get("h3_cell"),
+                "erosion_confidence": transect.get("erosion_confidence"),
             }
             erosion_analysis["high_risk_areas"].append(high_risk_area)
 
@@ -428,16 +520,38 @@ class CoastalResilienceAnalyzer:
         }
 
         # Analyze historical storm patterns
-        if storm_events:
-            df_storms = pd.DataFrame(storm_events)
-            df_storms["date"] = pd.to_datetime(df_storms["date"])
-
+        classified = [
+            event
+            for event in storm_events
+            if isinstance(event, dict)
+            and isinstance(event.get("storm_intensity"), str)
+            and event["storm_intensity"].strip()
+        ]
+        if classified:
+            waves = [
+                event["max_wave_height_m"]
+                for event in classified
+                if isinstance(event.get("max_wave_height_m"), (float, int))
+                and not isinstance(event["max_wave_height_m"], bool)
+                and math.isfinite(event["max_wave_height_m"])
+                and event["max_wave_height_m"] >= 0
+            ]
+            damage = [
+                event["damage_reported"]
+                for event in classified
+                if isinstance(event.get("damage_reported"), bool)
+            ]
             storm_surge_analysis["historical_storms"] = {
-                "total_events": len(df_storms),
-                "severe_storms": (df_storms["storm_intensity"] == "Severe").sum(),
-                "max_wave_height": df_storms["max_wave_height_m"].max(),
-                "avg_wave_height": df_storms["max_wave_height_m"].mean(),
-                "storms_with_damage": df_storms["damage_reported"].sum(),
+                "total_events": len(classified),
+                "severe_storms": sum(
+                    e["storm_intensity"].strip().casefold() == "severe"
+                    for e in classified
+                ),
+                "max_wave_height": max(waves) if waves else None,
+                "avg_wave_height": sum(waves) / len(waves) if waves else None,
+                "storms_with_damage": sum(damage)
+                if len(damage) == len(classified)
+                else None,
             }
 
         # Storm surge height scenarios
@@ -446,22 +560,9 @@ class CoastalResilienceAnalyzer:
         )
 
         for surge_height in surge_heights:
-            # Calculate areas vulnerable to this surge height
-            elevation_points = elevation_data.get("elevation_points", [])
-            vulnerable_points = [
-                p
-                for p in elevation_points
-                if p["elevation_m"] <= surge_height
-                and p["distance_from_shore_m"] <= 2000
-            ]
-
-            storm_surge_analysis["surge_heights"][f"{surge_height}m"] = {
-                "vulnerable_points": len(vulnerable_points),
-                "vulnerable_percentage": len(vulnerable_points)
-                / max(len(elevation_points), 1)
-                * 100,
-                "affected_h3_cells": list(set(p["h3_cell"] for p in vulnerable_points)),
-            }
+            storm_surge_analysis["surge_heights"][f"{surge_height}m"] = (
+                self._sample_screen(elevation_data, surge_height, surge=True)
+            )
 
         return storm_surge_analysis
 
@@ -537,6 +638,8 @@ class CoastalResilienceAnalyzer:
                     ]
                     break  # Count each asset only once
 
+        if not assets or not scenarios:
+            vulnerability_assessment["total_value_at_risk"] = None
         return vulnerability_assessment
 
     def _analyze_habitat_connectivity(
@@ -545,132 +648,24 @@ class CoastalResilienceAnalyzer:
         """Analyze coastal habitat connectivity."""
         logger.info("Analyzing coastal habitat connectivity...")
 
-        habitat_analysis: dict[str, Any] = {
+        return {
+            "status": "unavailable",
+            "reason": "No habitat connectivity assessment supplied",
             "habitat_types": {},
             "connectivity_corridors": [],
             "migration_pathways": {},
             "conservation_priorities": [],
         }
 
-        # Del Norte County coastal habitats
-        habitat_types = {
-            "rocky_intertidal": {
-                "area_ha": 150,
-                "conservation_status": "Protected",
-                "climate_vulnerability": "Medium",
-                "key_species": ["Sea Stars", "Anemones", "Kelp"],
-            },
-            "sandy_beaches": {
-                "area_ha": 80,
-                "conservation_status": "Partially Protected",
-                "climate_vulnerability": "High",
-                "key_species": ["Shorebirds", "Marine Mammals"],
-            },
-            "coastal_wetlands": {
-                "area_ha": 45,
-                "conservation_status": "Protected",
-                "climate_vulnerability": "Very High",
-                "key_species": ["Migratory Birds", "Fish Nurseries"],
-            },
-            "dune_systems": {
-                "area_ha": 25,
-                "conservation_status": "Partially Protected",
-                "climate_vulnerability": "High",
-                "key_species": ["Native Plants", "Specialized Insects"],
-            },
-        }
-
-        habitat_analysis["habitat_types"] = habitat_types
-
-        # Conservation priorities based on vulnerability and importance
-        priorities = [
-            {
-                "habitat": "coastal_wetlands",
-                "priority_level": "Critical",
-                "rationale": "Highest climate vulnerability, critical for migratory species",
-                "recommended_actions": [
-                    "Habitat migration corridors",
-                    "Adaptive management",
-                ],
-            },
-            {
-                "habitat": "sandy_beaches",
-                "priority_level": "High",
-                "rationale": "Important for shorebirds, highly vulnerable to erosion",
-                "recommended_actions": [
-                    "Erosion monitoring",
-                    "Nesting area protection",
-                ],
-            },
-        ]
-
-        habitat_analysis["conservation_priorities"] = priorities
-
-        return habitat_analysis
-
     def _assess_tsunami_risk(self, coastal_data: dict[str, Any]) -> dict[str, Any]:
-        """Assess tsunami risk and preparedness."""
-        logger.info("Assessing tsunami risk...")
-
-        tsunami_analysis: dict[str, Any] = {
+        """Water levels and terrain alone do not establish tsunami preparedness."""
+        return {
+            "status": "unavailable",
+            "reason": "No tsunami model or verified evacuation information supplied",
             "risk_assessment": {},
             "evacuation_planning": {},
-            "historical_events": {},
+            "historical_events": [],
         }
-
-        # Tsunami risk assessment for Del Norte County
-        tsunami_analysis["risk_assessment"] = {
-            "risk_level": "High",
-            "primary_sources": [
-                "Cascadia Subduction Zone",
-                "Alaska-Aleutian",
-                "Far-field Pacific",
-            ],
-            "estimated_arrival_times": {
-                "cascadia_local": "15-30 minutes",
-                "alaska_aleutian": "4-5 hours",
-                "far_field_pacific": "10-15 hours",
-            },
-            "maximum_expected_wave_heights": {
-                "cascadia_m9": "8-12 meters",
-                "alaska_m8.5": "3-5 meters",
-                "far_field": "1-3 meters",
-            },
-        }
-
-        # Historical tsunami events
-        tsunami_analysis["historical_events"] = [
-            {
-                "date": "1964-03-28",
-                "source": "Alaska Earthquake (M9.2)",
-                "max_wave_height_m": 4.2,
-                "damage": "Significant harbor and downtown damage",
-                "fatalities": 11,
-            },
-            {
-                "date": "2011-03-11",
-                "source": "Tōhoku Earthquake (M9.1)",
-                "max_wave_height_m": 2.4,
-                "damage": "Harbor damage, boat losses",
-                "fatalities": 0,
-            },
-        ]
-
-        # Evacuation planning assessment
-        tsunami_analysis["evacuation_planning"] = {
-            "evacuation_zones": [
-                "Red Zone (<50 ft elevation)",
-                "Yellow Zone (50-100 ft)",
-                "Green Zone (>100 ft)",
-            ],
-            "evacuation_routes": 5,
-            "assembly_areas": 3,
-            "estimated_population_at_risk": 8500,
-            "evacuation_time_estimate": "20-30 minutes",
-            "sirens_operational": 12,
-        }
-
-        return tsunami_analysis
 
     def _generate_vulnerability_assessment(
         self, analysis_results: dict[str, Any]
@@ -686,84 +681,70 @@ class CoastalResilienceAnalyzer:
             "infrastructure_vulnerability", {}
         )
 
-        vulnerability_assessment = {
-            "overall_vulnerability_score": 0.0,
-            "vulnerability_components": {},
+        medium = sea_level_analysis.get("scenario_impacts", {}).get("medium", {})
+        pct = medium.get("inundation_percentage")
+        rate = erosion_analysis.get("summary_statistics", {}).get("mean_erosion_rate")
+        storms = storm_surge_analysis.get("historical_storms", {})
+        events = storms.get("total_events", 0)
+        severe = storms.get("severe_storms")
+        critical = [
+            a
+            for a in infrastructure_vulnerability.get("asset_vulnerabilities", [])
+            if a.get("criticality") in ("Critical", "High")
+        ]
+        at_risk = len(infrastructure_vulnerability.get("critical_assets_at_risk", []))
+        components = {
+            "sea_level_rise": pct / 100 if pct is not None else None,
+            "coastal_erosion": min(max(float(rate), 0.0) / 2.0, 1.0)
+            if rate is not None and math.isfinite(rate)
+            else None,
+            "storm_surge": float(severe) / events
+            if events and severe is not None
+            else None,
+            "infrastructure": at_risk / len(critical)
+            if critical and self.sea_level_scenarios
+            else None,
+        }
+        missing = [k for k, v in components.items() if v is None]
+        score = None
+        if not missing:
+            # Retain the original heuristic only when all four terms are known.
+            weights = {
+                "sea_level_rise": 0.3,
+                "coastal_erosion": 0.25,
+                "storm_surge": 0.25,
+                "infrastructure": 0.2,
+            }
+            score = sum(weights[k] * v for k, v in components.items() if v is not None)
+        return {
+            "status": "incomplete" if missing else "screening_only",
+            "missing_components": missing,
+            "vulnerability_components": components,
+            "overall_vulnerability_score": score,
+            "adaptation_urgency": "unavailable"
+            if score is None
+            else "High"
+            if score > 0.7
+            else "Medium"
+            if score > 0.4
+            else "Low",
             "spatial_vulnerability_map": {},
-            "priority_actions": [],
-            "adaptation_urgency": "Medium",
+            "priority_actions": [
+                action
+                for key, threshold, action in (
+                    ("sea_level_rise", 0.5, "Develop sea level rise adaptation plan"),
+                    ("coastal_erosion", 0.5, "Implement erosion control measures"),
+                    (
+                        "infrastructure",
+                        0.3,
+                        "Upgrade vulnerable critical infrastructure",
+                    ),
+                )
+                if (value := components[key]) is not None and value > threshold
+            ]
+            if score is not None
+            else [],
         }
-
-        # Calculate component vulnerability scores
-        components = {}
-
-        # Sea level rise vulnerability
-        scenario_impacts = sea_level_analysis.get("scenario_impacts", {})
-        if "medium" in scenario_impacts:
-            slr_vulnerability = (
-                scenario_impacts["medium"].get("inundation_percentage", 0) / 100
-            )
-        else:
-            slr_vulnerability = 0.5  # Default moderate vulnerability
-        components["sea_level_rise"] = slr_vulnerability
-
-        # Erosion vulnerability
-        erosion_stats = erosion_analysis.get("summary_statistics", {})
-        mean_erosion = erosion_stats.get("mean_erosion_rate", 0)
-        erosion_vulnerability = min(abs(mean_erosion) / 2.0, 1.0)  # Normalize to 0-1
-        components["coastal_erosion"] = erosion_vulnerability
-
-        # Storm surge vulnerability
-        storm_stats = storm_surge_analysis.get("historical_storms", {})
-        severe_storm_ratio = storm_stats.get("severe_storms", 0) / max(
-            storm_stats.get("total_events", 1), 1
-        )
-        components["storm_surge"] = severe_storm_ratio
-
-        # Infrastructure vulnerability
-        critical_at_risk = len(
-            infrastructure_vulnerability.get("critical_assets_at_risk", [])
-        )
-        total_critical = sum(
-            1
-            for asset in infrastructure_vulnerability.get("asset_vulnerabilities", [])
-            if asset.get("criticality") in ["Critical", "High"]
-        )
-        infra_vulnerability = critical_at_risk / max(total_critical, 1)
-        components["infrastructure"] = infra_vulnerability
-
-        vulnerability_assessment["vulnerability_components"] = components
-
-        # Calculate overall vulnerability score
-        weights = {
-            "sea_level_rise": 0.3,
-            "coastal_erosion": 0.25,
-            "storm_surge": 0.25,
-            "infrastructure": 0.2,
-        }
-        overall_score = sum(components[comp] * weights[comp] for comp in weights.keys())
-        vulnerability_assessment["overall_vulnerability_score"] = overall_score
-
-        # Determine adaptation urgency
-        if overall_score > 0.7:
-            vulnerability_assessment["adaptation_urgency"] = "High"
-        elif overall_score > 0.4:
-            vulnerability_assessment["adaptation_urgency"] = "Medium"
-        else:
-            vulnerability_assessment["adaptation_urgency"] = "Low"
-
-        # Generate priority actions
-        priority_actions = []
-        if components["sea_level_rise"] > 0.5:
-            priority_actions.append("Develop sea level rise adaptation plan")
-        if components["coastal_erosion"] > 0.5:
-            priority_actions.append("Implement erosion control measures")
-        if components["infrastructure"] > 0.3:
-            priority_actions.append("Upgrade vulnerable critical infrastructure")
-
-        vulnerability_assessment["priority_actions"] = priority_actions
-
-        return vulnerability_assessment
 
     def _prepare_spatial_data(self, analysis_results: dict[str, Any]) -> dict[str, Any]:
         """Prepare spatial data for cross-domain integration."""
@@ -780,12 +761,17 @@ class CoastalResilienceAnalyzer:
         high_risk_areas = erosion_analysis.get("high_risk_areas", [])
 
         for area in high_risk_areas:
-            h3_cell = area["h3_cell"]
+            h3_cell = area.get("h3_cell")
+            if (
+                not isinstance(h3_cell, str)
+                or not h3.is_valid_cell(h3_cell)
+                or h3.get_resolution(h3_cell) != self.h3_resolution
+            ):
+                continue
             spatial_data["h3_cells"][h3_cell] = {
                 "coastal_vulnerability_score": area["vulnerability_score"],
                 "erosion_rate": area["erosion_rate"],
-                "data_quality": "high",
-                "last_updated": datetime.now().isoformat(),
+                "data_quality": area.get("erosion_confidence"),
             }
 
         return spatial_data
@@ -811,8 +797,13 @@ class CoastalResilienceAnalyzer:
         }
 
         overall_vulnerability = vulnerability_assessment.get(
-            "overall_vulnerability_score", 0
+            "overall_vulnerability_score"
         )
+
+        if overall_vulnerability is None:
+            recommendations["status"] = "insufficient_evidence"
+            return recommendations
+        recommendations["status"] = "screening_only"
 
         # Immediate actions (1-2 years)
         if overall_vulnerability > 0.5:
@@ -824,33 +815,7 @@ class CoastalResilienceAnalyzer:
                 ]
             )
 
-        # Short-term strategies (3-5 years)
-        recommendations["short_term_strategies"].extend(
-            [
-                "Implement living shoreline projects",
-                "Upgrade critical infrastructure flood protection",
-                "Develop managed retreat policies",
-            ]
-        )
-
-        # Long-term planning (5-20 years)
-        recommendations["long_term_planning"].extend(
-            [
-                "Plan for strategic infrastructure relocation",
-                "Establish coastal habitat migration corridors",
-                "Develop regional adaptation coordination",
-            ]
-        )
-
-        # Nature-based solutions
-        recommendations["nature_based_solutions"].extend(
-            [
-                "Restore coastal wetlands and dunes",
-                "Enhance kelp forest restoration",
-                "Create wildlife corridors",
-            ]
-        )
-
+        # General planning options require additional site-specific evidence.
         # Infrastructure upgrades
         critical_assets = infrastructure_vulnerability.get(
             "critical_assets_at_risk", []
@@ -864,13 +829,24 @@ class CoastalResilienceAnalyzer:
 
     def _save_analysis_results(self, results: dict[str, Any]) -> None:
         """Save analysis results to file."""
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         results_file = self.output_dir / f"coastal_resilience_analysis_{timestamp}.json"
 
-        import json
+        def serializable(value: Any) -> Any:
+            # A rejected nonfinite input may still be in the acquisition payload.
+            if isinstance(value, float) and not math.isfinite(value):
+                return None
+            if isinstance(value, dict):
+                return {k: serializable(v) for k, v in value.items()}
+            if isinstance(value, (list, tuple)):
+                return [serializable(v) for v in value]
+            if callable(value):
+                return "configured callable"
+            return value
 
-        with open(results_file, "w") as f:
-            json.dump(results, f, indent=2, default=str)
+        text = json.dumps(serializable(results), indent=2, default=str, allow_nan=False)
+        with results_file.open("x", encoding="utf-8") as f:
+            f.write(text)
 
         logger.info(f"Coastal resilience analysis results saved to: {results_file}")
 
@@ -884,5 +860,5 @@ class CoastalResilienceAnalyzer:
             ),
             "configuration": self.coastal_config,
             "monitoring_sites": len(self.monitoring_sites),
-            "monitoring_active": True,
+            "monitoring_active": None,
         }

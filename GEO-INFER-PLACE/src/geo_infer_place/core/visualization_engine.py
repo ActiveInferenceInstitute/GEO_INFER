@@ -19,6 +19,8 @@ from typing import Any
 from folium.plugins import MarkerCluster
 import numpy as np
 
+from ..utils.integration import _synthetic_source, _tide_coverage
+
 logger = logging.getLogger(__name__)
 
 
@@ -87,10 +89,8 @@ def _popup(
 def _gauge_sites(gauges: dict) -> list[dict]:
     """Locate reported NOAA series without inferring water level units or freshness."""
     sites = []
-    for station, series in _mapping(gauges.get("series")).items():
-        metadata = _mapping(_mapping(series).get("metadata"))
-        if not _text(station) or metadata.get("id") != station:
-            continue
+    for station, summary in _tide_coverage(gauges).items():
+        metadata = gauges["series"][station]["metadata"]
         # CO-OPS returns coordinates and levels as decimal strings.
         try:
             point = _point(
@@ -105,31 +105,14 @@ def _gauge_sites(gauges: dict) -> list[dict]:
             continue
         if not point:
             continue
-        times = []
-        preliminary = 0
-        for row in _records(series.get("data")):
-            level = row.get("v")
-            try:
-                if _number(float(level) if isinstance(level, str) else level) is None:
-                    continue
-                stamp = datetime.strptime(_text(row.get("t")) or "", "%Y-%m-%d %H:%M")
-            except ValueError:
-                continue
-            times.append(stamp)
-            preliminary += row.get("q") == "p"
-        if times:
-            sites.append(
-                {
-                    **point,
-                    "site_id": station,
-                    "gauge": _text(metadata.get("name")) or station,
-                    "readings": len(times),
-                    "preliminary": preliminary,
-                    "first": min(times).isoformat(sep=" ", timespec="minutes"),
-                    "last": max(times).isoformat(sep=" ", timespec="minutes"),
-                    "time_zone": _text(gauges.get("time_zone")) or "unspecified",
-                }
-            )
+        sites.append(
+            {
+                **point,
+                "site_id": station,
+                "gauge": _text(metadata.get("name")) or station,
+                **summary,
+            }
+        )
     return sites
 
 
@@ -638,6 +621,12 @@ class InteractiveVisualizationEngine:
         sources = _sources(coastal_data)
         assets = _mapping(sources.get("coastal_infrastructure"))
         erosion = _mapping(_mapping(coastal_data).get("erosion_analysis"))
+        if _synthetic_source(assets):
+            assets = {}
+        if _synthetic_source(sources.get("shoreline_change")) or _synthetic_source(
+            erosion
+        ):
+            erosion = {}
         sites = []
         for rows, id_key, score_key in (
             (assets.get("infrastructure"), "id", "vulnerability"),
@@ -658,7 +647,9 @@ class InteractiveVisualizationEngine:
                 sites.append(
                     {**point, **{k: v for k, v in details.items() if v is not None}}
                 )
-        sites.extend(_gauge_sites(_mapping(sources.get("tide_gauges"))))
+        gauges = _mapping(sources.get("tide_gauges"))
+        if not _synthetic_source(gauges):
+            sites.extend(_gauge_sites(gauges))
         return sites
 
     def _generate_fire_monitoring_sites(

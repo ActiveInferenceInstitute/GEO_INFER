@@ -231,6 +231,95 @@ the same input and the UTC endpoints passed to TIME.
 
 ---
 
+## CoastalResilienceAnalyzer
+
+### Check the provenance of an archived county analysis
+
+The [Del Norte archive](../locations/del_norte_county/del_norte_dashboard/coastal_resilience_analysis_20260125_162113.json)
+mixes the Crescent City tide series with four layers explicitly labeled
+synthetic. Selecting this file as a source reads only the named entry in
+`data_acquisition.data_sources`. The analyzer ignores stored scores and
+recomputes summaries. A configured `tide_gauges` file disables live NOAA
+acquisition, even when the file fails to load.
+
+Run this offline check from the configured repository root. Use
+`uv run --frozen --no-sync python -` outside Linux.
+
+```bash
+uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- python - <<'PY'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import yaml
+from geo_infer_place.locations.del_norte_county import CoastalResilienceAnalyzer
+from geo_infer_place.utils.integration import DelNorteDataIntegrator
+
+root = Path("GEO-INFER-PLACE/locations/del_norte_county")
+config = yaml.safe_load((root / "config/analysis_config.yaml").read_bytes())
+archive = root / "del_norte_dashboard/coastal_resilience_analysis_20260125_162113.json"
+layers = ("elevation", "shoreline_change", "infrastructure", "waves_storms")
+config["analyses"]["coastal_resilience"]["data_sources"] = dict.fromkeys(
+    ("tide_gauges", *layers), str(archive)
+)
+with TemporaryDirectory() as output:
+    analyzer = CoastalResilienceAnalyzer(config, DelNorteDataIntegrator(), None, Path(output))
+    result = analyzer.run_analysis()
+    assert not list(Path(output).glob("coastal_resilience_analysis_*.json"))
+
+errors = result["data_acquisition"]["errors"]
+assert result["status"] == "error" and set(errors) == set(layers)
+assert all("synthetic" in reason for reason in errors.values())
+sea = result["sea_level_analysis"]
+station = sea["observed_coverage"]["9419750"]
+assert station["readings"] == station["preliminary"] == 1603
+assert sea["current_trends"]["trend_mm_per_year"] is None
+assert result["vulnerability_assessment"]["overall_vulnerability_score"] is None
+print(station, errors)
+PY
+```
+
+Here `error` is the expected county result. The gauge summary remains
+available in memory and the analyzer saves no county report. The four
+excluded sources cannot establish local vulnerability. Absence of a
+synthetic label alone does not establish authenticity. Check provenance,
+coverage, units, vertical datum and location before using other inputs.
+
+### Interpret a new run
+
+Configure paths or zero-argument loaders under
+`analyses.coastal_resilience.data_sources`. Standalone JSON objects use
+the fields below. A CSV or TSV file can supply the rows of any list field.
+
+| Source | Field | Interpretation |
+| --- | --- | --- |
+| `tide_gauges` | `series` keyed by station ID | CO-OPS metadata and records. The station ID must match. A requested station alone supplies no coverage. |
+| `elevation` | `elevation_points` | Finite numeric `elevation_m` values. Surge screening additionally requires nonnegative `distance_from_shore_m`. |
+| `shoreline_change` | `transects` | `erosion_rate_m_per_year`. Above-threshold transects include ID, location, shoreline type and vulnerability score. |
+| `infrastructure` | `infrastructure_assets` | Asset ID, name, type, elevation, criticality and replacement value in USD. |
+| `waves_storms` | `storm_events` | Events with a reported storm intensity. Unreported damage remains unknown. |
+
+Inspect `data_acquisition.errors` before using a report. A run with some
+usable local layers and missing inputs can save a `partial` report. When
+all four local layers fail acquisition the county result is `error`.
+`observed_coverage` counts usable rows, including repeated timestamps.
+For unique UTC instants see [temporal replay](#replay-the-archived-crescent-city-tide-levels).
+`current_trends` carries no annual estimate, confidence or observation period.
+
+The legacy `inundation_percentage` field measures the fraction of eligible
+sample points at or below the configured height. The surge screen also
+requires a distance of at most 2,000 m for a hit. A missing denominator
+gives JSON `null`. A measured zero remains zero. These counts cannot
+establish flooded area, hydraulic connectivity or evacuation safety.
+
+The optional screening score combines the medium scenario share (30%),
+positive mean erosion scaled to 2 m/year and capped at one (25%), severe
+storm fraction (25%) and the fraction of critical or high-priority assets
+within the scenario heights plus a one-metre buffer (20%). A missing
+component leaves the aggregate and urgency unavailable. The score is an
+uncalibrated planning heuristic. The analyzer supplies no operational
+tsunami information or habitat survey.
+
+---
+
 ## InteractiveVisualizationEngine
 
 **Module**: `geo_infer_place.core.visualization_engine`
