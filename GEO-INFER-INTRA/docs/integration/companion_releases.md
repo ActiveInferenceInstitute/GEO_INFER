@@ -110,6 +110,47 @@ In CI, download `ontology.json` from paired interchange and `notation.json`
 from the companion identity job. If an anchor or registry entry changes,
 review the corresponding FEP row before advancing the published manifest.
 
+### Check the Smith River model behind both receipts
+
+From the same GEO root, compare the ontology receipt with the retained
+GNN export. This reads the original Markdown bytes and uses ACT's
+canonical digest for the numerical artifact. A file hash of the exported
+JSON would also include its formatting.
+
+```bash
+uv run --frozen --no-sync python - "$receipts/ontology.json" <<'PY'
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+from geo_infer_act.core.gnn_contract import GNNArtifact
+
+root = Path("GEO-INFER-ACT/examples/cascadia/data")
+receipt = json.loads(Path(sys.argv[1]).read_bytes())
+record = json.loads((root / "smith_river_homing.export.json").read_bytes())
+model = GNNArtifact.load(root / "smith_river_homing.geo-infer.json")
+digest = hashlib.sha256((root / "smith_river_homing.gnn.md").read_bytes()).hexdigest()
+if not (digest == receipt["model_sha256"] == record["source_sha256"]
+        == model.to_dict()["provenance"]["source_sha256"]):
+    raise SystemExit("Smith River source mismatch")
+if receipt["source"]["gnn"]["revision"] != record["gnn_revision"]:
+    raise SystemExit("GNN revision mismatch")
+if model.digest != record["artifact_canonical_sha256"]:
+    raise SystemExit("Canonical export mismatch")
+print("Smith River source", digest)
+print("GNN revision", record["gnn_revision"])
+print("Canonical export", model.digest)
+PY
+```
+
+A match ties the annotation lookup to the same source bytes and GNN
+revision as the export record. It leaves unresolved labels unresolved.
+The [Cascadia workflow](../../../GEO-INFER-ACT/docs/cascadia_workflow.md)
+covers the numerical replay. For a separate model built from measured
+discharge, [inspect a USGS query](../examples/gauge_replay.md#explain-one-query).
+That example uses a factored export and has no Smith River homing annotations.
+
 ## Direction of the pins
 
 The manifest records the published release identities above: GEO 0.4.0 was

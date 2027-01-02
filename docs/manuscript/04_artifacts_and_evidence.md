@@ -205,6 +205,15 @@ station-days, mean squared error was 0.08417 for active querying and
 gap after weighting by their share of all station-days. The remaining
 704 contributed 0.00094.
 
+A single observation illustrates how a query changed forecasts across
+sites. On 1 October 2023, Smith River's daily mean discharge was 333
+cubic feet per second, below its training threshold of 3,530. Conditioning
+on the low bit raised the probability that all three sites were below
+threshold from 68.30% to 91.84%. For 2 October the model assigned
+Redwood Creek a 6.32% chance of high flow. With the same history and
+that single reply withheld, it assigned 25.36%. The difference reflects
+the fitted joint distribution across basins.
+
 We masked one gauge for one month in each of 36 simulations of the
 same year. Both policies attempted one daily query, retained their
 predictions after a miss and scored all targets. Without notice,

@@ -122,10 +122,53 @@ sets the gauge selector. It leaves the river dynamics unchanged.
    The policy cannot inspect the other two readings. The scoring routine
    can inspect them after the forecasts are fixed.
 
-For example, the first forecast was 25.63%, 25.24% and 25.57%. The observer
-queried Smith. Seeing a below-threshold value there reduced the next forecast
-to 5.21%, 6.32% and 5.67%. It then queried Redwood. The other two first-day
-values had no influence on those decisions.
+## Explain one query
+
+Run this from the GEO root to see how a single USGS report changes the
+next day's forecast. No previous run or output directory is needed.
+
+```bash
+g=GEO-INFER-ACT/examples/gauges
+uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- \
+  python -m geo_infer_act.runners.gauge_replay "$g/discharge.json" \
+  --artifact "$g/gauges.geo-infer.json" --explain 2023-10-01 \
+  --expect-data-sha256 286acfe91387b2851841f93c7fc41387ad0f7b4f01ebf3da25995519483a9c68
+```
+
+On 1 October 2023 the active policy chose Smith River (USGS-11532500,
+H3 cell `88281caaabfffff`). Its expected information gain was 0.5692 nats,
+just above Chetco's 0.5685. The daily mean of 333 ft³/s fell below the
+training threshold of 3,530 ft³/s. The filter saw only the resulting
+bit `0`. It discarded patterns `100` through `111` and divided the
+remaining probabilities by their sum, 0.74366. The probability of
+`000` rose from 68.30% to 91.84%.
+
+| Probability of high flow | Smith River | Redwood Creek | Chetco River |
+| --- | ---: | ---: | ---: |
+| 1 October, before the query | 25.63% | 25.24% | 25.57% |
+| 2 October, Smith report received | 5.21% | 6.32% | 5.67% |
+| 2 October, Smith report missed | 25.85% | 25.36% | 25.82% |
+
+Compare the **last two rows** to isolate the effect of receiving the bit.
+Both apply the same daily transition. With a missed report the filter
+advances its prediction without conditioning. Redwood's forecast changes
+because the model learned joint patterns across sites. No Redwood reading
+entered the update and the experiment establishes no physical effect of
+one river on another.
+
+Use any reporting date from 2023-10-01 through 2024-09-30. The command
+replays the active policy from the start of the holdout through that date.
+It prints one `geo-infer-gauge-query/v1` JSON object. Read `forecast`,
+`information_gain_nats` and both `next_forecast` vectors in `sites` order.
+Read `predicted` and `posterior` in `patterns` order. The final date has
+`next_forecast: null`. The input, GNN source and canonical artifact digests
+identify the run. Choose this mode separately from file output, verification
+and outage comparisons.
+
+The [ACT notation bridge](../../../GEO-INFER-ACT/docs/fep_lean_notation_bridge.md#measured-gauge-example)
+explains how the conditioning step relates to FEP_Formal row 157.
+See [companion repositories](#independent-checks-and-companion-repositories)
+for the factored GNN export and the scope of the ontology terms.
 
 ## Results and comparison
 

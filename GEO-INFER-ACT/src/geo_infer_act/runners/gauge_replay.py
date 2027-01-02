@@ -16,7 +16,7 @@ import math
 from pathlib import Path
 import re
 import sys
-from typing import Any, TypeGuard
+from typing import Any, NamedTuple, TypeGuard
 
 import numpy as np
 
@@ -182,6 +182,19 @@ def _check_export(artifact: FactoredGNNArtifact, model: dict) -> None:
         raise ValueError("Exported model differs from fitted tables")
 
 
+class _Trajectory(NamedTuple):
+    forecasts: np.ndarray
+    queries: list[int]
+    gains: list[list[float]]
+    final_prediction: np.ndarray
+    final_posterior: np.ndarray
+
+
+def _predict(kernel: np.ndarray, belief: np.ndarray) -> np.ndarray:
+    predicted = kernel @ belief
+    return predicted / predicted.sum()
+
+
 def _simulate(
     model: dict,
     evaluator: FactoredPolicyEvaluator,
@@ -191,14 +204,15 @@ def _simulate(
     order: tuple[int, ...] = (0, 1, 2),
     *,
     unavailable: Callable[[int, int], bool] | None = None,
-) -> tuple[np.ndarray, list[int], list[list[float]]]:
+) -> _Trajectory:
     """Forecast and choose before observing. Only the queried bit is accessible."""
+    if n_days < 1:
+        raise ValueError("Expected at least one reporting day")
     kernel = np.asarray(model["transitions"][0]["probabilities"])[:, :, 0]
     q = np.asarray(model["initial_joint"]).reshape(8, 3).sum(axis=1)
     forecasts, queries, gains = [], [], []
     for t in range(n_days):
-        predicted = kernel @ q
-        predicted /= predicted.sum()
+        predicted = _predict(kernel, q)
         forecasts.append(predicted @ PATTERNS)
         if strategy == "blind":
             q = predicted
@@ -232,7 +246,57 @@ def _simulate(
         # Exact Bayes filter for this deterministic report modality.
         conditioned = predicted * (PATTERNS[:, query] == value)
         q = conditioned / conditioned.sum()
-    return np.array(forecasts), queries, gains
+    return _Trajectory(np.array(forecasts), queries, gains, predicted, q)
+
+
+def _explain_query(
+    model: dict,
+    evaluator: FactoredPolicyEvaluator,
+    days: list[dict],
+    stations: list[dict],
+    actual: np.ndarray,
+    stamp: str,
+) -> dict:
+    """Replay the active history through stamp, withholding all later observations."""
+    dates = [day["date"] for day in days]
+    if stamp not in dates:
+        raise ValueError(
+            f"Expected a YYYY-MM-DD reporting date from {dates[0]} to {dates[-1]}"
+        )
+    index = dates.index(stamp)
+    trace = _simulate(
+        model, evaluator, "active", index + 1, lambda t, site: int(actual[t, site])
+    )
+    site = trace.queries[-1]
+    station = stations[site]
+    # Hold the query and its history fixed. A missed report leaves today's
+    # prediction unchanged. Both branches take the same physical transition.
+    following = None
+    if index + 1 < len(days):
+        kernel = np.asarray(model["transitions"][0]["probabilities"])[:, :, 0]
+        following = {
+            "date": dates[index + 1],
+            "received": (_predict(kernel, trace.final_posterior) @ PATTERNS).tolist(),
+            "missed": (_predict(kernel, trace.final_prediction) @ PATTERNS).tolist(),
+        }
+    return {
+        "schema": "geo-infer-gauge-query/v1",
+        "date": stamp,
+        "sites": list(SITES),
+        "forecast": trace.forecasts[-1].tolist(),
+        "information_gain_nats": trace.gains[-1],
+        "observation": {
+            "site": SITES[site],
+            "h3": station["h3"],
+            "discharge_cfs": days[index]["cfs"][site],
+            "threshold_cfs": station["threshold_cfs"],
+            "bit": int(actual[index, site]),
+        },
+        "patterns": model["state_factors"][0]["states"],
+        "predicted": trace.final_prediction.tolist(),
+        "posterior": trace.final_posterior.tolist(),
+        "next_forecast": following,
+    }
 
 
 def _paired_sensitivity(days: list[dict]) -> dict:
@@ -341,7 +405,7 @@ def _outage_report(
         if announce_outage:
             conditions.append("announced")
         for condition in conditions:
-            forecasts, queries, _ = _simulate(
+            trace = _simulate(
                 model,
                 evaluator,
                 strategy,
@@ -349,6 +413,7 @@ def _outage_report(
                 full_service if condition == "full_service" else receive,
                 unavailable=blocked if condition == "announced" else None,
             )
+            forecasts, queries = trace.forecasts, trace.queries
             delivered = [0] * len(SITES)
             for t, (forecast, query) in enumerate(zip(forecasts, queries, strict=True)):
                 received = condition == "full_service" or not blocked(t, query)
@@ -391,9 +456,12 @@ def replay_gauges(
     *,
     outage: tuple[str, str, str] | None = None,
     announce_outage: bool = False,
+    explain: str | None = None,
 ) -> dict:
     """Compare policies and retain each pre-observation forecast alongside its date.
 
+    Set explain to an exact holdout date for a single active query and
+    its received versus missed next-day forecasts under full service.
     With an inclusive (USGS site ID, start date, end date) outage, return
     a separate paired report for active and rotating queries only.
     Set announce_outage to add a third condition where both observers know
@@ -406,6 +474,8 @@ def replay_gauges(
         raise ValueError("announce_outage must be a boolean")
     if announce_outage and outage is None:
         raise ValueError("announce_outage requires an outage interval")
+    if explain is not None and outage is not None:
+        raise ValueError("Cannot combine a query explanation with an outage")
     cut = (SPLIT - START).days
     stations, days = _dataset_rows(dataset)
     model, report = fit_gauges(stations, days[:cut])
@@ -421,6 +491,13 @@ def replay_gauges(
         "artifact_sha256": artifact.digest,
         "source_sha256": artifact.to_dict()["provenance"]["source_sha256"],
     }
+    if explain is not None:
+        return {
+            **_explain_query(
+                model, evaluator, test, report["stations"], actual, explain
+            ),
+            **provenance,
+        }
     if outage is not None:
         report.update(
             _outage_report(model, evaluator, test, actual, outage, announce_outage)
@@ -444,9 +521,10 @@ def replay_gauges(
 
     scores = {}
     for strategy in ("active", "rotate", *FIXED, "blind"):
-        forecasts, queries, gains = _simulate(
+        trace = _simulate(
             model, evaluator, strategy, len(test), lambda t, site: actual[t, site]
         )
+        forecasts, queries, gains = trace.forecasts, trace.queries, trace.gains
         errors = (forecasts - actual) ** 2
         for month, period in periods.items():
             period["brier"][strategy] = float(errors[months == month].mean())
@@ -477,7 +555,7 @@ def replay_gauges(
     for order in itertools.permutations(range(3)):
         if order == (0, 1, 2):
             continue
-        forecasts, queries, _ = _simulate(
+        trace = _simulate(
             model,
             evaluator,
             "rotate",
@@ -485,6 +563,7 @@ def replay_gauges(
             lambda t, site: actual[t, site],
             order,
         )
+        forecasts, queries = trace.forecasts, trace.queries
         name = "-".join(FIXED[i] for i in order)
         rotations[name] = float(np.mean((forecasts - actual) ** 2))
         add_trace("rotations", name, forecasts, queries)
@@ -566,7 +645,7 @@ def _verify_receipt(path: Path, report: dict) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Fit a model, replay an export, or verify an existing replay without writing."""
+    """Fit, replay, verify an existing report, or explain a single query."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data", type=Path, help="Normalized USGS daily discharge JSON")
     destination = parser.add_mutually_exclusive_group(required=True)
@@ -578,6 +657,11 @@ def main(argv: list[str] | None = None) -> None:
         type=Path,
         metavar="REPORT",
         help="Compare an existing report with a fresh replay. Supply --artifact and the original outage flags.",
+    )
+    destination.add_argument(
+        "--explain",
+        metavar="YYYY-MM-DD",
+        help="Print one active query, belief update and next-day forecasts as JSON. Requires --artifact and full service.",
     )
     parser.add_argument("--artifact", type=Path, help="Replay instead of fitting only")
     parser.add_argument(
@@ -602,6 +686,10 @@ def main(argv: list[str] | None = None) -> None:
         help="Also compare policies told today's unavailable gauge before selection. Requires --outage.",
     )
     args = parser.parse_args(argv)
+    if args.explain is not None and (not args.artifact or args.outage):
+        parser.error(
+            "--explain requires --artifact and cannot be combined with --outage"
+        )
     if args.verify is not None and not args.artifact:
         parser.error("--verify requires --artifact")
     if args.announce_outage and not args.outage:
@@ -618,8 +706,12 @@ def main(argv: list[str] | None = None) -> None:
                 FactoredGNNArtifact.load(args.artifact),
                 outage=tuple(args.outage[0]) if args.outage else None,
                 announce_outage=args.announce_outage,
+                explain=args.explain,
             )
             report["data_sha256"] = digest
+            if args.explain is not None:
+                print(encode_source(report).decode(), end="")
+                return
             if args.verify is not None:
                 _verify_receipt(args.verify, report)
                 print(
