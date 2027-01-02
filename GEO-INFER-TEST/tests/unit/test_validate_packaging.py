@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import cache
 import importlib.util
 import sys
 from pathlib import Path
@@ -11,7 +12,9 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 VALIDATOR_PATH = REPO_ROOT / "GEO-INFER-TEST" / "validate_packaging.py"
 
 
+@cache
 def load_packaging_module():
+    """Scan installed distributions once. Tests override metadata with monkeypatch."""
     spec = importlib.util.spec_from_file_location(
         "geo_infer_validate_packaging", VALIDATOR_PATH
     )
@@ -441,3 +444,41 @@ def test_test_import_parity_maps_import_aliases_to_distributions(tmp_path):
     )
     assert len(report.errors) == 1
     assert "'scikit-learn'" in report.errors[0]
+
+
+def test_tensorflow_import_parity_is_independent_of_installed_build(
+    tmp_path, monkeypatch
+):
+    packaging = load_packaging_module()
+    module_dir = _make_test_parity_module(tmp_path, "")
+    (module_dir / "src" / "geo_infer_sample" / "neural.py").write_text(
+        "import tensorflow as tf\n", encoding="utf-8"
+    )
+    (module_dir / "tests" / "test_neural.py").write_text(
+        "from tensorflow.keras.applications import vgg19\n", encoding="utf-8"
+    )
+    for installed in (
+        [],
+        ["tensorflow"],
+        ["tensorflow_cpu"],
+        ["tensorflow", "tensorflow-cpu"],
+    ):
+        monkeypatch.setattr(
+            packaging, "_INSTALLED_ROOT_DISTRIBUTIONS", {"tensorflow": installed}
+        )
+        for provider in ("tensorflow", "tensorflow-cpu", "tensorflow-probability"):
+            metadata = {
+                "project": {"optional-dependencies": {"neural": [provider + ">=2.6"]}}
+            }
+            for validate in (
+                packaging.validate_import_parity,
+                packaging.validate_test_import_parity,
+            ):
+                report = packaging.ContractReport()
+                validate(module_dir, metadata, report, WORKSPACE_PACKAGES)
+                if provider == "tensorflow-probability":
+                    assert (
+                        len(report.errors) == 1 and "'tensorflow'" in report.errors[0]
+                    )
+                else:
+                    assert not report.errors, (installed, provider, report.errors)

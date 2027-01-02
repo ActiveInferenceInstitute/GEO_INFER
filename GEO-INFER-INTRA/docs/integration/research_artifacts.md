@@ -36,6 +36,36 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 ```
 
+If Python packages are shared between environments, check the interpreter
+and its console scripts before launching the full measurement. The runner
+tests invoke both pytest entry points from that interpreter's scripts
+directory. The ART tests exercise neural style transfer even though regular
+map generation can run without TensorFlow.
+
+```bash
+geo_paper - <<'PYTHON'
+import os
+import sys
+import sysconfig
+from importlib.util import find_spec
+from pathlib import Path
+
+scripts = Path(sysconfig.get_path("scripts"))
+print("Interpreter", sys.executable)
+suffix = ".exe" if os.name == "nt" else ""
+missing = [str(scripts / (name + suffix)) for name in ("pytest", "py.test")
+           if not (scripts / (name + suffix)).is_file()]
+for name in ("duckdb", "geoalchemy2", "selenium", "tensorflow", "torch"):
+    if find_spec(name) is None:
+        missing.append(name)
+if missing:
+    raise SystemExit("Missing " + ", ".join(missing))
+PYTHON
+```
+
+This quick check covers common setup failures. It tests package discovery,
+so run the full suites to establish that native libraries and models work.
+
 Before going offline, provision DuckDB's signed HTTPFS and Spatial extensions
 for the Python environment, OS and architecture that will run the tests.
 Run this once per runtime and keep the same home directory for the test run.
@@ -57,6 +87,21 @@ geo_paper docs/manuscript/generate_research_artifacts.py \
   --full-validation --publication --rerun-verification
 geo_paper docs/manuscript/generate_research_artifacts.py --check
 ```
+
+On a slower CPU, add `--module-timeout 3000` to the full measurement
+command if a large module such as ACT reaches its deadline. The option
+forces a fresh run. It accepts 600 through 3000 seconds per module for
+unit, integration and performance tests. Each category still has one hour.
+The verification JSON records the exact commands. Report the chosen
+deadline alongside elapsed times when comparing runs. The standard
+deadline remains 600 seconds and the H3 command is unchanged.
+
+COMMS integration tests open a real loopback WebSocket. To run a local
+client alongside other services, create
+`WebSocketAPIManager(system, host="127.0.0.1", port=0)` with a running
+communication system. After `await manager.start()`, use
+`manager.bound_port` for the client and call `await manager.stop()` in
+a `finally` block. This lets the operating system reserve a free port.
 
 The explicit metadata commit reaches a fixed point because the manuscript's
 source date excludes config-only commits. Any subsequent source change requires

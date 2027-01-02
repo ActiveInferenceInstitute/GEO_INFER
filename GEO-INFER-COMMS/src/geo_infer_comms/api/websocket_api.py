@@ -675,9 +675,20 @@ class WebSocketAPIManager:
     broadcasting for a complete WebSocket communication solution.
     """
 
-    def __init__(self, system: GeospatialCommunicationSystem):
+    def __init__(
+        self,
+        system: GeospatialCommunicationSystem,
+        *,
+        host: str = "0.0.0.0",
+        port: int = 8001,
+    ):
+        """Choose a binding. Use host="127.0.0.1", port=0 for a local preview.
+
+        Await start() before reading bound_port. An explicit IP address avoids
+        separate ephemeral ports for IPv4 and IPv6 listeners.
+        """
         self.system = system
-        self.websocket_server = WebSocketServer(system)
+        self.websocket_server = WebSocketServer(system, host=host, port=port)
         self.message_broadcaster = RealTimeMessageBroadcaster(
             self.websocket_server.websocket_manager
         )
@@ -761,6 +772,15 @@ class WebSocketAPIManager:
             notification_message["geospatial_context"] = notification.geospatial_context
 
         self.websocket_server.websocket_manager.broadcast_message(notification_message)
+
+    @property
+    def bound_port(self) -> int | None:
+        """Return the active port, or None without a single unambiguous port."""
+        server = self.websocket_server.server
+        if server is None or not server.is_serving():
+            return None
+        ports = {sock.getsockname()[1] for sock in server.sockets}
+        return next(iter(ports)) if len(ports) == 1 else None
 
     async def start(self) -> None:
         """Start the WebSocket API server."""

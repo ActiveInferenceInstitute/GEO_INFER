@@ -5,16 +5,85 @@ Unit tests for the geo_infer_art command-line interface.
 
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
+from textwrap import dedent
 from unittest import mock
 
 import numpy as np
+import pytest
 from PIL import Image, ImageSequence
 
 from geo_infer_art.cli import main
+
+
+@pytest.mark.parametrize("tensorflow_state", ["absent", "present", "broken"])
+def test_art_defers_tensorflow_until_neural_use(tensorflow_state):
+    script = dedent("""
+        import builtins
+        import sys
+        from unittest.mock import patch
+
+        state = sys.argv[1]
+        original_import = builtins.__import__
+        attempts = []
+
+        def tracked_import(name, *args, **kwargs):
+            if name == "tensorflow":
+                attempts.append(name)
+                if state == "absent":
+                    raise ModuleNotFoundError(name="tensorflow")
+                if state == "broken":
+                    raise ModuleNotFoundError("missing internal dependency", name="keras")
+            return original_import(name, *args, **kwargs)
+
+        with patch("builtins.__import__", tracked_import):
+            from geo_infer_art import StyleTransfer
+            from geo_infer_art.cli import main
+
+            assert StyleTransfer.PREDEFINED_STYLES
+            sys.argv = ["geo-infer-art", "style-transfer", "--help"]
+            try:
+                main()
+            except SystemExit as exc:
+                assert exc.code == 0
+            else:
+                raise AssertionError("CLI help did not exit")
+            assert not attempts
+            assert "tensorflow" not in sys.modules
+
+            if state == "present":
+                StyleTransfer()
+                assert "tensorflow" in sys.modules
+            else:
+                try:
+                    StyleTransfer.apply(geo_data=None)
+                except ImportError as exc:
+                    if state == "absent":
+                        assert "TensorFlow is required for StyleTransfer" in str(exc)
+                        assert "uv sync --package geo-infer-art --extra neural" in str(exc)
+                    else:
+                        assert isinstance(exc, ModuleNotFoundError)
+                        assert exc.name == "keras"
+                        assert str(exc) == "missing internal dependency"
+                else:
+                    raise AssertionError("Neural style transfer succeeded without TensorFlow")
+            assert attempts
+        """)
+    result = subprocess.run(
+        [sys.executable, "-c", script, tensorflow_state],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "uv sync --package geo-infer-art --extra neural" in " ".join(
+        result.stdout.split()
+    )
 
 
 def _write_points_geojson(path: str) -> None:

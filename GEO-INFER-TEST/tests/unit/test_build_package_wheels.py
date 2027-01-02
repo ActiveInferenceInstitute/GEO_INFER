@@ -3,6 +3,7 @@
 from pathlib import Path
 import ast
 import importlib.util
+import shutil
 import sys
 import zipfile
 import subprocess
@@ -429,6 +430,33 @@ def test_cli_retains_failed_build_and_changed_source(tmp_path, monkeypatch):
     assert receipt["executed"]["imports"] == 1
 
 
+@pytest.fixture(scope="module")
+def pristine_wheel_receipt(tmp_path_factory):
+    root = tmp_path_factory.mktemp("pristine-wheel-receipt")
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        driver, module = _receipt_fixture(root, monkeypatch)
+        assert driver.main() == 0
+    return root / "dist", module.name
+
+
+@pytest.fixture
+def copied_wheel_receipt(tmp_path, pristine_wheel_receipt):
+    dist, module = pristine_wheel_receipt
+    copied_dist = tmp_path / "dist"
+    shutil.copytree(dist, copied_dist)
+    (path,) = (copied_dist / "attempts").glob("*/receipt.json")
+    return path, module
+
+
+def test_pristine_wheel_receipt_copy_validates(copied_wheel_receipt):
+    from geo_infer_test.wheel_evidence import validate_wheel_receipt
+
+    path, module = copied_wheel_receipt
+    validate_wheel_receipt(
+        path, modules=[module], profiles=[], require_clean=True, require_imports=True
+    )
+
+
 @pytest.mark.parametrize(
     "fault",
     [
@@ -443,13 +471,11 @@ def test_cli_retains_failed_build_and_changed_source(tmp_path, monkeypatch):
         "installation_digest",
     ],
 )
-def test_wheel_receipt_rejects_false_evidence(tmp_path, monkeypatch, fault):
+def test_wheel_receipt_rejects_false_evidence(copied_wheel_receipt, fault):
     """Independent artifact and inventory defects cannot validate as acceptance."""
-    driver, module = _receipt_fixture(tmp_path, monkeypatch)
     from geo_infer_test.wheel_evidence import validate_wheel_receipt
 
-    assert driver.main() == 0
-    (path,) = (tmp_path / "dist" / "attempts").glob("*/receipt.json")
+    path, module = copied_wheel_receipt
     receipt = json.loads(path.read_text())
     if fault == "revision":
         receipt["final_source"]["revision"] = "0" * 40
@@ -476,7 +502,7 @@ def test_wheel_receipt_rejects_false_evidence(tmp_path, monkeypatch, fault):
     with pytest.raises(ValueError):
         validate_wheel_receipt(
             path,
-            modules=[module.name],
+            modules=[module],
             profiles=[],
             require_clean=True,
             require_imports=True,
@@ -605,14 +631,12 @@ def test_operation_code_hash_matches_live_profile(tmp_path, monkeypatch):
     ],
 )
 def test_nested_receipt_shapes_fail_with_controlled_verdict(
-    tmp_path, monkeypatch, fault
+    copied_wheel_receipt, fault
 ):
     """Malformed JSON structure fails as evidence, without attribute crashes."""
-    driver, module = _receipt_fixture(tmp_path, monkeypatch)
     from geo_infer_test.wheel_evidence import validate_wheel_receipt
 
-    assert driver.main() == 0
-    (path,) = (tmp_path / "dist" / "attempts").glob("*/receipt.json")
+    path, module = copied_wheel_receipt
     record = json.loads(path.read_text())
     if fault == "root":
         record = []
@@ -631,7 +655,7 @@ def test_nested_receipt_shapes_fail_with_controlled_verdict(
     path.write_text(json.dumps(record))
     with pytest.raises(ValueError):
         validate_wheel_receipt(
-            path, modules=[module.name], profiles=[], require_imports=True
+            path, modules=[module], profiles=[], require_imports=True
         )
 
 

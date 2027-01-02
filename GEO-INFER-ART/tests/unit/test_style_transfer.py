@@ -2,8 +2,8 @@
 """
 Unit tests for the StyleTransfer class in geo_infer_art.core.aesthetics.style_transfer.
 
-Gated by tests/conftest.py: deselected at collection when the optional
-TensorFlow dependency is not installed.
+Neural tests require the optional TensorFlow dependency. The VGG19 test
+fixture initializes local weights so it can run offline.
 """
 
 import os
