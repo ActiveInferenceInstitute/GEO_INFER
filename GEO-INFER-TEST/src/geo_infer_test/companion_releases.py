@@ -93,10 +93,12 @@ def _json(data: bytes) -> dict[str, Any]:
     return value
 
 
-def _tracked_bytes(root: Path, relative: str) -> bytes:
+def _tracked_bytes(
+    root: Path, relative: str, *, max_bytes: int = MAX_INPUT_BYTES
+) -> bytes:
     path = root / relative
     _require(stat.S_ISREG(path.lstat().st_mode), f"nonregular input: {relative}")
-    _require(path.stat().st_size <= MAX_INPUT_BYTES, f"oversized input: {relative}")
+    _require(path.stat().st_size <= max_bytes, f"oversized input: {relative}")
     data = path.read_bytes()
     _require(
         data == _git(root, "show", f"HEAD:{relative}"), f"uncommitted input: {relative}"

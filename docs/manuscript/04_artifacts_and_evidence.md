@@ -213,7 +213,12 @@ across the export boundary. The ontology vocabulary adds a manual reading of
 the report likelihood and posterior belief. The scoped
 `LikelihoodMatrixModality0` role describes the sole report modality, and its
 release ID stays null. The serialized model carries no automatically
-assigned ontology annotations. [GNN factored contract](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/835fd81ef1c17fb49f8122f75ae6f5ec321c2026/src/gnn/export/geo_infer_factored_contract.md) · [Ontology role registry](https://github.com/ActiveInferenceInstitute/Active_Inference_Ontology/blob/8c016850d6e97970bea5d31a1d00d21698a15423/GNN/qualified-roles.json)
+assigned ontology annotations. The separate Smith River model illustrates
+why this distinction matters. Its twelve declared labels include six with
+identifiers in the paired GNN vocabulary. For example, `TransitionMatrix`
+resolves to `term-transition`, while `Habit` remains unresolved. Neither
+outcome determines the axis order or probabilities in the gauge model.
+[GNN factored contract](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/835fd81ef1c17fb49f8122f75ae6f5ec321c2026/src/gnn/export/geo_infer_factored_contract.md) · [Ontology role registry](https://github.com/ActiveInferenceInstitute/Active_Inference_Ontology/blob/8c016850d6e97970bea5d31a1d00d21698a15423/GNN/qualified-roles.json)
 
 FEP_Formal's notation map links posterior reconstruction (017), the
 epistemic–pragmatic balance (021), and forward filtering (157) to GEO-INFER
@@ -222,7 +227,11 @@ assumptions. For example, row 021 uses extended nonnegative reals under a
 cost premise, while the replay's real query scores can be negative. Row
 157 links a forward-filter theorem to the general Markov decision process
 implementation. The study uses its own finite conditioning step. The
-notation links supply no proof of the replay or its predictive performance.
+[published FEP catalog](https://github.com/ActiveInferenceInstitute/fep_formal/blob/11137e715795814c9db833af46a1a301457a52ea/config/theorem_maturity.yaml)
+lists the symbols in rows 017 and 021 as primary theorems and the symbol
+in row 157 as a supporting theorem. The source check pairs each symbol
+with its topic and locates the Python declaration. It supplies no proof
+of the replay or its predictive performance.
 [FEP_Formal notation map](https://github.com/ActiveInferenceInstitute/fep_formal/blob/f01baca56e3600692fd3753ffe0b43dea3f38b45/specs/geo-infer-notation-bridge/data/notation-map.yaml)
 
 ## Claim Discipline

@@ -18,24 +18,72 @@ from geo_infer_test.companion_releases import (
 )
 
 NOTATION = "specs/geo-infer-notation-bridge/data/notation-map.yaml"
+MATURITY = "config/theorem_maturity.yaml"
 CASCADIA = "GEO-INFER-ACT/examples/cascadia/data/smith_river_homing.gnn.md"
 RENDERER = "GEO-INFER-ACT/src/geo_infer_act/core/gnn_spec.py"
 ONTOLOGY = "ActiveInferenceInstitute/Active_Inference_Ontology"
 
 
-def _anchor_rows(geo: Path, data: bytes) -> list[dict]:
-    """Resolve the published map against declarations without importing GEO."""
+def _yaml_document(data: bytes, version: int, name: str) -> dict:
+    """Reject ambiguous mappings without changing PyYAML's global loader."""
     import yaml
 
-    document = yaml.safe_load(data)
+    class UniqueLoader(yaml.SafeLoader):
+        def construct_mapping(self, node, deep=False):
+            mapping = super().construct_mapping(node, deep=deep)
+            _require(len(mapping) == len(node.value), f"duplicate YAML key in {name}")
+            return mapping
+
+    document = yaml.load(data, Loader=UniqueLoader)
     _require(
-        isinstance(document, dict) and document.get("schema_version") == 1,
-        "unsupported notation map",
+        isinstance(document, dict)
+        and type(document.get("schema_version")) is int
+        and document["schema_version"] == version,
+        f"unsupported {name}",
     )
+    return document
+
+
+def _theorems(data: bytes) -> dict[tuple[str, str], dict]:
+    """Index the reviewed symbols by topic, keeping the author's classification."""
+    topics = _yaml_document(data, 2, "theorem maturity catalog").get("topics")
+    _require(isinstance(topics, list) and bool(topics), "empty maturity catalog")
+    seen = set()
+    index = {}
+    for row in topics:
+        topic = row["id"]
+        _require(topic not in seen, f"duplicate catalog topic {topic}")
+        seen.add(topic)
+        disposition = row["disposition"]
+        _require(
+            disposition in ("formalized", "conditional_proxy", "structural_proxy"),
+            f"{topic}: unknown disposition {disposition}",
+        )
+        for role, symbols in (
+            ("primary", [row["primary_theorem"]]),
+            ("supporting", row["supporting_theorems"]),
+            ("boundary", row["boundary_theorems"]),
+        ):
+            _require(isinstance(symbols, list), f"{topic}: invalid {role} list")
+            for symbol in symbols:
+                _require(
+                    isinstance(symbol, str) and bool(symbol.strip()),
+                    f"{topic}: invalid symbol",
+                )
+                key = (topic, symbol)
+                _require(key not in index, f"{topic}: ambiguous theorem {symbol}")
+                index[key] = {"role": role, "disposition": disposition}
+    return index
+
+
+def _anchor_rows(geo: Path, data: bytes, maturity: bytes) -> list[dict]:
+    """Resolve published notation against FEP's catalog and GEO's tracked AST."""
+    catalog = _theorems(maturity)
+    document = _yaml_document(data, 1, "notation map")
     entries = document.get("entries")
     _require(isinstance(entries, list) and bool(entries), "empty notation map")
     rows = []
-    declarations = {}
+    declarations: dict[str, dict[str, list[int]]] = {}
     seen = set()
     for entry in entries:
         formal = entry["fep_lean"]
@@ -56,23 +104,26 @@ def _anchor_rows(geo: Path, data: bytes) -> list[dict]:
             ),
             f"invalid source anchor {anchor}",
         )
+        _require((topic, theorem) in catalog, f"{topic}: unlisted theorem {theorem}")
         path, name = anchor.split("::")
         if path not in declarations:
             source = ast.parse(_tracked_bytes(geo, path), filename=path)
-            declarations[path] = {
-                node.name: node.lineno
-                for node in source.body
+            declarations[path] = {}
+            for node in source.body:
                 if isinstance(
                     node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
-                )
-            }
-        _require(name in declarations[path], f"{topic}: missing declaration {anchor}")
+                ):
+                    declarations[path].setdefault(node.name, []).append(node.lineno)
+        lines = declarations[path].get(name, [])
+        _require(bool(lines), f"{topic}: missing declaration {anchor}")
+        _require(len(lines) == 1, f"{topic}: ambiguous declaration {anchor}")
         rows.append(
             {
                 "topic": topic,
                 "theorem": theorem,
                 "anchor": anchor,
-                "line": declarations[path][name],
+                "line": lines[0],
+                **catalog[topic, theorem],
             }
         )
     return rows
@@ -85,15 +136,19 @@ def _notation(geo: Path, fep: Path, revision: str) -> dict:
         "FEP checkout differs from published companion",
     )
     data = _tracked_bytes(fep, NOTATION)
+    # The complete v2 review catalog is about 188 KiB. Keep the lower
+    # default bound for the notation map, Python files and release pins.
+    maturity = _tracked_bytes(fep, MATURITY, max_bytes=256 * 1024)
     return {
         "map_sha256": hashlib.sha256(data).hexdigest(),
-        "anchors": _anchor_rows(geo, data),
+        "maturity_sha256": hashlib.sha256(maturity).hexdigest(),
+        "anchors": _anchor_rows(geo, data, maturity),
         "native_proof_checked": False,
     }
 
 
 def _annotation_rows(
-    expected: dict, annotations: list, result: dict, terms: dict
+    expected: dict, annotations: list, result: dict, bridge: dict
 ) -> dict:
     """A known unresolved label is valid. An absent or fabricated ID is not."""
     _require(
@@ -107,26 +162,49 @@ def _annotation_rows(
         not result["invalid_annotations"] and set(matches) == set(expected),
         "GNN refused an ACT annotation",
     )
+    counts = dict.fromkeys(
+        ("resolved", "unresolved", "not_declared", "bridge_unavailable"), 0
+    )
     rows = {}
     for key, label in expected.items():
         match = matches[key]
-        status, identifier = match["ontology_status"], match["ontology_id"]
-        _require(match["value"] == label, f"annotation mismatch for {key}")
+        _require(
+            match["key"] == key and match["value"] == label,
+            f"annotation mismatch for {key}",
+        )
+        declared = bridge["declared"].get(label)
+        _require(declared is not None, f"{label}: absent from pinned declarations")
+        status, identifier, term = (
+            declared["status"],
+            declared["id"],
+            declared["ontologyTerm"],
+        )
+        _require(
+            (match["ontology_status"], match["ontology_id"], match["ontology_term"])
+            == (status, identifier, term),
+            f"{label}: resolver disagrees with pinned declaration",
+        )
         if status == "resolved":
-            term = terms.get(match["ontology_term"])
+            canonical = bridge["terms"].get(term)
             _require(
                 isinstance(identifier, str)
                 and identifier.startswith("term-")
-                and term is not None
-                and term["id"] == identifier,
+                and canonical is not None
+                and canonical["id"] == identifier,
                 f"{label}: identifier absent from the pinned vocabulary",
             )
         else:
             _require(
-                status == "unresolved" and identifier is None,
+                status == "unresolved" and identifier is None and term is None,
                 f"{label}: expected a declared label without an identifier",
             )
-        rows[key] = {"label": label, "status": status, "id": identifier}
+        counts[status] += 1
+        rows[key] = {"label": label, "status": status, "id": identifier, "term": term}
+    reported = result.get("ontology_identifier_counts")
+    _require(
+        reported == counts and all(type(value) is int for value in reported.values()),
+        "GNN identifier counts disagree with annotations",
+    )
     return rows
 
 
@@ -157,10 +235,9 @@ def _ontology(geo: Path, gnn: Path, revision: str) -> dict:
     ]
     data = _tracked_bytes(geo, CASCADIA)
     annotations = ontology.parse_gnn_ontology_section(data.decode())["annotations"]
-    result = ontology.validate_annotations(annotations)
-    rows = _annotation_rows(
-        defaults, annotations, result, ontology.load_ontology_bridge()["terms"]
-    )
+    bridge = ontology.load_ontology_bridge()
+    result = ontology.validate_annotations(annotations, ontology_bridge=bridge)
+    rows = _annotation_rows(defaults, annotations, result, bridge)
     return {
         "model_sha256": hashlib.sha256(data).hexdigest(),
         "ontology": verified["pin"],
