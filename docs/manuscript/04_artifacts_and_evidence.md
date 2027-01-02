@@ -213,6 +213,27 @@ the influence of Redwood Creek on the score. A station outage would
 also change what the observer could learn.
 [Study guide, daily inputs and sensitivity analysis](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/fd4cab561a14078c629b97e42b8a7ea945996a53/GEO-INFER-INTRA/docs/examples/gauge_replay.md)
 
+We then simulated the loss of replies from one gauge for one calendar
+month at a time. The discharge measurements are historical. The failures
+are hypothetical. Each policy attempted one query per day without advance
+notice of a failure or a second attempt. On a missed query the filter
+kept the predicted distribution. All 1,098 station-days still contributed
+to the annual Brier score, including the unavailable gauge's outcomes.
+
+For Chetco in April 2024, the active policy missed 28 replies. Its score
+rose from 0.04881 to 0.05564. Rotation missed ten replies and its score
+rose from 0.04491 to 0.04741. The active policy maximizes information
+gain assuming delivery. It can select an unavailable gauge repeatedly
+because it does not estimate the probability of receiving a reply.
+
+Across three stations and twelve months, rotation retained the lower
+annual score in all 36 paired scenarios. Active querying never selected
+the unavailable station in nine scenarios. Its largest increase in error
+was 0.01138 when Chetco was unavailable in March. Every comparison reuses
+the same held-out year. These scenarios illustrate sensitivity to the
+delivery assumption within that record.
+[Reproduce the simulated gauge outages](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/3ee2e10f7fba078b8882c854c1c73de641ec10b2/GEO-INFER-INTRA/docs/examples/gauge_replay.md#simulate-a-gauge-outage)
+
 The pinned GNN exporter independently checks the retained model artifact.
 This checks the preserved dimensions, axis order, and numerical tables
 across the export boundary. The ontology vocabulary adds a manual reading of
