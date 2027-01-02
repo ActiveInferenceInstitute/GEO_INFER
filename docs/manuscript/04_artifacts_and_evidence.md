@@ -45,13 +45,13 @@ command-level outcomes are published per group in
 The verification record in `output/data/research_verification.json` is the
 manuscript's only source of executed-command evidence. It is a schema-versioned
 object holding whether full validation was requested and one result entry per
-command group that ran, each carrying the group name, the exact command line,
+command group that ran, each carrying the group name, the command recipe,
 a `passed` / `failed` / `timeout` status, the process return code, the elapsed
 duration in seconds, and a tail of captured output. Newly executed groups
 also carry a repository-relative `receipt` reference into
 `.geo-infer-test-results/runs/`. Shared execution retains each attempt's
-command, complete captured output, and artifact hashes in its own directory;
-failed attempts survive subsequent executions. The bounded output tails and
+expanded argument list, captured output and artifact hashes in its own directory.
+Failed attempts survive subsequent executions. The bounded output tails and
 table rows summarize those receipts. Older stored records may have no receipt
 reference. Execution uses monotonic deadlines and process-tree cleanup.
 Ordinary failures and timeouts are recorded without assertion retries, and
@@ -91,31 +91,22 @@ The record reports `{{VERIFICATION_STATUS}}`:
 failed, and `{{VERIFICATION_UNRUN_COUNT}}` of the
 `{{VERIFICATION_DEFINED_COUNT}}` groups its tier defines produced no recorded
 outcome.
-The unrun count is derived from the record and the command definitions
-together, so a group that is defined and skipped is counted as skipped rather
-than silently disappearing from the denominator. A build invoked with
-`--publication` writes the artifacts it measured and then exits non-zero
-rather than certify a record that is empty or that contains a failed group, so
-the measurement survives on disk while the build does not pass; a build
-invoked without it publishes whatever the record holds, including failures.
+A publication build runs every selected group afresh. Before replacing the
+bundle, it checks that each group passed and that each local receipt matches
+the command, working directory and clean Git revision. It also verifies the
+captured logs against their recorded hashes. Missing groups, failed commands
+or inconsistent receipts stop publication. The runner retains the individual
+attempts for diagnosis. A preview can report failures and unrun groups.
 
 {{VERIFICATION_TABLE}}
 
 : Per-group verification record for this build, measured at the
 `{{VERIFICATION_RECORD_TIER}}` tier against commit
 `{{VERIFICATION_RECORD_COMMIT}}` at source hash
-`{{VERIFICATION_RECORD_SOURCE_HASH}}`. Every command group that tier defines
-has one row: `Exit` is the process return code, `Seconds` the wall duration
-observed, and `Status` is `passed`, `failed`, `timeout`, or `not run` — a group
-that did not run is printed, never
-omitted. Read the table as the command-level evidence behind
-`{{VERIFICATION_STATUS}}`: a failed group is published with its return code
-instead of being summarised away. {#tbl:verification_record}
+`{{VERIFICATION_RECORD_SOURCE_HASH}}`. Exit gives the process return code and Seconds
+gives elapsed wall time. Match the group name to `results[].name` in the
+verification record for the command recipe and its receipt. {#tbl:verification_record}
 
-[@tbl:verification_record] is the command-level evidence behind the summary
-above. A failed group is published with its return code instead of being
-summarised away, which is what makes `passed`, `failed`, and `not run` three
-distinct published states rather than two.
 The same discipline now runs one level deeper, inside the harnesses that
 produce the recorded command groups. A coverage-floor measurement whose suite
 fails mid-measurement records the failing testcases named in its JUnit
@@ -129,20 +120,11 @@ whether or not the flag is passed. The verdict a human reads and the summary
 a tool parses therefore publish the same failure evidence, and a one-line
 summary can no longer be the place where the failing tests disappear.
 
-The commands are minutes long and a render hydrates on a bounded timeout, so
-the record is stamped with the source hash, commit, and tier it describes and
-is reused whenever it still names them. Reuse is the default at every tier,
-including a build that was not asked to verify: a stored record that still
-describes this tree is this build's evidence, and overwriting it with an empty
-one would delete a measured result and republish `not run` in its place. A
-record that names a different tree is not this build's measurement, but it is
-not discarded either: a build that ran no command carries it forward with its
-own stamps and publishes the provenance gap, because a stated gap is worth
-more than a deleted measurement. Only an absent, unreadable, or command-free
-record can be replaced by an empty one. `--rerun-verification` declines the
-shortcut, so a build that was asked to verify runs the commands again rather
-than reusing a matching record; on its own it asks for no measurement, and it
-never licenses deleting a record it does not replace.
+A preview can reuse a record with a matching source hash, commit and tier.
+When a preview runs no commands, it retains earlier measurements with their
+original stamps. It flags records measured on a different tree or pointing
+outside the checkout. To refresh a preview, use `--verify` with
+`--rerun-verification`. Publication always requests a fresh measurement.
 
 ## Generated Figures
 

@@ -375,3 +375,100 @@ def test_cli_preflight_has_no_hydration_side_effects(
         list((repo_root / "docs/manuscript/sections").glob("*.md"))
     )
     assert result["sections"] == len(renderer["SECTION_ORDER"])
+
+
+@pytest.mark.parametrize(
+    "lane", ["clean-stale", "clean-current", "dirty-preview", "local"]
+)
+def test_render_preflights_template_config_before_hydration(
+    lane, repo_root, git_repo, git_environment, generator, monkeypatch, capsys
+):
+    from geo_infer_test import manuscript_rendering
+
+    renderer = runpy.run_path(str(repo_root / "scripts/render_manuscript_pdf.py"))
+    main = renderer["main"]
+    monkeypatch.setitem(main.__globals__, "REPO_ROOT", git_repo)
+    monkeypatch.setitem(main.__globals__, "_require_tools", lambda _tools: None)
+    monkeypatch.setitem(main.__globals__, "_module_catalog_sections", lambda: "")
+    template_revision = "a" * 40
+    monkeypatch.setattr(
+        manuscript_rendering,
+        "template_source_identity",
+        lambda _root, *, expected_revision: {"revision": expected_revision},
+    )
+    monkeypatch.setattr(manuscript_rendering, "_probe_renderer", lambda *_: {})
+
+    manuscript = git_repo / "docs/manuscript"
+    manuscript.mkdir(parents=True)
+    config = manuscript / "config.yaml"
+    for name in (*renderer["SECTION_ORDER"], *renderer["RESOLVED_SUPPORT_FILES"]):
+        (manuscript / name).write_text("", encoding="utf-8")
+    config.write_text(
+        'paper:\n  version: "0.0.0"\n  date: "1970-01-01"\n'
+        'publication:\n  year: "1970"\nmetadata:\n  license: "unset"\n',
+        encoding="utf-8",
+    )
+    (git_repo / "pyproject.toml").write_text(
+        '[project]\nname = "fixture"\nversion = "1.2.3"\nlicense = "MIT"\n',
+        encoding="utf-8",
+    )
+
+    def commit_fixture(*args):
+        for command in (("add", "--", *args), ("commit", "-qm", "fixture")):
+            subprocess.run(
+                ["git", *command], cwd=git_repo, env=git_environment, check=True
+            )
+
+    commit_fixture("docs/manuscript", "pyproject.toml")
+    if lane == "clean-current":
+        generator.refresh_config_metadata(
+            git_repo, generator.config_metadata_values(git_repo)
+        )
+        commit_fixture("docs/manuscript/config.yaml")
+    elif lane == "dirty-preview":
+        (git_repo / "seed.txt").write_text("local preview\n", encoding="utf-8")
+
+    calls = []
+
+    class StopAfterHydration(Exception):
+        pass
+
+    def stop_at_hydration(command, *, cwd):
+        calls.append((command, cwd))
+        raise StopAfterHydration
+
+    monkeypatch.setitem(main.__globals__, "_run", stop_at_hydration)
+    initial = config.read_bytes()
+    options = []
+    if lane != "local":
+        options = [
+            "--template-root",
+            str(git_repo),
+            "--template-revision",
+            template_revision,
+        ]
+    if lane == "dirty-preview":
+        options.append("--allow-dirty-template-render")
+
+    if lane == "clean-stale":
+        with pytest.raises(
+            renderer["RenderError"], match="stale manuscript config"
+        ) as error:
+            main(options)
+        assert "paper.date" in str(error.value)
+        assert "--refresh-config" in str(error.value)
+        assert "commit docs/manuscript/config.yaml" in str(error.value)
+        assert calls == []
+    else:
+        assert main([*options, "--preflight"]) == 0
+        assert json.loads(capsys.readouterr().out)["lane"] == (
+            "local" if lane == "local" else "template"
+        )
+        assert calls == []
+        with pytest.raises(StopAfterHydration):
+            main(options)
+        [(command, cwd)] = calls
+        assert cwd == git_repo
+        assert ("--allow-dirty" in command) == (lane != "clean-current")
+    assert config.read_bytes() == initial
+    assert not (git_repo / "output").exists()

@@ -8,15 +8,24 @@ separately from repository file counts. Generated files belong under ignored
 
 ## Build and check a clean publication
 
-Commit source changes first. Refresh the four generator-owned metadata fields
-and commit only `docs/manuscript/config.yaml` before measuring the clean checkout:
+At the GEO_INFER root, define the
+[platform-aware `geo_paper` helper](../../../docs/guides/research-workflow.md#set-up-the-python-command).
+Use it for the full sweep so Linux child processes inherit the native I/O
+profile. Commit source changes first. Refresh and review the four
+generator-owned metadata fields and commit only `docs/manuscript/config.yaml`
+if it changed.
 
 ```bash
-uv run --frozen python docs/manuscript/generate_research_artifacts.py --refresh-config
-git add docs/manuscript/config.yaml
-git commit -m "Refresh manuscript source metadata"
-uv run --frozen python docs/manuscript/generate_research_artifacts.py --full-validation --publication
-uv run --frozen python docs/manuscript/generate_research_artifacts.py --check
+geo_paper docs/manuscript/generate_research_artifacts.py --refresh-config
+git diff -- docs/manuscript/config.yaml
+```
+
+From the clean revision, run and verify a fresh publication measurement.
+
+```bash
+geo_paper docs/manuscript/generate_research_artifacts.py \
+  --full-validation --publication --rerun-verification
+geo_paper docs/manuscript/generate_research_artifacts.py --check
 ```
 
 The explicit metadata commit reaches a fixed point because the manuscript's
@@ -25,7 +34,23 @@ a new refresh. `--allow-dirty` is a development rendering option; it cannot be
 combined with `--publication`. A carried verification record keeps its original
 source identity, tier, and measured-elsewhere status.
 
-`--check` writes nothing. It compares the current source fingerprint, tracked
+## Verify a shared environment
+
+A shared editable install can point to a different GEO_INFER checkout. Run the
+scripts from the checkout you intend to measure in a fresh process. The CLI
+loads that checkout's test runner first. If you see a runner mismatch, check
+the active environment and restart any long-lived Python session.
+
+Open `output/data/research_verification.json` and follow each `results[].receipt`
+relative to the repository root. A path like `../other/attempt.json` belongs
+outside this checkout. Keep that record for diagnosis and use `--verify
+--rerun-verification` to measure again. Older preview records may omit these
+paths. Publication always reruns the selected groups and checks each attempt's
+command, working directory, clean Git revision, outcome and capture status.
+The full publication procedure above selects all eleven groups.
+
+`--check` writes nothing. It compares the current Git commit when available,
+source fingerprint, tracked
 config metadata, and verification summary, then verifies every delivered figure,
 data table, resolved manuscript file, and supporting evidence file against its
 recorded SHA-256. Missing files, changed bytes, duplicate figure identifiers,

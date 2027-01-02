@@ -1373,7 +1373,7 @@ def _draw_graphical_abstract(
     for bullet in (
         "Counts are cross-checked to partition their totals before publication",
         "Figures and captions ship with SHA-256 provenance in the registry",
-        "A publication build refuses an empty or failing record",
+        "Publication requires fresh passing receipts for every selected group",
     ):
         wrapped = _wrap(bullet, 44)
         ax.text(
@@ -1977,6 +1977,29 @@ def _load_stored_verification(root: Path) -> VerificationRecord | None:
     )
 
 
+def _local_receipt_paths(root: Path, record: VerificationRecord) -> bool:
+    """Reject escaped attempt references without opening the referenced files.
+
+    Older records omit the field. A portable preview can also lack local
+    attempt files, so require containment here and full receipts at publication.
+    """
+    root = root.resolve()
+    for result in record.results:
+        if result.receipt is None:
+            continue
+        if not isinstance(result.receipt, str) or not result.receipt:
+            return False
+        relative = Path(result.receipt)
+        if relative.is_absolute() or ".." in relative.parts:
+            return False
+        try:
+            if not (root / relative).resolve().is_relative_to(root):
+                return False
+        except (OSError, RuntimeError, ValueError):
+            return False
+    return True
+
+
 def load_matching_verification(
     root: Path, inventory: RepositoryInventory, *, full_validation: bool
 ) -> tuple[VerificationResult, ...] | None:
@@ -1990,6 +2013,8 @@ def load_matching_verification(
     """
     stored = _load_stored_verification(root)
     if stored is None:
+        return None
+    if not _local_receipt_paths(root, stored):
         return None
     if stored.source_hash != inventory.source_hash:
         return None
@@ -2112,6 +2137,7 @@ def resolve_verification(
     if (
         reuse_verification
         and stored is not None
+        and _local_receipt_paths(root, stored)
         and (
             stored.source_hash == inventory.source_hash
             and stored.source_commit == inventory.commit
@@ -2236,7 +2262,22 @@ def run_verification(
     admission; the remaining groups are reported as not run. Importing the
     generator does not initialize execution.
     """
-    from geo_infer_test.execution import run_command
+    from geo_infer_test import execution
+
+    # A shared environment may already have imported another editable checkout.
+    # cwd alone does not control the runner's Git metadata or child import paths.
+    root = root.resolve()
+    engine = root / "GEO-INFER-TEST/src/geo_infer_test/execution.py"
+    if engine.is_file() and (
+        Path(execution.__file__).resolve() != engine.resolve()
+        or execution.PROJECT_ROOT.resolve() != root
+        or not execution.RESULTS_DIR.resolve().is_relative_to(root)
+    ):
+        raise RuntimeError(
+            "verification engine belongs to another checkout or stores results "
+            "outside this tree. Run this checkout's generator in a fresh Python "
+            "process with --verify --rerun-verification."
+        )
 
     commands = (
         *VERIFICATION_COMMANDS,
@@ -2263,7 +2304,7 @@ def run_verification(
             if name in FULL_VALIDATION_GROUPS
             else VERIFICATION_TIMEOUT_SECONDS
         )
-        completed = run_command(argv, name, timeout, cwd=root)
+        completed = execution.run_command(argv, name, timeout, cwd=root)
         combined = f"{completed.stdout}\n{completed.stderr}".strip()
         results.append(
             VerificationResult(
@@ -2323,30 +2364,18 @@ def _verification_table(
     # without breaking mid-word, and single-word headers keep the header from
     # wrapping and stealing rows from the body.
     rows = [
-        "| Group | Command | Status | Exit | Seconds |",
-        "| "
-        + " | ".join(("-" * 21, "-" * 33, "-" * 8, "-" * 4 + ":", "-" * 7 + ":"))
-        + " |",
+        "| Group | Status | Exit | Seconds |",
+        "| " + " | ".join(("-" * 32, "-" * 16, "-" * 4 + ":", "-" * 7 + ":")) + " |",
     ]
-    for name, command in commands:
+    # Keep long commands in the record so PDF line breaks cannot split options.
+    groups = [name for name, _ in commands]
+    for name in [*groups, *sorted(set(recorded) - set(groups))]:
         result = recorded.get(name)
         if result is None:
-            rows.append(f"| `{name}` | `{command}` | not run | -- | -- |")
+            rows.append(f"| `{name}` | not run | -- | -- |")
             continue
         rows.append(
-            f"| `{name}` | `{result.command}` | {result.status} | "
-            f"{result.return_code} | {result.duration_seconds} |"
-        )
-    # A result for a group this tier does not define is an incoherent
-    # record: ``build_variables`` refuses it, because counting it as a pass
-    # against this tier's denominator is exactly the "9 of 7" arithmetic.
-    # These rows exist so a caller inspecting the table directly can see what
-    # the refusal is about rather than seeing the group vanish.
-    unrecorded = sorted(set(recorded) - {name for name, _ in commands})
-    for name in unrecorded:
-        result = recorded[name]
-        rows.append(
-            f"| `{name}` | `{result.command}` | {result.status} | "
+            f"| `{name}` | {result.status} | "
             f"{result.return_code} | {result.duration_seconds} |"
         )
     return "\n".join(rows)
@@ -2391,6 +2420,7 @@ def _verification_provenance(
     inventory: RepositoryInventory,
     measured_commit: str,
     measured_hash: str,
+    measured_elsewhere: bool = False,
 ) -> str:
     """State which tree the published verification results were measured on.
 
@@ -2411,6 +2441,12 @@ def _verification_provenance(
     same_tree = (
         measured_commit == inventory.commit and measured_hash == inventory.source_hash
     )
+    if same_tree and measured_elsewhere:
+        return (
+            f"carried forward from commit `{measured_commit}` (source hash "
+            f"`{measured_hash}`) without verified local receipts. Re-run "
+            "verification in this checkout before citing these outcomes"
+        )
     if same_tree:
         return (
             f"measured on this build's own tree, commit `{measured_commit}` "
@@ -2470,6 +2506,7 @@ def build_variables(
         inventory=inventory,
         measured_commit=measured_commit,
         measured_hash=measured_hash,
+        measured_elsewhere=verification.measured_elsewhere,
     )
     distribution = inventory.test_files_by_category
     unnamed = set(distribution) - set(TEST_CATEGORIES)
@@ -2936,16 +2973,11 @@ def generate(
     their working-tree dirtiness is measured again before inventory and hashing.
     Ignored generated outputs are never counted against source provenance.
 
-    A failing verification command is recorded and published, not swallowed
-    and not fatal: ``VERIFICATION_STATUS`` reports ``N passed, M failed`` and
-    ``{{VERIFICATION_TABLE}}`` prints the per-group return codes.  Aborting the
-    build on the first failure made that summary branch unreachable, which is
-    the same defect class as a hardcoded count — the manuscript could only ever
-    say "not run" or "all passed".  ``publication=True`` still refuses.
-
-    ``reuse_verification`` defaults to ``True`` and is honoured at every tier,
-    including a build that was not asked to verify.  The stored record names
-    the source hash, commit, and tier it describes, so when it still describes
+    Previews report failed groups and return codes in the verification table.
+    Publication runs every selected command afresh and checks the receipts
+    before replacing any output. The runner retains failed attempts separately.
+    Other builds default to reusing a matching record at any tier. The record
+    names its source hash, commit, and tier. When it still describes
     this tree it is this build's evidence.  When it describes a different tree
     it is still not discarded: a build with ``verify=False`` cannot write an
     empty record over a populated one at all.  The stored record is carried
@@ -2973,7 +3005,7 @@ def generate(
             ``publication`` is set and the evidence record is empty or
             contains a failed group.  A publication build cannot carry a
             record forward: it is refused unless it verifies, and a build that
-            verifies publishes what it measured.
+            verifies must produce a complete set of passing local receipts.
     """
     if publication and allow_dirty:
         raise ValueError(
@@ -3042,7 +3074,6 @@ def generate(
     output = root / "output"
     data_dir = output / "data"
     figures_dir = output / "figures"
-    _write_json(data_dir / "research_inventory.json", inventory.to_dict())
     # The record is resolved before the figures are drawn so the graphical
     # abstract can carry each command group's recorded outcome; nothing in the
     # record depends on figure bytes, so the order swap is safe.
@@ -3051,9 +3082,28 @@ def generate(
         inventory,
         verify=verify,
         full_validation=full_validation,
-        reuse_verification=reuse_verification,
+        reuse_verification=reuse_verification and not publication,
     )
     verification = record.results
+    # The runner retains failed attempts independently. Reject an invalid
+    # publication before replacing any part of a previously measured bundle.
+    failed_groups = [
+        result.name for result in verification if result.status != "passed"
+    ]
+    if publication and not verification:
+        raise RuntimeError(
+            "refusing to publish an empty evidence record: "
+            f"{len(record.defined_groups)} "
+            "verification command groups are defined and none ran"
+        )
+    if publication and failed_groups:
+        raise RuntimeError(
+            "refusing to publish a build whose verification record contains "
+            "failures: " + ", ".join(failed_groups)
+        )
+    if publication:
+        _validate_publication_receipts(root, record)
+    _write_json(data_dir / "research_inventory.json", inventory.to_dict())
     _write_json(_verification_record_path(root), _verification_payload(record))
     specs = generate_figures(inventory, figures_dir, verification=record)
     write_figure_registry(figures_dir / "figure_registry.json", specs, inventory)
@@ -3077,9 +3127,6 @@ def generate(
         if policy["fail_on_unused"]:
             raise ValueError(message)
         print(f"warning: {message}", file=sys.stderr)
-    failed_groups = [
-        result.name for result in verification if result.status != "passed"
-    ]
     manifest = {
         "schema_version": RESEARCH_SCHEMA,
         "source_commit": inventory.commit,
@@ -3115,18 +3162,77 @@ def generate(
         for path in sorted(artifacts)
     }
     _write_json(data_dir / "research_manifest.json", manifest)
-    if publication and not verification:
-        raise RuntimeError(
-            "refusing to publish an empty evidence record: "
-            f"{len(record.defined_groups)} "
-            "verification command groups are defined and none ran"
-        )
-    if publication and failed_groups:
-        raise RuntimeError(
-            "refusing to publish a build whose verification record contains "
-            "failures: " + ", ".join(failed_groups)
-        )
     return manifest
+
+
+def _validate_publication_receipts(root: Path, record: VerificationRecord) -> None:
+    """Require a complete run bound to the clean checkout being published."""
+    root = root.resolve()
+    if tuple(result.name for result in record.results) != record.defined_groups:
+        raise RuntimeError(
+            "publication requires every selected verification group exactly once"
+        )
+    if not _local_receipt_paths(root, record):
+        raise RuntimeError("publication receipt outside the measured checkout")
+    head = _run_git(root, "rev-parse", "HEAD")
+    if (
+        not record.source_commit
+        or not head.startswith(record.source_commit)
+        or _dirty_file_count(root) != 0
+    ):
+        raise RuntimeError("publication checkout changed during verification")
+    for result in record.results:
+        if not result.receipt:
+            raise RuntimeError(f"missing publication receipt for {result.name}")
+        path = root / result.receipt
+        if (
+            not re.fullmatch(
+                r"\.geo-infer-test-results/runs/[^/]+/attempts/[^/]+/receipt\.json",
+                result.receipt,
+            )
+            or path.resolve() != path
+        ):
+            raise RuntimeError(f"unexpected publication receipt path for {result.name}")
+        try:
+            attempt = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise RuntimeError(
+                f"unreadable publication receipt for {result.name}"
+            ) from exc
+        if (
+            not isinstance(attempt, dict)
+            or result.status != "passed"
+            or result.return_code != 0
+            or attempt.get("command") != _verification_argv(result.command, root)
+            or attempt.get("name") != result.name
+            or attempt.get("revision") != head
+            or attempt.get("cwd") != str(root)
+            or attempt.get("dirty") != ""
+            or attempt.get("custody_complete") is not True
+            or attempt.get("status") != "PASS"
+            or attempt.get("success") is not True
+            or attempt.get("returncode") != 0
+        ):
+            raise RuntimeError(
+                f"publication receipt does not match checkout or outcome for {result.name}"
+            )
+        hashes = attempt.get("artifacts")
+        if (
+            not isinstance(hashes, dict)
+            or not {"stdout.log", "stderr.log"} <= hashes.keys()
+        ):
+            raise RuntimeError(f"missing publication logs for {result.name}")
+        for name, digest in hashes.items():
+            artifact = path.parent / name
+            if (
+                Path(name).name != name
+                or artifact.is_symlink()
+                or not artifact.is_file()
+                or hashlib.sha256(artifact.read_bytes()).hexdigest() != digest
+            ):
+                raise RuntimeError(
+                    f"missing or changed publication artifact for {result.name}: {name}"
+                )
 
 
 def _published_verification_problems(
@@ -3354,6 +3460,15 @@ def check_published_artifacts(root: Path) -> tuple[str, ...]:
         return (f"published variables are unreadable: {exc}",)
     if not isinstance(published, dict):
         return ("published variables must be a JSON object",)
+    current_head = _run_git(root, "rev-parse", "HEAD")
+    recorded = str(published.get("RESEARCH_COMMIT", "")).removesuffix("-dirty")
+    if current_head != "unavailable" and (
+        not re.fullmatch(r"[0-9a-f]{4,64}", recorded)
+        or not current_head.startswith(recorded)
+    ):
+        problems.append(
+            f"RESEARCH_COMMIT is stale: published {recorded!r}, current {current_head!r}"
+        )
     measured = _source_hash(root)
     if published.get("RESEARCH_SOURCE_HASH") != measured:
         problems.append(
@@ -3416,15 +3531,15 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--publication",
         action="store_true",
         help=(
-            "refuse to produce a build whose evidence record is empty; implies "
-            "that verification must have been requested and produced results"
+            "require fresh passing verification and complete local receipts "
+            "for every selected group on the clean revision"
         ),
     )
     parser.add_argument(
         "--check",
         action="store_true",
         help=(
-            "write nothing; exit non-zero when the published source hash, the "
+            "write nothing; exit non-zero when the published commit, source hash, "
             "generator-owned config.yaml metadata, or the published "
             "verification counts no longer match the tree and the stored "
             "evidence record, or any delivered figure/data/manuscript bytes "
@@ -3444,9 +3559,8 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help=(
             "run the verification commands even when the stored record already "
-            "names this source hash, commit, and tier; reuse is the default so "
-            "that a build which measures nothing cannot overwrite a record that "
-            "still describes the tree"
+            "names this source hash, commit, and tier. Publication always reruns "
+            "verification"
         ),
     )
     parser.add_argument(
@@ -3518,4 +3632,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # Prefer the engine next to this script over another editable installation.
+    # Selection must precede the first geo_infer_test import (including census).
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "GEO-INFER-TEST/src"))
     raise SystemExit(main())

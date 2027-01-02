@@ -466,7 +466,7 @@ class TestRunVerification:
         assert results[0].receipt == "attempt/receipt.json"
         assert "cleanup receipt retained" in results[0].output_tail
         table = generator._verification_table(results, full_validation=False)
-        assert "| `must-not-launch` | `true` | not run |" in table
+        assert "| `must-not-launch` | not run |" in table
 
     def test_compilation_expands_only_its_paths_against_execution_root(
         self, generator: ModuleType, tmp_path: Path
@@ -918,3 +918,138 @@ class TestRunVerificationTimeout:
         monkeypatch.setattr(generator, "run_verification", _run)
         with pytest.raises(RuntimeError, match=name):
             generator.generate(generatable_checkout, verify=True, publication=True)
+
+
+def test_foreign_engine_is_rejected_before_launch(generator, tmp_path, monkeypatch):
+    """A shared interpreter must never record another checkout's revision."""
+    local = tmp_path / "GEO-INFER-TEST/src/geo_infer_test/execution.py"
+    local.parent.mkdir(parents=True)
+    local.touch()
+    monkeypatch.setattr(
+        execution,
+        "run_command",
+        lambda *args, **kwargs: pytest.fail("foreign runner started"),
+    )
+    with pytest.raises(RuntimeError, match="another checkout"):
+        generator.run_verification(tmp_path)
+    assert not (tmp_path / ".geo-infer-test-results").exists()
+
+
+def test_escaped_receipt_requires_remeasurement(
+    generator, tmp_path, repo_inventory, monkeypatch
+):
+    """A legacy preview can retain a foreign record without adopting its claims."""
+    name = generator.VERIFICATION_COMMANDS[0][0]
+    result = dataclasses.replace(
+        _result(generator, name, "passed", 0), receipt="../other/receipt.json"
+    )
+    stored = generator.VerificationRecord(
+        (result,), repo_inventory.commit, repo_inventory.source_hash, False
+    )
+    generator._write_json(
+        generator._verification_record_path(tmp_path),
+        generator._verification_payload(stored),
+    )
+    assert (
+        generator.load_matching_verification(
+            tmp_path, repo_inventory, full_validation=False
+        )
+        is None
+    )
+    preview = generator.resolve_verification(
+        tmp_path,
+        repo_inventory,
+        verify=False,
+        full_validation=False,
+        reuse_verification=True,
+    )
+    assert preview.measured_elsewhere and preview.results == stored.results
+    provenance = generator._verification_provenance(
+        preview.results,
+        inventory=repo_inventory,
+        measured_commit=preview.source_commit,
+        measured_hash=preview.source_hash,
+        measured_elsewhere=preview.measured_elsewhere,
+    )
+    assert "without verified local receipts" in provenance
+    fresh = _result(generator, name, "failed", 1)
+    monkeypatch.setattr(generator, "run_verification", lambda root, **kwargs: (fresh,))
+    measured = generator.resolve_verification(
+        tmp_path,
+        repo_inventory,
+        verify=True,
+        full_validation=False,
+        reuse_verification=True,
+    )
+    assert measured.results == (fresh,)
+
+
+def test_publication_remeasures_matching_record_and_rejects_partial_run(
+    generator, generatable_checkout, monkeypatch
+):
+    """A stored success cannot hide an incomplete new publication attempt."""
+    name = generator.VERIFICATION_COMMANDS[0][0]
+    runs = []
+
+    def partial(root, **kwargs):
+        runs.append(root)
+        return (_result(generator, name, "passed", 0),)
+
+    monkeypatch.setattr(generator, "run_verification", partial)
+    generator.generate(generatable_checkout, verify=True)
+    data = generatable_checkout / "output/data"
+    before = {p: p.read_bytes() for p in data.iterdir() if p.is_file()}
+    with pytest.raises(RuntimeError, match="every selected verification group"):
+        generator.generate(generatable_checkout, verify=True, publication=True)
+    assert runs == [generatable_checkout] * 2
+    assert before == {p: p.read_bytes() for p in data.iterdir() if p.is_file()}
+
+
+def test_publication_check_reads_local_attempt_identity(
+    generator, generatable_checkout, monkeypatch
+):
+    root = generatable_checkout
+    head = generator._run_git(root, "rev-parse", "HEAD")
+    monkeypatch.setattr(generator, "VERIFICATION_COMMANDS", (("probe", "true"),))
+    result = dataclasses.replace(
+        _result(generator, "probe", "passed", 0),
+        command="true",
+        receipt=".geo-infer-test-results/runs/run/attempts/probe/receipt.json",
+    )
+    record = generator.VerificationRecord(
+        (result,), head[:8], generator._source_hash(root), False
+    )
+    path = root / result.receipt
+    path.parent.mkdir(parents=True)
+    logs = ("stdout.log", "stderr.log")
+    for log in logs:
+        (path.parent / log).write_bytes(b"")
+    attempt = {
+        "artifacts": {log: hashlib.sha256(b"").hexdigest() for log in logs},
+        "name": "probe",
+        "command": ["true"],
+        "revision": head,
+        "cwd": str(root),
+        "dirty": "",
+        "custody_complete": True,
+        "status": "PASS",
+        "success": True,
+        "returncode": 0,
+    }
+    generator._write_json(path, attempt)
+    generator._validate_publication_receipts(root, record)
+    for field, wrong in [
+        ("revision", "f" * 40),
+        ("cwd", str(root.parent)),
+        ("command", ["false"]),
+        ("custody_complete", False),
+        ("status", "FAIL"),
+        ("dirty", " M file"),
+    ]:
+        generator._write_json(path, {**attempt, field: wrong})
+        with pytest.raises(RuntimeError, match="receipt does not match"):
+            generator._validate_publication_receipts(root, record)
+    generator._write_json(path, attempt)
+    (path.parent / "stdout.log").write_bytes(b"changed")
+    with pytest.raises(RuntimeError, match="changed publication artifact"):
+        generator._validate_publication_receipts(root, record)

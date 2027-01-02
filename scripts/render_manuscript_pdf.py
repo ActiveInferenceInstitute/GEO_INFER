@@ -37,11 +37,11 @@ about 709.61173pt), matching ``metadata.geometry`` in
 previous 430.00462pt x 556.47656pt block and must be re-checked against
 the first render at the new margins.
 
-The generator is invoked with ``--allow-dirty``, matching the documented
-render-shim behavior for non-publication builds: a dirty tree is stamped
-and counted, never silently attributed.  Verification is deliberately not
-requested here — the render reuses or carries forward whatever record the
-tree already holds, and never empties one.
+Local renders and explicit dirty template previews pass ``--allow-dirty``
+to the generator. Clean template renders require current tracked metadata
+before hydration. Verification is deliberately not requested here — the
+render reuses or carries forward whatever record the tree already holds,
+and never empties one.
 """
 
 from __future__ import annotations
@@ -50,6 +50,7 @@ import json
 import hashlib
 import argparse
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -148,9 +149,12 @@ def _run(
     return completed
 
 
-def _hydrate() -> None:
+def _hydrate(*, allow_dirty: bool) -> None:
     """Generate variables, figures, and resolved manuscript copies."""
-    _run([sys.executable, str(GENERATOR), "--allow-dirty"], cwd=REPO_ROOT)
+    command = [sys.executable, str(GENERATOR)]
+    if allow_dirty:
+        command.append("--allow-dirty")
+    _run(command, cwd=REPO_ROOT)
 
 
 def _check_resolved_manuscript() -> None:
@@ -444,17 +448,31 @@ def _preflight(args: argparse.Namespace) -> dict:
             template_source_identity,
         )
 
+        dirty = subprocess.check_output(
+            ["git", "status", "--porcelain"], cwd=REPO_ROOT, text=True
+        )
+        if not args.allow_dirty_template_render:
+            if dirty:
+                raise RenderError(
+                    "GEO-INFER has local changes. Use a clean checkout or --allow-dirty-template-render for a development PDF."
+                )
+            generator = runpy.run_path(str(GENERATOR))
+            stale = generator["refresh_config_metadata"](
+                REPO_ROOT, generator["config_metadata_values"](REPO_ROOT), dry_run=True
+            )
+            if stale:
+                raise RenderError(
+                    "GEO-INFER has stale manuscript config metadata: "
+                    + ", ".join(stale)
+                    + ". Run `uv run --frozen python "
+                    "docs/manuscript/generate_research_artifacts.py --refresh-config` "
+                    "from the GEO-INFER root, commit docs/manuscript/config.yaml, "
+                    "and retry the template render."
+                )
         root = args.template_root.resolve(strict=True)
         identity = template_source_identity(
             root, expected_revision=args.template_revision
         )
-        dirty = subprocess.check_output(
-            ["git", "status", "--porcelain"], cwd=REPO_ROOT, text=True
-        )
-        if dirty and not args.allow_dirty_template_render:
-            raise RenderError(
-                "GEO-INFER has local changes. Use a clean checkout or --allow-dirty-template-render for a development PDF."
-            )
         report.update(
             lane="template",
             template_revision=identity["revision"],
@@ -506,13 +524,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.preflight:
         print(json.dumps(report, indent=2))
         return 0
-    _hydrate()
+    if args.template_root is not None:
+        source_revision = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True
+        ).strip()
+    _hydrate(allow_dirty=args.template_root is None or args.allow_dirty_template_render)
     _check_resolved_manuscript()
     combined = _combine_sections()
     if args.template_root is not None:
-        from geo_infer_test.manuscript_rendering import render_template_pdf
+        from geo_infer_test.manuscript_rendering import (
+            _record_template_inputs,
+            render_template_pdf,
+        )
 
         try:
+            _record_template_inputs(REPO_ROOT, source_revision=source_revision)
             receipt = render_template_pdf(
                 REPO_ROOT,
                 args.template_root,
@@ -548,6 +574,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(REPO_ROOT / "GEO-INFER-TEST/src"))
     try:
         raise SystemExit(main())
     except RenderError as error:

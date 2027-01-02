@@ -11,7 +11,10 @@ import sys
 
 import pytest
 
-from geo_infer_test.manuscript_rendering import render_template_pdf
+from geo_infer_test.manuscript_rendering import (
+    _record_template_inputs,
+    render_template_pdf,
+)
 
 
 def git(root: Path, *arguments: str) -> str:
@@ -68,7 +71,22 @@ def render_inputs(
         path = repo / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-    commit_fixture(repo)
+    source_revision = commit_fixture(repo)
+    manifest_path = "output/data/research_manifest.json"
+    manifest = {
+        "source_commit": source_revision[:8],
+        "artifact_sha256": {
+            name: hashlib.sha256(data).hexdigest()
+            for name, data in inputs.items()
+            if name.startswith(("output/manuscript/", "output/figures/"))
+        },
+    }
+    (repo / manifest_path).parent.mkdir()
+    (repo / manifest_path).write_text(json.dumps(manifest), encoding="utf-8")
+    _record_template_inputs(repo, source_revision=source_revision)
+    inputs[manifest_path] = (repo / manifest_path).read_bytes()
+    binding = "output/pdf/template-inputs.json"
+    inputs[binding] = (repo / binding).read_bytes()
     inputs["uv.lock"] = (repo / "uv.lock").read_bytes()
     return repo, template, inputs
 
@@ -158,6 +176,64 @@ def test_actual_worker_deadline_preserves_captured_output_and_failure(tmp_path):
     assert receipt["process_evidence"]["target_returncode"] is None
     assert receipt["process_evidence"]["cleanup_seconds"] >= 0
     assert "native worker deadline waiting" in (attempt / "render.log").read_text()
+
+
+@pytest.mark.parametrize(
+    ("changed", "message"),
+    [
+        ("revision", "manifest does not describe this checkout"),
+        ("combined", "stale prepared template input binding"),
+        ("binding", "stale prepared template input binding"),
+        ("resolved", "differs from research manifest"),
+    ],
+)
+def test_stale_prepared_bundle_fails_before_creating_an_attempt(
+    tmp_path, changed, message
+):
+    repo, template, _ = render_inputs(tmp_path, "raise RuntimeError('not launched')\n")
+    if changed == "revision":
+        git(
+            repo,
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--allow-empty",
+            "-m",
+            "new revision",
+        )
+    elif changed == "combined":
+        (repo / "output/pdf/_combined_manuscript.md").write_text(
+            "# Unbound replacement\n"
+        )
+    elif changed == "binding":
+        (repo / "output/pdf/template-inputs.json").unlink()
+    else:
+        (repo / "output/manuscript/preamble.md").write_text("# Stale preamble\n")
+
+    with pytest.raises(ValueError, match=message):
+        render_template_pdf(repo, template)
+    assert not (repo / "output/pdf/template-attempts").exists()
+
+
+def test_fresh_dirty_preview_keeps_source_state_in_failed_attempt(tmp_path):
+    repo, template, _ = render_inputs(
+        tmp_path, "raise RuntimeError('preview worker')\n"
+    )
+    (repo / "uv.lock").write_text("# Dirty preview fixture\n")
+    manifest_path = repo / "output/data/research_manifest.json"
+    manifest = json.loads(manifest_path.read_bytes())
+    manifest["source_commit"] += "-dirty"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    _record_template_inputs(repo, source_revision=git(repo, "rev-parse", "HEAD"))
+
+    with pytest.raises(RuntimeError, match="template renderer failed"):
+        render_template_pdf(repo, template, require_clean=False)
+
+    [path] = (repo / "output/pdf/template-attempts").glob("*/receipt.json")
+    receipt = json.loads(path.read_bytes())
+    assert receipt["source_dirty"] == "M uv.lock"
+    assert receipt["require_clean"] is False
+    assert receipt["success"] is False
 
 
 def test_previous_pdf_cannot_satisfy_a_new_attempt(tmp_path):

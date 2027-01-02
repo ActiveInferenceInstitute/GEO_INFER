@@ -10,19 +10,31 @@ at the GEO_INFER repository root. Choose the result you need.
 | Check daily fire weather | [Single-station replay](../../GEO-INFER-FOREST/docs/api_reference.md#daily-fire-weather-at-one-station) | Reproduce a Canadian calibration sequence with prior moisture codes. The Del Norte snapshot proxy uses a different scale. |
 | Preview a change | [Local PDF](#local-pdf) | Pandoc and XeLaTeX lay out the paper. A preview may carry an older or unrun verification record. |
 | Include cover art and contents | [Template PDF](#template-pdf) | The isolated docxology/template interpreter adds the cover, contents and bibliography. |
+| Diagnose a shared environment | [Check runner receipts](../../GEO-INFER-INTRA/docs/integration/research_artifacts.md#verify-a-shared-environment) | Match each attempt to the intended working directory and Git revision. |
 | Support an evidence claim | [Measure a revision](#measure-a-revision) | Compare source revision, fingerprint, verification tier and individual outcomes. |
 
-## Local PDF
+## Set up the Python command
 
-Use Pandoc, pandoc-crossref and XeLaTeX on PATH. The following shell helper
-uses the [Linux native library profile](../../GEO-INFER-TEST/docs/native_io_profiles.md).
-On other platforms run the same Python commands in your configured workspace
-without the Linux wrapper.
+Define this Bash helper at the GEO_INFER root. It uses the configured frozen
+workspace and applies the [native library startup profile](../../GEO-INFER-TEST/docs/native_io_profiles.md)
+on Linux. Keep this shell open when following the render and verification
+procedures.
 
 ```bash
 geo_paper() {
-  uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- python "$@"
+  if [ "$(uname -s)" = Linux ]; then
+    uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- python "$@"
+  else
+    uv run --frozen --no-sync python "$@"
+  fi
 }
+```
+
+## Local PDF
+
+Use Pandoc, pandoc-crossref and XeLaTeX on PATH.
+
+```bash
 geo_paper scripts/render_manuscript_pdf.py --preflight
 geo_paper scripts/render_manuscript_pdf.py
 ```
@@ -35,9 +47,12 @@ Both commands target the same convenient PDF path.
 
 ## Template PDF
 
+For a clean template render, commit the GEO_INFER source and refresh the
+[manuscript metadata](#refresh-source-metadata) first. For publication, also
+run the [full verification procedure](../../GEO-INFER-INTRA/docs/integration/research_artifacts.md#build-and-check-a-clean-publication).
 The [template setup](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#select-a-clean-template-checkout)
-uses a separate checkout and environment. With the variables from that guide
-and the helper above, run the following from the GEO_INFER root.
+uses a separate checkout and environment. With those variables and the
+[helper](#set-up-the-python-command), run the following from the GEO_INFER root.
 
 ```bash
 geo_template_pdf() {
@@ -51,7 +66,9 @@ geo_template_pdf
 ```
 
 Preflight checks the source list, module catalog, executable paths, checkout
-and template imports before generating figures. It does not compile TeX.
+and template imports before generating figures. Clean template preflight rejects
+stale manuscript metadata before writing files. Refresh, review and commit
+the config before rendering.
 Use `--allow-dirty-template-render` on both calls for an explicitly labeled
 development preview. The template checkout must always be clean.
 
@@ -61,19 +78,21 @@ A later build can replace the convenient copy under `output/pdf/`.
 Read the [output checks](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#cover-and-output-checks)
 before distributing a PDF.
 
+## Refresh source metadata
+
+Edit [authored sections](../manuscript/SYNTAX.md) and the bibliography.
+Commit the source. At the repository root, review the generator's metadata
+change and commit just the refreshed config if it changed.
+
+```bash
+geo_paper docs/manuscript/generate_research_artifacts.py --refresh-config
+git diff -- docs/manuscript/config.yaml
+```
+
 ## Measure a revision
 
-1. Edit [authored sections](../manuscript/SYNTAX.md) and the bibliography.
-   Commit the source. Run the following from the repository root, review
-   the generator's metadata change and commit just the refreshed config
-   if it changed.
-
-   ```bash
-   geo_paper docs/manuscript/generate_research_artifacts.py --refresh-config
-   git diff -- docs/manuscript/config.yaml
-   ```
-
-2. From the clean revision, run the default verification groups and check
+1. After [refreshing the metadata](#refresh-source-metadata), run the default
+   verification groups from the clean revision and check
    the resolved manuscript, registry and artifacts.
 
    ```bash
@@ -85,7 +104,7 @@ before distributing a PDF.
    It also runs the unit, integration, performance and H3 groups. Preserve
    the original receipts, including any failures or unrun groups.
 
-3. Render from that checkout. Check the resulting PDF immediately, before
+2. Render from that checkout. Check the resulting PDF immediately, before
    switching renderers. Poppler supplies pdfinfo, pdftotext and pdfimages.
 
    ```bash
@@ -101,5 +120,6 @@ before distributing a PDF.
 | Unknown or unused citation | Compare the citation key with [references.bib](../manuscript/references.bib). Also check the module chapters. |
 | Stale metadata | Refresh after committing the source, then measure the clean revision again. |
 | Template import or revision failure | Verify the two checkouts separately and use the absolute path to the template environment's Python. |
+| Template receipt used a shared environment | Compare interpreter paths and environment directories. Follow the [receipt diagnosis](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#diagnose-a-shared-environment) and keep the earlier attempt with its original files. |
 | PDF exists after an error | Inspect the current attempt's receipt and log. A previous PDF can remain at the shared path. |
 | Numbers differ across runs | Compare `source_commit`, `source_hash` and verification provenance in `output/data/research_manifest.json`. |

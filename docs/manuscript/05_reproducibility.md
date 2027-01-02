@@ -3,34 +3,36 @@
 ## Local Generation
 
 After committing authored source changes, refresh the generator-owned metadata
-explicitly:
+from the repository root. On Linux the native I/O profile selects the
+geospatial runtime used for verification.
 
 ```bash
-uv run python docs/manuscript/generate_research_artifacts.py --refresh-config
+geo_paper() {
+    if [ "$(uname -s)" = Linux ]; then
+        uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- python "$@"
+    else
+        uv run --frozen --no-sync python "$@"
+    fi
+}
+geo_paper docs/manuscript/generate_research_artifacts.py --refresh-config
 ```
 
-Review and commit the resulting `docs/manuscript/config.yaml` change as a separate
-config-only commit. Then generate the inventory, figures, captions, variables,
-verification record, and resolved manuscript copies from the clean checkout:
+Review and commit any change to `docs/manuscript/config.yaml` separately.
+In the same shell, run the following from the clean checkout.
 
 ```bash
-uv run python docs/manuscript/generate_research_artifacts.py
-uv run python docs/manuscript/generate_research_artifacts.py --verify
-uv run python docs/manuscript/generate_research_artifacts.py --full-validation
-uv run python docs/manuscript/generate_research_artifacts.py \
+geo_paper docs/manuscript/generate_research_artifacts.py \
     --full-validation --publication
-uv run python docs/manuscript/generate_research_artifacts.py --check
+geo_paper docs/manuscript/generate_research_artifacts.py --check
 ```
 
-The first command performs the source inventory and artifact generation. The
-second records strict repository and research-model checks. The third adds the
-full unit, integration, performance, and H3 suites. Generation requires a clean
-working tree and current tracked metadata before it writes outputs. An ordinary
-development build may opt into `--allow-dirty`, which can refresh metadata and
-records the actual working-tree state. Publication explicitly rejects
-`--allow-dirty`; it cannot certify uncommitted source. Publication also requires
-verification mode and refuses an empty or failing evidence record. A failed
-verification result remains available for diagnosis rather than being erased.
+Full validation adds the unit, integration, performance and H3 suites to
+the default checks. Publication requires a fresh passing receipt for every
+selected group. If a group fails, its attempt remains available for diagnosis
+and the previous bundle remains in place. For a shorter measurement use
+`--verify --rerun-verification` on a checkout without a prior full record.
+A development preview can use `--allow-dirty` to refresh metadata and record
+the working-tree state. Publication rejects that option.
 
 The final `--check` command writes nothing. It checks the published evidence
 against the measured checkout and validates the registered artifact closure,
