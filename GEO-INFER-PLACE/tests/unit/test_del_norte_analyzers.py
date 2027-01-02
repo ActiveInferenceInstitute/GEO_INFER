@@ -12,7 +12,9 @@ All tests use the real classes with real ``DelNorteDataIntegrator`` instances
 and assert that missing provider data is reported instead of fabricated.
 """
 
+import json
 import os
+from pathlib import Path
 import shutil
 import tempfile
 import unittest
@@ -33,6 +35,12 @@ _CONFIG_PATH = os.path.normpath(
         "config",
         "analysis_config.yaml",
     )
+)
+
+
+_COASTAL_ARCHIVE = (
+    Path(_CONFIG_PATH).parents[1]
+    / "del_norte_dashboard/coastal_resilience_analysis_20260125_162113.json"
 )
 
 
@@ -59,6 +67,9 @@ class TestCoastalResilienceAnalyzer(unittest.TestCase):
             from geo_infer_place.utils.integration import DelNorteDataIntegrator
 
             cls.config = _load_config()
+            cls.config["analyses"]["coastal_resilience"]["data_sources"] = {
+                "tide_gauges": str(_COASTAL_ARCHIVE)
+            }
             cls.tmpdir = tempfile.mkdtemp(prefix="test_coastal_")
             cls.integrator = DelNorteDataIntegrator()
             cls.analyzer = CoastalResilienceAnalyzer(
@@ -126,6 +137,157 @@ class TestCoastalResilienceAnalyzer(unittest.TestCase):
         json_files = [f for f in os.listdir(self.tmpdir) if f.endswith(".json")]
         self.assertEqual(results["status"], "error")
         self.assertEqual(json_files, [])
+
+
+def _coastal_run(tmp_path, **sources):
+    from geo_infer_place.locations.del_norte_county import CoastalResilienceAnalyzer
+    from geo_infer_place.utils.integration import DelNorteDataIntegrator
+
+    config = _load_config()
+    config["analyses"]["coastal_resilience"]["data_sources"] = {
+        "tide_gauges": str(_COASTAL_ARCHIVE),
+        **sources,
+    }
+    return CoastalResilienceAnalyzer(
+        config, DelNorteDataIntegrator(), None, tmp_path
+    ).run_analysis()
+
+
+def test_coastal_archive_keeps_tides_and_excludes_synthetic_layers(tmp_path):
+    from geo_infer_place.core.visualization_engine import InteractiveVisualizationEngine
+
+    layers = ("elevation", "infrastructure", "shoreline_change", "waves_storms")
+    result = _coastal_run(tmp_path, **dict.fromkeys(layers, str(_COASTAL_ARCHIVE)))
+    assert result["status"] == "error"
+    assert not list(tmp_path.glob("*.json"))
+    errors = result["data_acquisition"]["errors"]
+    assert set(errors) == set(layers) and all("synthetic" in e for e in errors.values())
+    sea = result["sea_level_analysis"]
+    assert sea["observed_coverage"] == {
+        "9419750": {
+            "readings": 1603,
+            "preliminary": 1603,
+            "time_zone": "unspecified",
+            "first": "2026-01-19 00:00",
+            "last": "2026-01-25 16:12",
+        }
+    }
+    assert sea["current_trends"]["status"] == "not_estimated"
+    for field in ("trend_mm_per_year", "confidence_level", "data_period"):
+        assert sea["current_trends"][field] is None
+    screen = sea["scenario_impacts"]["medium"]
+    assert screen["total_points"] == 0 and screen["inundation_percentage"] is None
+    assert (
+        result["storm_surge_analysis"]["surge_heights"]["1.0m"]["vulnerable_percentage"]
+        is None
+    )
+    assessment = result["vulnerability_assessment"]
+    assert all(
+        value is None for value in assessment["vulnerability_components"].values()
+    )
+    assert assessment["overall_vulnerability_score"] is None
+    assert assessment["adaptation_urgency"] == "unavailable"
+    assert result["adaptation_recommendations"]["immediate_actions"] == []
+    assert result["tsunami_analysis"]["evacuation_planning"] == {}
+    assert result["habitat_analysis"]["habitat_types"] == {}
+    engine = InteractiveVisualizationEngine(_load_config(), tmp_path)
+    archive = json.loads(_COASTAL_ARCHIVE.read_bytes())
+    assert archive["erosion_analysis"]["high_risk_areas"]
+    (site,) = engine._generate_coastal_monitoring_sites(archive)
+    assert site["site_id"] == "9419750"
+    from geo_infer_place.locations.del_norte_county.comprehensive_dashboard import (
+        DelNorteComprehensiveDashboard,
+    )
+
+    dashboard = DelNorteComprehensiveDashboard(output_dir=str(tmp_path))
+    dashboard.analysis_results = {"coastal_resilience": archive}
+    assert archive["spatial_data"]["h3_cells"]
+    assert dashboard._generate_h3_spatial_analysis()["h3_cells"] == {}
+    html = Path(dashboard.generate_comprehensive_dashboard()).read_text(
+        encoding="utf-8"
+    )
+    assert "9419750" in html and "Coastal vulnerability" not in html
+
+
+def test_coastal_partial_csv_distinguishes_zero_from_missing(tmp_path):
+    terrain = tmp_path / "terrain.csv"
+    terrain.write_text(
+        "elevation_m,distance_from_shore_m,h3_cell\n"
+        "0.6,2000,88281cac37fffff\n"
+        "0.5,2001,88281cac37fffff\n"
+        "1.1,,invalid\n"
+        ",500,invalid\n",
+        encoding="utf-8",
+    )
+    result = _coastal_run(tmp_path, elevation=str(terrain))
+    assert result["status"] == "partial"
+    screens = result["sea_level_analysis"]["scenario_impacts"]
+    assert screens["low"]["inundation_percentage"] == 0
+    medium = screens["medium"]
+    assert medium["total_points"] == 3 and medium["excluded_points"] == 1
+    assert medium["inundated_area_points"] == 2
+    assert medium["affected_h3_cells"] == ["88281cac37fffff"]
+    assert medium["inundation_percentage"] == 200 / 3
+    surge = result["storm_surge_analysis"]["surge_heights"]["1.0m"]
+    assert surge["total_points"] == 2 and surge["vulnerable_percentage"] == 50
+    (report,) = tmp_path.glob("coastal_resilience_analysis_*.json")
+    saved = json.loads(report.read_bytes())
+    assert saved["vulnerability_assessment"]["overall_vulnerability_score"] is None
+    assert saved["sea_level_analysis"] == result["sea_level_analysis"]
+
+
+def test_coastal_invalid_gauge_never_becomes_a_trend(tmp_path):
+    result = _coastal_run(
+        tmp_path,
+        tide_gauges=str(tmp_path / "missing.json"),
+        elevation=lambda: {
+            "elevation_points": [
+                {},
+                None,
+                {"elevation_m": True},
+                {"elevation_m": float("inf")},
+            ]
+        },
+    )
+    assert "tide_gauges" in result["data_acquisition"]["errors"]
+    (report,) = tmp_path.glob("coastal_resilience_analysis_*.json")
+    saved = json.loads(report.read_bytes())
+    raw = saved["data_acquisition"]["data_sources"]["elevation"]["elevation_points"]
+    assert raw[-1]["elevation_m"] is None
+    sea = result["sea_level_analysis"]
+    assert sea["observed_coverage"] == {}
+    assert sea["scenario_impacts"]["medium"]["inundation_percentage"] is None
+    assert sea["current_trends"]["trend_mm_per_year"] is None
+
+
+def test_coastal_complete_screen_is_bounded_and_preserves_zero(tmp_path):
+    result = _coastal_run(
+        tmp_path,
+        elevation=lambda: {"elevation_points": [{"elevation_m": 2.0}]},
+        shoreline_change=lambda: {"transects": [{"erosion_rate_m_per_year": -1.0}]},
+        infrastructure=lambda: {
+            "infrastructure_assets": [
+                {
+                    "asset_id": "test",
+                    "name": "Example",
+                    "type": "test",
+                    "criticality": "High",
+                    "elevation_m": 10.0,
+                    "replacement_value_usd": 100,
+                }
+            ]
+        },
+        waves_storms=lambda: {
+            "storm_events": [{"storm_intensity": "Mild", "damage_reported": False}]
+        },
+    )
+    assert result["status"] == "success"
+    assessment = result["vulnerability_assessment"]
+    assert assessment["status"] == "screening_only"
+    assert assessment["missing_components"] == []
+    assert assessment["overall_vulnerability_score"] == 0.0
+    assert result["adaptation_recommendations"]["short_term_strategies"] == []
+    assert result["erosion_analysis"]["summary_statistics"]["std_erosion_rate"] is None
 
 
 # ---------------------------------------------------------------------------

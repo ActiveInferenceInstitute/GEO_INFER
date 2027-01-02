@@ -15,6 +15,7 @@ Wrappers inherit shared caching from ``CachedAPIWrapper``.
 from __future__ import annotations
 
 import logging
+import re
 import math
 import h3
 from datetime import datetime, timedelta, UTC
@@ -162,6 +163,69 @@ class _CALFIREWrapper(CachedAPIWrapper):
 # ---------------------------------------------------------------------------
 
 
+def _synthetic_source(source: Any) -> bool:
+    """Recognize explicit source declarations in retained county archives."""
+    return isinstance(source, dict) and (
+        source.get("synthetic") is True
+        or re.search(
+            r"(?:^|[ (])synthetic(?:$|[ )])",
+            str(source.get("data_source", "")),
+            re.IGNORECASE,
+        )
+        is not None
+    )
+
+
+def _tide_coverage(gauges: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Summarize reported CO-OPS rows without assuming units, datum or cadence."""
+    coverage = {}
+    series = gauges.get("series")
+    if not isinstance(series, dict):
+        return {}
+    zone = gauges.get("time_zone")
+    for station, payload in series.items():
+        if (
+            not isinstance(station, str)
+            or not station.strip()
+            or not isinstance(payload, dict)
+        ):
+            continue
+        meta, rows = payload.get("metadata"), payload.get("data")
+        if (
+            not isinstance(meta, dict)
+            or meta.get("id") != station
+            or not isinstance(rows, list)
+        ):
+            continue
+        stamps = []
+        preliminary = 0
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            value, raw = row.get("v"), row.get("t")
+            if value is None or isinstance(value, bool) or not isinstance(raw, str):
+                continue
+            try:
+                if not math.isfinite(float(value)):
+                    continue
+                stamp = datetime.strptime(raw.strip(), "%Y-%m-%d %H:%M")
+            except (ValueError, TypeError, OverflowError):
+                continue
+            stamps.append(stamp)
+            preliminary += row.get("q") == "p"
+        if stamps:
+            coverage[station] = {
+                "readings": len(stamps),
+                "preliminary": preliminary,
+                "first": min(stamps).isoformat(sep=" ", timespec="minutes"),
+                "last": max(stamps).isoformat(sep=" ", timespec="minutes"),
+                "time_zone": zone.strip()
+                if isinstance(zone, str) and zone.strip()
+                else "unspecified",
+            }
+    return coverage
+
+
 class _NOAAWrapper(CachedAPIWrapper):
     """Wrapper exposing analyzer-facing methods for NOAA tides and currents."""
 
@@ -196,9 +260,14 @@ class _NOAAWrapper(CachedAPIWrapper):
                     "wmoUnit:m_s-1": 3.6,
                     "wmoUnit:kn": 1.852,
                     "wmoUnit:mi_h-1": 1.609344,
-                }.get(unit)
+                }.get(unit if isinstance(unit, str) else "")
                 kmh = None
-                if type(speed) in (int, float) and math.isfinite(speed) and speed >= 0:
+                if (
+                    isinstance(speed, (int, float))
+                    and not isinstance(speed, bool)
+                    and math.isfinite(speed)
+                    and speed >= 0
+                ):
                     if factor is not None:
                         kmh = speed * factor
                     elif speed == 0:
