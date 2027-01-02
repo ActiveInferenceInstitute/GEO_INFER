@@ -196,10 +196,12 @@ def generatable_checkout(generator: ModuleType, tmp_path: Path) -> Path:
         '[project]\nname = "example"\nversion = "1.2.3"\nlicense = "MIT"\n',
         encoding="utf-8",
     )
-    # The real checkout ignores ``/output/``, so writing the evidence bundle
+    # The real checkout ignores output and attempts, so writing evidence
     # does not itself make the tree dirty.  Mirroring that is what lets these
     # tests distinguish "the record moved" from "the tree moved".
-    (root / ".gitignore").write_text("/output/\n", encoding="utf-8")
+    (root / ".gitignore").write_text(
+        "/output/\n/.geo-infer-test-results/\n", encoding="utf-8"
+    )
     for _theme, names in generator.MODULE_THEMES:
         for name in names:
             package = name.removeprefix("GEO-INFER-").lower()

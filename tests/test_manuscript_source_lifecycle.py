@@ -254,3 +254,18 @@ def test_publication_cannot_authorize_dirty_refresh_in_library_or_cli(
     assert _snapshot(config) == before
     assert generator._dirty_file_count(root) == 0
     assert not (root / "output").exists()
+
+
+def test_check_detects_another_commit_even_when_measured_files_match(
+    generator: ModuleType, generatable_checkout: Path, git_environment: dict[str, str]
+):
+    """Moving HEAD without changing the file set invalidates a prepared bundle."""
+    root = generatable_checkout
+    manifest = generator.generate(root)
+    assert generator.check_published_artifacts(root) == ()
+    _git(root, git_environment, "commit", "--allow-empty", "-qm", "another revision")
+    assert generator._source_hash(root) == manifest["source_hash"]
+    assert any(
+        "RESEARCH_COMMIT is stale" in problem
+        for problem in generator.check_published_artifacts(root)
+    )

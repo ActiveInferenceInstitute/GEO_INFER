@@ -244,10 +244,7 @@ observations do not calibrate salmon behavior. The [California monitoring
 study](california_statewide_monitoring.md) uses historical indicator data
 with an assumed sensor model.
 
-The [Crescent City NOAA cache](../../../GEO-INFER-PLACE/locations/del_norte_county/del_norte_dashboard/tide_levels_20260125_162113.json)
-contains 1,603 preliminary six-minute water levels from 19–25 January 2026.
-It omits the time basis. The [PLACE bridge test](../../../GEO-INFER-PLACE/tests/unit/test_module_bridge.py)
-first checks rejection of the offset-free record. It then explicitly assumes
-local standard time (UTC−08:00) for this archive. New [PLACE requests](../../../GEO-INFER-PLACE/docs/api_reference.md)
-record UTC and preserve that information through dashboard caches. The
-tide series is separate from the daily discharge experiment.
+The [Crescent City tide replay](../../../GEO-INFER-PLACE/docs/api_reference.md#replay-the-archived-crescent-city-tide-levels)
+uses 1,603 preliminary six-minute NOAA water levels. It checks PLACE timestamp
+handling offline, with an explicit UTC−08:00 assumption for the archived records.
+It is separate from the daily discharge experiment and its companion checks.

@@ -158,4 +158,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(PROJECT_ROOT / "GEO-INFER-TEST/src"))
     raise SystemExit(main())

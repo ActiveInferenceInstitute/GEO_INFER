@@ -10,25 +10,31 @@ with its own dependencies, preserving GEO-INFER's frozen scientific environment.
 
 Follow [research artifact contracts](research_artifacts.md) to commit source,
 refresh generator-owned config in a separate commit, and execute a clean
-`--full-validation --publication` build. A render is not a substitute for
-those verification commands. Recheck the artifact bundle with `--check`.
+`--full-validation --publication --rerun-verification` build. Recheck the
+artifact bundle with `--check` before rendering.
 
 ## Select a clean template checkout
 
 The following Bash commands select the reviewed
 [template revision](https://github.com/docxology/template/commit/d1b97eee637ae0a2f3baaf800fbbbd288e90fc1e).
-Use a new sibling directory. An existing trusted checkout of this revision
-with its dependencies installed also works. The template needs Python 3.14
-at this revision. Keep GEO-INFER's own environment separate. Install Pandoc,
-pandoc-crossref, XeLaTeX and BibTeX before rendering.
+Use a new sibling directory, or an existing trusted checkout of this revision
+with its own independently provisioned environment. The template needs Python
+3.14 at this revision. Install Pandoc, pandoc-crossref, XeLaTeX and BibTeX
+before rendering.
 
 ```bash
 export GEO_TEMPLATE_ROOT="$PWD/../geo-paper-template"
 export GEO_TEMPLATE_COMMIT=d1b97eee637ae0a2f3baaf800fbbbd288e90fc1e
 git clone --no-checkout --filter=blob:none https://github.com/docxology/template.git "$GEO_TEMPLATE_ROOT"
 git -C "$GEO_TEMPLATE_ROOT" switch --detach "$GEO_TEMPLATE_COMMIT"
-uv sync --project "$GEO_TEMPLATE_ROOT" --frozen --python 3.14
-export GEO_TEMPLATE_PYTHON="$GEO_TEMPLATE_ROOT/.venv/bin/python"
+(
+  unset VIRTUAL_ENV UV_PROJECT_ENVIRONMENT
+  if [ -L "$GEO_TEMPLATE_ROOT/.venv" ]; then
+    printf 'Choose a template checkout with its own .venv directory.\n' >&2
+    exit 1
+  fi
+  uv sync --project "$GEO_TEMPLATE_ROOT" --frozen --python 3.14
+) && export GEO_TEMPLATE_PYTHON="$GEO_TEMPLATE_ROOT/.venv/bin/python"
 ```
 
 Return to the [template PDF procedure](../../../docs/guides/research-workflow.md#template-pdf)
@@ -54,6 +60,33 @@ The template lane requires a clean GEO-INFER tree by default. For an explicit
 development render, `--allow-dirty-template-render` retains the dirty state in
 its receipt. A development render cannot establish clean-source publication
 acceptance, even when the external renderer exits successfully.
+
+## Diagnose a shared environment
+
+Keep earlier shared-environment receipts and their runtime records, logs,
+PDF and figures together outside the source checkout. Check
+`runtime.executable` in the receipt and `executable` in `runtime.json`.
+A renderer source under the template checkout identifies the imported code.
+The executable and the environment directory identify its installed dependencies.
+An earlier successful render in the GEO-INFER environment establishes the
+conditions of that attempt only.
+
+Before rerunning, use the template setup above with a distinct environment.
+Compare the environment directories using the
+[`geo_paper` helper](../../../docs/guides/research-workflow.md#set-up-the-python-command).
+Two virtual environments may point to the same base Python binary.
+
+```bash
+geo_prefix=$(geo_paper -c 'from pathlib import Path; import sys; print(Path(sys.prefix).resolve())')
+template_prefix=$("$GEO_TEMPLATE_PYTHON" -I -B -c 'from pathlib import Path; import sys; print(Path(sys.prefix).resolve())')
+printf 'GEO-INFER environment: %s\nTemplate environment: %s\n' "$geo_prefix" "$template_prefix"
+test "$geo_prefix" != "$template_prefix"
+```
+
+Run preflight and render again with the explicit template interpreter.
+Verify that the new receipt names that interpreter and keep the new attempt
+with its own artifacts. Treat the previous receipt as evidence of the earlier
+environment.
 
 ## Cover and output checks
 
@@ -92,6 +125,11 @@ tagged-PDF accessibility certification.
 Discover `geo_infer_test.manuscript_rendering:render_template_pdf` and
 `template_source_identity` through `geo-infer catalog TEST` and `describe`.
 The shared `AgentSession`/CLI/MCP surfaces expose the same calls and arguments.
-Direct calls consume already prepared inputs; the repository render script
-additionally runs hydration and section combination. See
+First run the template command above. After hydration and section combination
+it writes `output/pdf/template-inputs.json`. The file records the full GEO_INFER
+revision, Git status and hashes of the combined Markdown, research manifest,
+supporting files, graphics and lockfile. Direct calls check this file before
+starting a worker. If it is missing, or you switched commits or changed inputs,
+rerun the template command. Keep the attempt receipt alongside the PDF because
+later renders can replace the prepared files. See
 [agent interfaces](agent_interfaces.md) for typed requests and failure handling.

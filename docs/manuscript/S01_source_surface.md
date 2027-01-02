@@ -62,8 +62,9 @@ uv run python docs/manuscript/generate_research_artifacts.py \
 ```
 
 That invocation runs both tiers of verification command group, and
-`--publication` refuses to finish while the evidence record is empty or holds
-a failed group. Clean generation also requires current tracked metadata.
+`--publication` requires fresh passing receipts for every selected group.
+On Linux use the native I/O profile shown in [@sec:reproducibility].
+Clean generation also requires current tracked metadata.
 After committing authored source, run `--refresh-config`, review and commit
 the config-only change, and generate from the resulting clean checkout.
 `--allow-dirty` is confined to explicitly marked development builds;

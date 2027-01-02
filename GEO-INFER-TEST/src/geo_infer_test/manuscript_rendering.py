@@ -23,6 +23,10 @@ import yaml
 
 from geo_infer_test.process import run_process
 
+_COMBINED_MARKDOWN = "output/pdf/_combined_manuscript.md"
+_RESEARCH_MANIFEST = "output/data/research_manifest.json"
+_TEMPLATE_INPUTS = "output/pdf/template-inputs.json"
+
 
 def _git(root: Path, *arguments: str) -> str:
     result = subprocess.run(
@@ -149,6 +153,88 @@ def _deliver_render(attempt: Path, destination: Path) -> dict[str, str]:
     return hashes
 
 
+def _render_input(repo: Path, name: str) -> Path:
+    path = repo / name
+    if (
+        Path(name).is_absolute()
+        or ".." in Path(name).parts
+        or not path.is_file()
+        or path.is_symlink()
+        or not path.resolve().is_relative_to(repo)
+    ):
+        raise ValueError(f"missing or unsafe render input: {name}")
+    return path
+
+
+def _prepared_inputs(repo: Path, revision: str, dirty: str) -> tuple[dict, dict]:
+    """Check prepared manuscript files against the producer's manifest."""
+    manifest_bytes = _render_input(repo, _RESEARCH_MANIFEST).read_bytes()
+    manifest = json.loads(manifest_bytes)
+    if (
+        not isinstance(manifest, dict)
+        or not isinstance(source_commit := manifest.get("source_commit"), str)
+        or not isinstance(artifact_sha256 := manifest.get("artifact_sha256"), dict)
+    ):
+        raise ValueError("invalid prepared research manifest")
+    recorded_revision = source_commit.removesuffix("-dirty")
+    if (
+        re.fullmatch(r"[0-9a-f]{7,40}", recorded_revision) is None
+        or not revision.startswith(recorded_revision)
+        or source_commit.endswith("-dirty") != bool(dirty)
+    ):
+        raise ValueError(
+            "prepared research manifest does not describe this checkout; "
+            "rerun scripts/render_manuscript_pdf.py to prepare current inputs"
+        )
+    registry_name = "output/figures/figure_registry.json"
+    config_name = "output/manuscript/config.yaml"
+    registry = json.loads(_render_input(repo, registry_name).read_bytes())
+    configuration = yaml.safe_load(_render_input(repo, config_name).read_text())
+    cover = configuration["paper"]["cover"]
+    if not isinstance(cover.get("alt"), str) or not cover["alt"].strip():
+        raise ValueError("the configured cover requires informative alternative text")
+    produced = {
+        config_name,
+        "output/manuscript/preamble.md",
+        "output/manuscript/references.bib",
+        registry_name,
+        cover["image"],
+        *("output/figures/" + figure["filename"] for figure in registry["figures"]),
+    }
+    inputs = {}
+    for name in sorted(produced):
+        digest = _sha(_render_input(repo, name))
+        if digest != artifact_sha256.get(name):
+            raise ValueError(
+                f"prepared render input differs from research manifest: {name}"
+            )
+        inputs[name] = digest
+    for name in (_COMBINED_MARKDOWN, "uv.lock"):
+        inputs[name] = _sha(_render_input(repo, name))
+    inputs[_RESEARCH_MANIFEST] = hashlib.sha256(manifest_bytes).hexdigest()
+    return {
+        "schema": "geo-infer-template-inputs/v1",
+        "source_revision": revision,
+        "source_dirty": dirty,
+        "input_sha256": inputs,
+    }, cover
+
+
+def _record_template_inputs(repo: Path, *, source_revision: str) -> None:
+    """Bind freshly hydrated and combined manuscript inputs to their checkout."""
+    if _git(repo, "rev-parse", "HEAD") != source_revision:
+        raise ValueError(
+            "GEO-INFER source revision changed during manuscript preparation"
+        )
+    prepared, _ = _prepared_inputs(
+        repo, source_revision, _git(repo, "status", "--porcelain")
+    )
+    destination = repo / _TEMPLATE_INPUTS
+    if destination.is_symlink():
+        raise ValueError(f"unsafe render input binding: {_TEMPLATE_INPUTS}")
+    destination.write_text(json.dumps(prepared, indent=2) + "\n", encoding="utf-8")
+
+
 def render_template_pdf(
     repository_root: str | Path,
     template_root: str | Path,
@@ -158,7 +244,7 @@ def render_template_pdf(
     require_clean: bool = True,
     timeout: float = 600,
 ) -> dict[str, Any]:
-    """Render prepared GEO-INFER inputs using the actual template PDFRenderer.
+    """Render GEO-INFER inputs prepared by the template render CLI.
 
     The template dependencies belong to ``python_executable`` (default: the
     caller's interpreter). Every attempt retains its log and receipt. Failed,
@@ -185,35 +271,20 @@ def render_template_pdf(
     )
     if require_clean and dirty:
         raise ValueError("publication rendering requires a clean GEO-INFER checkout")
-    required = [
-        "output/pdf/_combined_manuscript.md",
-        "output/manuscript/config.yaml",
-        "output/manuscript/preamble.md",
-        "output/manuscript/references.bib",
-        "output/figures/figure_registry.json",
-        "uv.lock",
-    ]
-    registry = json.loads((repo / "output/figures/figure_registry.json").read_text())
-    for figure in registry["figures"]:
-        # The producer owns the registry; require its referenced PNGs as inputs.
-        required.append("output/figures/" + figure["filename"])
-    configuration = yaml.safe_load((repo / "output/manuscript/config.yaml").read_text())
-    cover = configuration["paper"]["cover"]
-    if not isinstance(cover.get("alt"), str) or not cover["alt"].strip():
-        raise ValueError("the configured cover requires informative alternative text")
-    required.append(cover["image"])
-    inputs = {}
-    for name in required:
-        path = repo / name
-        if (
-            Path(name).is_absolute()
-            or ".." in Path(name).parts
-            or not path.is_file()
-            or path.is_symlink()
-            or not path.resolve().is_relative_to(repo)
-        ):
-            raise ValueError(f"missing or unsafe render input: {name}")
-        inputs[name] = _sha(path)
+    expected, cover = _prepared_inputs(repo, revision, dirty)
+    try:
+        binding = _render_input(repo, _TEMPLATE_INPUTS).read_bytes()
+        if json.loads(binding) != expected:
+            raise ValueError("prepared template inputs changed")
+    except (OSError, ValueError) as exc:
+        raise ValueError(
+            "missing or stale prepared template input binding; "
+            "rerun scripts/render_manuscript_pdf.py to prepare current inputs"
+        ) from exc
+    inputs = {
+        **expected["input_sha256"],
+        _TEMPLATE_INPUTS: hashlib.sha256(binding).hexdigest(),
+    }
     attempt = repo / "output/pdf/template-attempts" / uuid.uuid4().hex
     attempt.mkdir(parents=True, exist_ok=False)
     worker = Path(__file__).with_name("_template_worker.py")
@@ -271,10 +342,7 @@ def render_template_pdf(
             raise RuntimeError("GEO-INFER source changed during rendering")
         if any(_sha(repo / name) != value for name, value in inputs.items()):
             raise RuntimeError("render inputs changed during rendering")
-        if (
-            _sha(attempt / "pdf/_template_input.md")
-            != inputs["output/pdf/_combined_manuscript.md"]
-        ):
+        if _sha(attempt / "pdf/_template_input.md") != inputs[_COMBINED_MARKDOWN]:
             raise RuntimeError("template did not retain the exact combined input")
         if any(_sha(path) != digest for path, digest in staged_figures.items()):
             raise RuntimeError("staged figures changed during rendering")
