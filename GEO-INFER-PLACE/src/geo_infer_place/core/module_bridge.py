@@ -411,15 +411,16 @@ class PlaceTemporalAnalyzer:
                 if level is None:
                     level = m.get("v")
                 timestamp = m.get("time") or m.get("t")
-                if (
-                    not isinstance(timestamp, str)
-                    or len(timestamp) <= 10
-                    or isinstance(level, bool)
+                if not isinstance(timestamp, (str, datetime)) or isinstance(
+                    level, bool
                 ):
                     continue
                 try:
                     value = float(level)
-                    datetime.fromisoformat(timestamp)
+                    if isinstance(timestamp, str):
+                        if len(timestamp) <= 10:
+                            continue
+                        datetime.fromisoformat(timestamp)
                     # NOAA's documented GMT response still omits an offset.
                     stamp = pd.Timestamp(timestamp)
                     if pd.isna(stamp) or not math.isfinite(value):

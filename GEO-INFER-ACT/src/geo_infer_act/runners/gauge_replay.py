@@ -194,12 +194,20 @@ def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
     thresholds = [station["threshold_cfs"] for station in report["stations"]]
     actual = (flow >= thresholds).astype(int)
     evaluator = FactoredPolicyEvaluator(artifact)
+    # Group scores after forecasting. Never restart the filter at a month boundary.
+    months = np.array([row["date"][:7] for row in test])
+    periods = {
+        month: {"days": int((months == month).sum()), "brier": {}}
+        for month in dict.fromkeys(months.tolist())
+    }
     scores = {}
     for strategy in ("active", "rotate", *FIXED, "blind"):
         forecasts, queries, gains = _simulate(
             model, evaluator, strategy, len(test), lambda t, site: actual[t, site]
         )
         errors = (forecasts - actual) ** 2
+        for month, period in periods.items():
+            period["brier"][strategy] = float(errors[months == month].mean())
         scores[strategy] = {
             "brier": float(errors.mean()),
             "by_station": errors.mean(axis=0).tolist(),
@@ -234,6 +242,7 @@ def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
     report.update(
         rotation_brier=rotations,
         scores=scores,
+        monthly=periods,
         station_days=actual.size,
         high_days=actual.sum(axis=0).tolist(),
         artifact_sha256=artifact.digest,

@@ -12,6 +12,9 @@ import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
+import folium
+import pytest
+
 from geo_infer_test.testing import assert_packaged_config_loads
 
 
@@ -54,6 +57,28 @@ def test_dashboard_tide_cache_preserves_the_utc_basis(tmp_path) -> None:
     assert tide["time_zone"] == "UTC"
     assert tide["series"]["9419750"]["data"] == rows
     assert tide["latest"] == rows[-1]
+
+
+@pytest.mark.parametrize("time_zone", ["UTC", None])
+def test_dashboard_tide_popup_labels_only_explicit_utc(time_zone) -> None:
+    timestamp = "2024-01-01 00:00"
+    map_view = folium.Map(location=[41.7456, -124.1844])
+    tides = folium.FeatureGroup().add_to(map_view)
+    dashboard = SimpleNamespace(
+        dashboard_data={
+            "tide_levels": {
+                "time_zone": time_zone,
+                "latest": {"t": timestamp, "v": "0.0"},
+            }
+        },
+        layer_groups={"tides": tides},
+    )
+
+    _dashboard_cls()._add_tide_gauge_layer(dashboard, map_view)
+
+    html = map_view.get_root().render()
+    assert f"Time: {timestamp}" in html
+    assert (f"Time: {timestamp} UTC" in html) == (time_zone == "UTC")
 
 
 def _bounds_harness():

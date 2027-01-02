@@ -127,6 +127,16 @@ That objective can disagree with minimizing tomorrow's average marginal
 forecast error. In a sensitivity check, the six possible repeating orders
 scored from 0.0416 to 0.0531. Three beat the active policy. The table retains
 the original station order. See `rotation_brier` in the report for all six.
+
+The annual average hides a reversal between December and February. The
+active policy beat the listed rotation in December, January and May.
+For example, in December its Brier score was 0.1638 against 0.1923 for
+rotation. In February the active score was 0.0687 against 0.0305. The
+`monthly` section of the report gives all twelve comparisons for the
+six policies in the table. It groups forecasts after the replay so beliefs
+carry across month boundaries. Weight each month by its day count to
+recover the annual score.
+
 The results cover a single held-out year with temporally correlated days.
 The thresholds are relative to this training sample. They are unsuitable
 as official flood stages or as operating rules for emergency monitoring.
@@ -150,7 +160,10 @@ as official flood stages or as operating rules for emergency monitoring.
   automatically assigned ontology annotations.
 - **FEP_Formal** supplies [notation correspondences](https://github.com/ActiveInferenceInstitute/fep_formal/blob/f01baca56e3600692fd3753ffe0b43dea3f38b45/specs/geo-infer-notation-bridge/data/notation-map.yaml).
   Row 017 concerns posterior reconstruction, 021 the cost and information
-  balance, and 157 the filtering loop. These are reading aids. In particular,
+  balance, and 157 the forward filtering update. The last row pairs
+  `fep157_filteredBelief_eq_forwardFilter` with the [Markov decision process](../../../GEO-INFER-ACT/src/geo_infer_act/core/markov_decision_process.py).
+  The gauge replay implements its own finite-state conditioning step.
+  These correspondences are reading aids. In particular,
   the model can have negative real expected free energy whereas row 021
   uses nonnegative extended reals under a cost premise. No Lean proof of
   the replay, calibration or forecast performance follows from those rows.

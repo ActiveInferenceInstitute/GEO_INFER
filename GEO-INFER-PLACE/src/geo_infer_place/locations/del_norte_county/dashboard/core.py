@@ -428,9 +428,10 @@ class AdvancedDashboard:
         if latest:
             level = latest.get("v", latest.get("water_level"))
             ts = latest.get("t", latest.get("time"))
+            time_label = f"{ts} UTC" if ts and tide.get("time_zone") == "UTC" else ts
             folium.Marker(
                 location=[41.7450, -124.2370],
-                popup=f"<b>Tide Gauge</b><br>Level: {level} m<br>Time: {ts}",
+                popup=f"<b>Tide Gauge</b><br>Level: {level} m<br>Time: {time_label}",
                 icon=folium.Icon(color="blue", icon="tint"),
             ).add_to(self.layer_groups["tides"])
 

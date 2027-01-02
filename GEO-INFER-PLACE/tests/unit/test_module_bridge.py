@@ -7,7 +7,9 @@ PlaceTemporalAnalyzer (trend detection, anomalies, forecast).
 """
 
 from datetime import datetime
+from unittest.mock import patch
 
+import pandas as pd
 import pytest
 
 from geo_infer_place.core.module_bridge import (
@@ -140,8 +142,8 @@ class TestPlaceTemporalAnalyzer:
     def test_tide_bridge_accepts_explicit_offsets_in_legacy_payloads(self):
         values = [
             {"time": "2024-01-01T01:00:00+01:00", "water_level": 0, "v": "42"},
-            {"time": "2024-01-01T00:06:00Z", "water_level": 1},
-            {"time": "2024-01-01T00:12:00Z", "water_level": "2"},
+            {"time": datetime.fromisoformat("2024-01-01T00:06:00Z"), "water_level": 1},
+            {"time": pd.Timestamp("2024-01-01T00:12:00Z"), "water_level": "2"},
             {"time": "2024-01-01T00:18:00Z", "water_level": "nan"},
         ]
         result = PlaceTemporalAnalyzer().analyze_tide_trends(
@@ -243,6 +245,10 @@ def test_crescent_city_archive_requires_explicit_time_basis():
     assert all(b - a == timedelta(minutes=6) for a, b in zip(times, times[1:]))
     for row, time in zip(rows, times, strict=True):
         row["t"] = time.isoformat()
-    result = analyzer.analyze_tide_trends(series)[station]
+    with patch.object(analyzer, "detect_trend", wraps=analyzer.detect_trend) as trend:
+        result = analyzer.analyze_tide_trends(series)[station]
+    _, timestamps = trend.call_args.args
+    assert timestamps[0] == "2026-01-19T08:00:00+00:00"
+    assert timestamps[-1] == "2026-01-26T00:12:00+00:00"
     assert result["n_measurements"] == len(rows)
     assert result["trend"]["backend"] == "geo_infer_time"

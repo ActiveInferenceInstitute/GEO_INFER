@@ -126,6 +126,31 @@ def test_hidden_values_affect_only_scoring_and_queried_values_only_later_forecas
     assert other["artifact_sha256"] == replay["artifact_sha256"]
 
 
+def test_monthly_scores_partition_the_continuous_holdout(replay):
+    """Check the calendar, weighting and daily alignment across the leap day."""
+    monthly = replay["monthly"]
+    assert [m["days"] for m in monthly.values()] == [
+        31, 30, 31, 31, 29, 31, 30, 31, 30, 31, 31, 30
+    ]
+    for month, result in monthly.items():
+        rows = [d for d in replay["days"] if d["date"].startswith(month)]
+        assert len(rows) == result["days"]
+        errors = [
+            (probability - value) ** 2
+            for day in rows
+            for probability, value in zip(day["forecast"], day["actual"], strict=True)
+        ]
+        assert result["brier"]["active"] == pytest.approx(np.mean(errors))
+    for strategy, score in replay["scores"].items():
+        total = sum(m["days"] * m["brier"][strategy] for m in monthly.values())
+        assert total / 366 == pytest.approx(score["brier"])
+    assert [
+        month
+        for month, m in monthly.items()
+        if m["brier"]["active"] < m["brier"]["rotate"]
+    ] == ["2023-12", "2024-01", "2024-05"]
+
+
 def test_equal_query_budgets_and_rotation_sensitivity(replay):
     scores = replay["scores"]
     assert scores["active"]["queries"] == [208, 83, 75]
