@@ -53,42 +53,62 @@ or transfer a DOI or proof receipt to a different commit.
 
 ## Check model annotations and formal references
 
-Start with the [Smith River model](../../../GEO-INFER-ACT/examples/cascadia/data/smith_river_homing.gnn.md).
-Its `ActInfOntologyAnnotation` section connects each variable to a GNN label.
-Keep three different questions separate when using the model.
+The [Smith River model](../../../GEO-INFER-ACT/examples/cascadia/data/smith_river_homing.gnn.md)
+declares GNN labels in its `ActInfOntologyAnnotation` section. The companion
+checks produce two receipts alongside the separate
+[numerical interchange evidence](../../../GEO-INFER-TEST/docs/gate.md#gnn-companion-conformance).
 
-| Question | Owner and input | What to inspect |
-| --- | --- | --- |
-| What is computed? | GNN exports the declared axes and probabilities. ACT consumes the [categorical, Gaussian](../../../GEO-INFER-ACT/docs/gnn_interchange.md) or [factored](../../../GEO-INFER-ACT/docs/gnn_factored_interchange.md) contract. | Run the [paired gate](../../../GEO-INFER-TEST/docs/gate.md#gnn-companion-conformance) for numerical replay on its four fixtures. Cascadia has its own [workflow](../../../GEO-INFER-ACT/docs/cascadia_workflow.md). |
-| Which variables have vocabulary identifiers? | The GNN checkout selected by GEO ships a digest-bound copy of the Active Inference Ontology release-v5 vocabulary. | `ontology.json` compares Cascadia to ACT's renderer defaults, then records each declared label, resolution status and identifier. |
-| Where is the related mathematics implemented? | FEP_Formal 2.1.0 owns the notation map and theorem names. GEO owns the referenced Python declarations in ACT and MATH. | `notation.json` locates each named class or function at the recorded GEO revision without importing scientific modules. A line match establishes source correspondence only. |
+- **`ontology.json`** checks that Smith River's annotations match ACT's
+  renderer defaults and that the declared bindings and identifier counts
+  agree with the vocabulary bundled by the paired GNN checkout. Each row
+  records the label, resolution status, canonical term name and identifier.
+  For example, `B=TransitionMatrix` resolves to `term-transition`. At GNN
+  `v2026.12.12`, the bundled ontology revision `ad808b12` resolves B, G, s, o,
+  u and t. A, C, D, E, s_prime and π are declared but unresolved and retain
+  null term names and identifiers. The receipt covers these Smith River
+  annotations. The [three-gauge USGS replay](../examples/gauge_replay.md)
+  uses factored JSON and discusses vocabulary and scoped roles through
+  manual interpretation.
+- **`notation.json`** records the digests of FEP_Formal's
+  [notation map](https://github.com/ActiveInferenceInstitute/fep_formal/blob/11137e715795814c9db833af46a1a301457a52ea/specs/geo-infer-notation-bridge/data/notation-map.yaml)
+  and [theorem maturity registry](https://github.com/ActiveInferenceInstitute/fep_formal/blob/11137e715795814c9db833af46a1a301457a52ea/config/theorem_maturity.yaml)
+  in `map_sha256` and `maturity_sha256`. It checks each mapped topic and
+  theorem against that registry and resolves a unique top-level Python
+  declaration in the recorded GEO revision. Each row includes the registry
+  role (`primary`, `supporting`, or `boundary`) and disposition. The
+  published map contains 18 `formalized` topics, one `conditional_proxy`
+  (`fep-079`) and one `structural_proxy` (`fep-081`). These are registry
+  classifications. The check runs no Lean proofs and establishes no
+  equivalence between the theorem and the Python implementation. The
+  `fep-014` row describes the KL risk construct and cites historical
+  `pymdp` 1.0.4. GEO's ACT runtime currently pins
+  `inferactively-pymdp==1.0.5`.
 
-For example, `B=TransitionMatrix` resolves to `term-transition`. The axis
-order still comes from the interchange contract. At GNN `v2026.12.12` the
-bundled ontology revision `ad808b12` resolves B, G, s, o, u and t. A, C, D,
-E, s_prime and π are declared but unresolved and retain null identifiers.
-A later ontology vocabulary can change this result only after adoption by
-the paired GNN revision. Do not substitute a sibling's latest vocabulary
-during replay. The check rejects missing or duplicate annotations, unknown
-labels and IDs that disagree with the named ontology term.
+For numerical replay, choose the [categorical or Gaussian contract](../../../GEO-INFER-ACT/docs/gnn_interchange.md)
+or the [factored contract](../../../GEO-INFER-ACT/docs/gnn_factored_interchange.md).
+Axis order and probability tables come from these contracts. The
+[Cascadia workflow](../../../GEO-INFER-ACT/docs/cascadia_workflow.md)
+describes how to reproduce the Smith River run.
 
-Run from a clean GEO root after installing the paired environments. Use the
-GNN interpreter for the shared parser and resolver, and the GEO interpreter
-with PyYAML for the published FEP map. Replace the paths with clean checkouts
-at the **interchange** GNN and **published** FEP revisions respectively.
+Use the GNN interpreter for the shared parser and resolver and the GEO
+interpreter with PyYAML for the FEP sources. Run from the clean GEO root
+with clean checkouts at the **interchange** GNN and **published** FEP
+revisions. Write local receipts outside the checkouts so their source
+identities stay clean.
 
 ```bash
 gnn=/absolute/path/to/paired/Generalized_Notation_Notation
 fep=/absolute/path/to/published/fep_formal
-PYTHONPATH=GEO-INFER-TEST/src "$gnn/.venv/bin/python" -B -m geo_infer_test.companion_links --gnn-root "$gnn"
-PYTHONPATH=GEO-INFER-TEST/src .venv/bin/python -B -m geo_infer_test.companion_links --fep-root "$fep"
+receipts=$(mktemp -d)
+PYTHONPATH=GEO-INFER-TEST/src "$gnn/.venv/bin/python" -B -m geo_infer_test.companion_links --gnn-root "$gnn" > "$receipts/ontology.json"
+PYTHONPATH=GEO-INFER-TEST/src .venv/bin/python -B -m geo_infer_test.companion_links --fep-root "$fep" > "$receipts/notation.json"
+jq '.annotations.B, .counts' "$receipts/ontology.json"
+jq '.anchors[] | select(.topic == "fep-079" or .topic == "fep-081")' "$receipts/notation.json"
 ```
 
-Both commands print JSON after checking clean source identities before and
-after inspection. In CI, download `ontology.json` from paired interchange
-and `notation.json` from the companion identity job. If a symbol moves,
+In CI, download `ontology.json` from paired interchange and `notation.json`
+from the companion identity job. If an anchor or registry entry changes,
 review the corresponding FEP row before advancing the published manifest.
-A new theorem or a new proof receipt still requires independent FEP review.
 
 ## Direction of the pins
 
