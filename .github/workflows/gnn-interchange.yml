@@ -139,6 +139,13 @@ jobs:
           geo/.venv/bin/python geo/GEO-INFER-TEST/native_io_profile.py -- \
             geo/.venv/bin/python -m geo_infer_act.runners.gauge_replay \
             receipts/discharge.json receipts/gauge-replay.json --artifact "$gauges/gauges.geo-infer.json"
+      - name: Verify the retained gauge forecasts and query budgets
+        working-directory: geo
+        env:
+          GEO_GAUGE_RECEIPT: ${{ github.workspace }}/receipts/gauge-replay.json
+        run: |
+          .venv/bin/python GEO-INFER-TEST/native_io_profile.py -- \
+            .venv/bin/python -m pytest -q -o addopts= GEO-INFER-ACT/tests/integration/test_gauge_replay.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

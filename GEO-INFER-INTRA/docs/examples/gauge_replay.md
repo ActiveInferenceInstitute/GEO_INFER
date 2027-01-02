@@ -141,6 +141,57 @@ The results cover a single held-out year with temporally correlated days.
 The thresholds are relative to this training sample. They are unsuitable
 as official flood stages or as operating rules for emergency monitoring.
 
+## Audit every policy from the saved report
+
+Each entry in `days` has one date and one three-bit `actual` outcome.
+The active policy retains its original `forecast`, `queried` and
+`information_gain_nats` fields. Read `baselines` for the corresponding
+forecasts and queries from `rotate`, `smith`, `redwood`, `chetco` and
+`blind`. A null query means that no gauge was observed. The five additional
+orders in `rotations` share the same dates and outcomes. Use `baselines.rotate`
+for the Smith–Redwood–Chetco order.
+
+To recompute the headline rotation score using just the saved report, run
+this in the same shell as the replay commands above.
+
+```bash
+python3 - "$out/replay.json" <<'PYTHON'
+import json, math, statistics, sys
+from pathlib import Path
+
+report = json.loads(Path(sys.argv[1]).read_text())
+errors = []
+queries = []
+for day in report["days"]:
+    policy = day["baselines"]["rotate"]
+    queries.append(policy["queried"])
+    errors.extend((p - y) ** 2 for p, y in zip(policy["forecast"], day["actual"], strict=True))
+assert len(errors) == report["station_days"] == 1098
+assert [queries.count(i) for i in range(3)] == [122, 122, 122]
+score = statistics.mean(errors)
+assert math.isclose(score, report["scores"]["rotate"]["brier"], rel_tol=0, abs_tol=1e-12)
+print(f"Rotation Brier score {score:.6f}")
+PYTHON
+```
+
+To verify the complete CLI report, including its normalized input digest,
+against a fresh replay, run the same checks as paired CI.
+
+```bash
+GEO_GAUGE_RECEIPT="$PWD/$out/replay.json" uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- \
+  python -m pytest -q -o addopts= GEO-INFER-ACT/tests/integration/test_gauge_replay.py
+```
+
+## Related observation designs
+
+The [weather pilot](https://github.com/ActiveInferenceInstitute/gnn-domain-weather/blob/78aff61d8e9fe0ebf70851b26727c611a59283e0/weather_study/core.py)
+reconstructs a synthetic field after observing selected cells on that day.
+This river study scores the forecast **before** reading a gauge. The
+[irrigation simulator](https://github.com/ActiveInferenceInstitute/gnn-domain-irrigation/blob/edde0d5d27440850f4da9b4b7b26fa6e1bfcec1d/irrigation_study/core.py)
+generates seasonal inflow. Reusing discharge there would require a documented
+conversion to canal units and the same forcing for every policy. Neither
+pilot consumes these gauge files. Their scores answer different questions.
+
 ## Independent checks and companion repositories
 
 - **Generalized Notation Notation** supplies the [factored exporter](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/20989d4af4b57e8afcce95bf1106c8ccf980c253/docs/other/geo_infer/qualify_factored.py).

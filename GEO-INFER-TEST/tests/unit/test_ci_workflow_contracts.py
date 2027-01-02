@@ -823,6 +823,16 @@ def test_paired_gauge_replay_uses_separate_runtimes_and_retains_diagnostics():
     assert "--step-seconds 86400 --check" in script
     assert "geo/.venv/bin/python -m geo_infer_act.runners.gauge_replay" in script
     assert "receipts/discharge.json receipts/gauge-replay.json" in script
+    check = next(s for s in steps if "test_gauge_replay.py" in s.get("run", ""))
+    assert check["working-directory"] == "geo"
+    assert (
+        check["env"]["GEO_GAUGE_RECEIPT"]
+        == "${{ github.workspace }}/receipts/gauge-replay.json"
+    )
+    assert steps.index(check) > next(
+        i for i, s in enumerate(steps) if s.get("run") == script
+    )
+    assert "continue-on-error" not in check
     assert steps[-1]["with"]["path"] == "receipts/"
 
 
