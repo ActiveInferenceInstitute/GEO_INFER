@@ -10,6 +10,7 @@ at the GEO_INFER repository root. Choose the result you need.
 | Check daily fire weather | [Single-station replay](../../GEO-INFER-FOREST/docs/api_reference.md#daily-fire-weather-at-one-station) | Reproduce a Canadian calibration sequence with prior moisture codes. The Del Norte snapshot proxy uses a different scale. |
 | Preview a change | [Local PDF](#local-pdf) | Pandoc and XeLaTeX lay out the paper. A preview may carry an older or unrun verification record. |
 | Include cover art and contents | [Template PDF](#template-pdf) | The isolated docxology/template interpreter adds the cover, contents and bibliography. |
+| Run all eleven groups | [Full test environment](../../GEO-INFER-INTRA/docs/integration/research_artifacts.md#prepare-the-full-test-environment) | Use the workspace test dependencies, native libraries and signed DuckDB extensions. |
 | Diagnose a shared environment | [Check runner receipts](../../GEO-INFER-INTRA/docs/integration/research_artifacts.md#verify-a-shared-environment) | Match each attempt to the intended working directory and Git revision. |
 | Support an evidence claim | [Measure a revision](#measure-a-revision) | Compare source revision, fingerprint, verification tier and individual outcomes. |
 
@@ -121,5 +122,6 @@ git diff -- docs/manuscript/config.yaml
 | Stale metadata | Refresh after committing the source, then measure the clean revision again. |
 | Template import or revision failure | Verify the two checkouts separately and use the absolute path to the template environment's Python. |
 | Template receipt used a shared environment | Compare interpreter paths and environment directories. Follow the [receipt diagnosis](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#diagnose-a-shared-environment) and keep the earlier attempt with its original files. |
+| Failed unit or integration group | [Trace the child run](../../GEO-INFER-INTRA/docs/integration/research_artifacts.md#trace-a-full-validation-result) and inspect its per-module failures. A previous bundle may still be present. |
 | PDF exists after an error | Inspect the current attempt's receipt and log. A previous PDF can remain at the shared path. |
 | Numbers differ across runs | Compare `source_commit`, `source_hash` and verification provenance in `output/data/research_manifest.json`. |

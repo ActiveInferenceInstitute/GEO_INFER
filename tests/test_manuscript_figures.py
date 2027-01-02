@@ -41,10 +41,9 @@ def _print_scale(generator: ModuleType, path: Path) -> float:
 
 class TestFigureLegibility:
     @pytest.mark.parametrize("full_validation", [False, True])
-    def test_standalone_cover_names_its_default_tier(
+    def test_standalone_cover_names_the_records_tier(
         self, generator: ModuleType, repo_inventory, full_validation: bool
     ) -> None:
-        """A seven-check cover label must stay explicit beside a full record."""
         commands = (
             *generator.VERIFICATION_COMMANDS,
             *(generator.FULL_VALIDATION_COMMANDS if full_validation else ()),
@@ -64,11 +63,12 @@ class TestFigureLegibility:
         fig = generator._draw_graphical_abstract(plt, repo_inventory, record)
         try:
             fig.canvas.draw()
-            count = len(generator.VERIFICATION_COMMANDS)
+            count = len(commands)
+            tier = "full-validation" if full_validation else "default-tier"
             labels = [
                 text
                 for text in fig.axes[0].texts
-                if text.get_text() == f"{count} / {count} default-tier groups passed"
+                if text.get_text() == f"{count} / {count} {tier} groups passed"
             ]
             assert len(labels) == 1
             from matplotlib.patches import FancyBboxPatch
@@ -81,6 +81,91 @@ class TestFigureLegibility:
             assert labels[0].get_window_extent().x1 < panels[3].get_window_extent().x1
         finally:
             plt.close(fig)
+
+    def test_full_abstract_shows_each_group_and_preserves_mixed_outcomes(
+        self, generator: ModuleType, repo_inventory, tmp_path: Path
+    ) -> None:
+        from matplotlib.patches import Circle, FancyBboxPatch
+
+        commands = (
+            *generator.VERIFICATION_COMMANDS,
+            *generator.FULL_VALIDATION_COMMANDS,
+        )
+        outcomes = {
+            "repository-contracts": "failed",
+            "performance-tests": "timeout",
+            "h3-contracts": "not-run",
+        }
+        record = generator.VerificationRecord(
+            results=tuple(
+                generator.VerificationResult(
+                    name, command, outcomes.get(name, "passed"), None, None, ""
+                )
+                for name, command in commands
+                if name != "h3-contracts"
+            ),
+            source_commit="unit-fixture",
+            source_hash="unit-fixture",
+            full_validation_requested=True,
+            measured_elsewhere=True,
+        )
+        _matplotlib, plt = generator._import_matplotlib()
+        fig = generator._draw_graphical_abstract(plt, repo_inventory, record)
+        try:
+            fig.canvas.draw()
+            axis = fig.axes[0]
+            labels = {text.get_text(): text for text in axis.texts}
+            assert "previews may use prior evidence" in labels
+            assert "8 / 11 full-validation groups passed" in labels
+            expected = [
+                {"group": name, "status": outcomes.get(name, "passed")}
+                for name, _command in commands
+            ]
+            roster = []
+            for row in expected:
+                name, status = row["group"], row["status"]
+                label = (
+                    name
+                    if status == "passed"
+                    else f"{name} ({status.replace('-', ' ')})"
+                )
+                roster.append(labels[label])
+            evidence_panel = [
+                patch for patch in axis.patches if isinstance(patch, FancyBboxPatch)
+            ][2].get_window_extent()
+            colors = [
+                patch.get_facecolor()
+                for patch in axis.patches
+                if isinstance(patch, Circle)
+            ]
+            assert colors == [
+                _matplotlib.colors.to_rgba(generator.STATUS_COLORS[row["status"]])
+                for row in expected
+            ]
+            left, right = roster[:6], roster[6:]
+            assert len({label.get_position()[0] for label in left}) == 1
+            assert len({label.get_position()[0] for label in right}) == 1
+            assert max(label.get_window_extent().x1 for label in left) < min(
+                label.get_window_extent().x0 for label in right
+            )
+            assert all(
+                label.get_window_extent().x1 < evidence_panel.x1
+                and label.get_window_extent().y0 > evidence_panel.y0
+                for label in roster
+            )
+        finally:
+            plt.close(fig)
+
+        specs = generator.generate_figures(
+            repo_inventory, tmp_path, verification=record
+        )
+        spec = next(spec for spec in specs if spec.label == "fig:graphical_abstract")
+        assert "all 11 full-validation verification groups" in spec.caption
+        assert "8 passed, 1 failed, 1 timeout, 1 not run" in spec.caption
+        payload = json.loads(
+            (tmp_path / Path(spec.filename).with_suffix(".json")).read_text()
+        )
+        assert payload["tables"]["verification_groups"] == expected
 
     def test_abstract_panel_borders_are_inside_the_export_viewport(
         self, generator: ModuleType, repo_inventory

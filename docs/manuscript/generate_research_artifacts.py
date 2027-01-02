@@ -174,7 +174,12 @@ TEST_COLOR = "#b02020"
 CATEGORY_COLOR = "#343434"
 SURFACE_COLOR = "#991919"
 SPINE_COLOR = "#921818"
-STATUS_COLORS = {"passed": "#222222", "failed": "#b00000", "not-run": "#8a8a8a"}
+STATUS_COLORS = {
+    "passed": "#222222",
+    "failed": "#b00000",
+    "timeout": "#9b5600",
+    "not-run": "#8a8a8a",
+}
 
 
 @dataclass(frozen=True)
@@ -896,17 +901,13 @@ def _caption_graphical_abstract(
     inventory: RepositoryInventory, verification: VerificationRecord | None
 ) -> str:
     """The cover figure's caption, with the record's summary when one is held."""
-    if verification is not None and verification.results:
-        summary = _verification_summary(
-            verification.results,
-            full_validation=verification.full_validation_requested,
-        )[0]
-        tier = (
-            "full-validation" if verification.full_validation_requested else "default"
-        )
-        outcome = f"the recorded verification summary is {summary} at the {tier} tier"
-    else:
-        outcome = "this view records no verification summary"
+    statuses = _record_statuses(verification)
+    tier = _verification_tier(verification)
+    outcome = ", ".join(
+        f"{count} {status.replace('-', ' ')}"
+        for status in STATUS_COLORS
+        if (count := tuple(statuses.values()).count(status))
+    )
     return (
         f"Graphical abstract of the GEO-INFER composition contract at commit "
         f"{inventory.commit}. Reading panel one to panel four: the "
@@ -914,10 +915,11 @@ def _caption_graphical_abstract(
         f"{len(MODULE_THEMES)} declared themes; those themes compose into the spatial "
         "substrate, the probabilistic machinery, and the domain engines named in the "
         "second panel; the third panel shows the evidence loop, which measures the "
-        "checkout, draws the publication figures, and runs the seven default-tier "
-        "verification command groups, each drawn with its recorded outcome; the fourth "
+        f"checkout, draws the publication figures, and shows all {len(statuses)} {tier} "
+        "verification groups with their recorded outcomes; the fourth "
         f"panel states what the loop establishes. Counts are measured from the tracked "
-        f"checkout at source hash {inventory.source_hash}, and {outcome}. The figure is "
+        f"checkout at source hash {inventory.source_hash}. Group outcomes were "
+        f"{outcome}. The figure is "
         "a map of the evidence pipeline, not a proof of model quality: every arrow "
         "marks a declared data path, and each claim in the last panel is only as good "
         "as the recorded command outcome behind it."
@@ -1054,7 +1056,7 @@ def _assert_leaves_room_for_text(height_in: float, filename: str) -> None:
 def _record_statuses(
     verification: VerificationRecord | None,
 ) -> dict[str, str]:
-    """Map each default-tier command group to its recorded outcome.
+    """Map each command group in the record's tier to its recorded outcome.
 
     A group the record does not mention reads as ``not-run`` rather than as
     passed, so an abstract drawn from a stale record cannot show a pass the
@@ -1065,9 +1067,18 @@ def _record_statuses(
         if verification is not None
         else {}
     )
-    return {
-        name: recorded.get(name, "not-run") for name, _command in VERIFICATION_COMMANDS
-    }
+    groups = (
+        verification.defined_groups
+        if verification is not None
+        else defined_command_groups(full_validation=False)
+    )
+    return {name: recorded.get(name, "not-run") for name in groups}
+
+
+def _verification_tier(verification: VerificationRecord | None) -> str:
+    if verification is not None and verification.full_validation_requested:
+        return "full-validation"
+    return "default-tier"
 
 
 def _wrap(text: str, width_chars: int) -> str:
@@ -1288,7 +1299,7 @@ def _draw_graphical_abstract(
     ax.text(
         px,
         py,
-        "each build: measure → draw → run → publish",
+        "publication: measure → verify → draw → publish",
         fontsize=7.4,
         style="italic",
         color=soft,
@@ -1297,11 +1308,15 @@ def _draw_graphical_abstract(
     )
     statuses = _record_statuses(verification)
     first_row_y = py - 0.155
-    cursor = first_row_y
-    for name, status in statuses.items():
+    two_columns = _verification_tier(verification) == "full-validation"
+    rows = (len(statuses) + 1) // 2 if two_columns else len(statuses)
+    for index, (name, status) in enumerate(statuses.items()):
+        column, row = divmod(index, rows)
+        label_x = px + column * (panel_w - 0.09) / 2
+        label_y = first_row_y - row * 0.112 - 0.045
         ax.add_patch(
             plt.Circle(
-                (px + 0.055, cursor - 0.045),
+                (label_x + 0.055, label_y),
                 0.026,
                 color=STATUS_COLORS.get(status, STATUS_COLORS["not-run"]),
                 zorder=3,
@@ -1309,8 +1324,8 @@ def _draw_graphical_abstract(
         )
         label = name if status == "passed" else f"{name} ({status.replace('-', ' ')})"
         ax.text(
-            px + 0.10,
-            cursor - 0.045,
+            label_x + 0.10,
+            label_y,
             label,
             fontsize=7.0,
             color=dark,
@@ -1318,24 +1333,25 @@ def _draw_graphical_abstract(
             ha="left",
             zorder=3,
         )
-        cursor -= 0.112
-    ax.add_patch(
-        FancyArrowPatch(
-            (px + 2.05, cursor + 0.067),
-            (px + 2.05, first_row_y - 0.045),
-            connectionstyle="arc3,rad=-0.42",
-            arrowstyle="-|>",
-            mutation_scale=8,
-            linestyle=(0, (3, 2)),
-            linewidth=0.9,
-            color="#777777",
-            zorder=2,
+    cursor = first_row_y - rows * 0.112
+    if not two_columns:
+        ax.add_patch(
+            FancyArrowPatch(
+                (px + 2.05, cursor + 0.067),
+                (px + 2.05, first_row_y - 0.045),
+                connectionstyle="arc3,rad=-0.42",
+                arrowstyle="-|>",
+                mutation_scale=8,
+                linestyle=(0, (3, 2)),
+                linewidth=0.9,
+                color="#777777",
+                zorder=2,
+            )
         )
-    )
     ax.text(
         px,
-        cursor + 0.02,
-        "record reused while it names this tree",
+        cursor - 0.045,
+        "previews may use prior evidence",
         fontsize=6.9,
         color="#777777",
         va="top",
@@ -1344,26 +1360,22 @@ def _draw_graphical_abstract(
 
     # Panel 4: what the loop establishes.
     px, py = panel(right_x, row2_y, "4", "Verified claims", SURFACE_COLOR)
-    failed = any(status not in ("passed", "not-run") for status in statuses.values())
-    complete = statuses and all(status == "passed" for status in statuses.values())
-    if complete:
-        stat, stat_color = (
-            f"{sum(status == 'passed' for status in statuses.values())} / "
-            f"{len(statuses)} default-tier groups passed",
-            STATUS_COLORS["passed"],
-        )
-    elif failed:
-        stat, stat_color = (
-            "a recorded group failed",
-            STATUS_COLORS["failed"],
-        )
-    else:
-        stat, stat_color = "outcomes published per group", "#555555"
+    tier = _verification_tier(verification)
+    passed = sum(status == "passed" for status in statuses.values())
+    stat = f"{passed} / {len(statuses)} {tier} groups passed"
+    stat_color = next(
+        (
+            STATUS_COLORS[status]
+            for status in ("failed", "timeout", "not-run")
+            if status in statuses.values()
+        ),
+        STATUS_COLORS["passed"],
+    )
     ax.text(
         px,
         py,
         stat,
-        fontsize=11,
+        fontsize=10 if two_columns else 11,
         fontweight="bold",
         color=stat_color,
         va="top",

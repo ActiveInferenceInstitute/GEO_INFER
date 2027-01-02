@@ -20,7 +20,37 @@ geo_paper docs/manuscript/generate_research_artifacts.py --refresh-config
 git diff -- docs/manuscript/config.yaml
 ```
 
-From the clean revision, run and verify a fresh publication measurement.
+### Prepare the full test environment
+
+A minimal installation can render a preview while lacking the dependencies
+needed by individual test suites. For the eleven groups, follow the
+[CPU workspace installation](../../../README.md#choose-an-installation-profile)
+and the [native I/O profile](../../../GEO-INFER-TEST/docs/native_io_profiles.md).
+The Linux CI runner uses [reference BLAS](../../../.github/actions/provision-pytensor-blas/action.yml)
+for PyTensor. With its development libraries installed, match the CI settings
+in the shell that will launch the tests.
+
+```bash
+export PYTENSOR_FLAGS=blas__ldflags=-lblas
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+export VECLIB_MAXIMUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+```
+
+Before going offline, provision DuckDB's signed HTTPFS and Spatial extensions
+for the Python environment, OS and architecture that will run the tests.
+Run this once per runtime and keep the same home directory for the test run.
+
+```bash
+geo_paper GEO-INFER-DATA/provision_duckdb_spatial.py
+```
+
+Check for `"status": "verified"` and `"extension": "spatial"` in the JSON
+result. A successful import of DuckDB alone does not exercise the extension.
+
+### Measure and check the publication revision
+
+Run both commands from the clean revision. The first requests a fresh
+measurement. The second checks the resulting bundle without running tests.
 
 ```bash
 geo_paper docs/manuscript/generate_research_artifacts.py \
@@ -33,6 +63,25 @@ source date excludes config-only commits. Any subsequent source change requires
 a new refresh. `--allow-dirty` is a development rendering option; it cannot be
 combined with `--publication`. A carried verification record keeps its original
 source identity, tier, and measured-elsewhere status.
+
+## Trace a full-validation result
+
+Start with `output/data/research_verification.json`. The first seven groups
+check repository and model contracts. The four additional groups launch
+the unified runner for unit, integration, performance and H3 checks.
+The outer command's exit code describes the group. Use the nested run for
+case counts. H3 runs three validators and reports no pytest cases.
+
+Keep `.geo-infer-test-results/runs/` with the measured bundle. Each attempt
+has its own `receipt.json`, `stdout.log` and `stderr.log`. For a pytest
+category, follow a `--junitxml` path from the outer log to the child run's
+`summary.json`. Check the revision, working directory, selected cases and
+reported failures before comparing results. A later run replaces the summary
+at the top level. The per-run summaries retain the earlier measurements.
+
+A failed publication attempt leaves the previous generated bundle in place.
+Read the new run's logs before using a PDF or verification record already
+on disk. After correcting a failure, rerun the whole publication command.
 
 ## Verify a shared environment
 
@@ -82,8 +131,11 @@ are `source_commit`, `source_hash`, `figure_label`, `measurement`, and `tables`.
 The inventory and research-spine tables expose module/package identity,
 source/test file counts, declared theme, and research-spine membership. The
 validation figure exports test-directory categories and repository surfaces.
-The graphical abstract exports module themes and the displayed default-tier
-verification statuses; missing results remain `not-run`.
+The graphical abstract exports module themes and one row per command group
+in `tables.verification_groups`. Its seven or eleven rows follow the tier of
+the recorded measurement, including when a preview carries earlier results.
+Missing groups appear as `not-run`. A timeout has its own status and counts
+as a failure in the aggregate verification totals.
 
 File counts are implementation surfaces. They do not measure test coverage,
 executed cases, model quality, causal validity, or forecasting skill. Theme
