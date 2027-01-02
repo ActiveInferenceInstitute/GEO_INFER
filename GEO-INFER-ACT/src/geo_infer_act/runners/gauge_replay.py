@@ -25,6 +25,7 @@ from geo_infer_act.core.gnn_factored_contract import FactoredGNNArtifact, _uniqu
 from geo_infer_act.utils.h3_adapter import get_h3_adapter
 
 MAX_DATA_BYTES = 1_048_576
+MAX_RECEIPT_BYTES = 4 * 1_048_576
 SITES = ("USGS-11532500", "USGS-11482500", "USGS-14400000")
 FIXED = ("smith", "redwood", "chetco")
 START = date(2021, 10, 1)
@@ -502,7 +503,7 @@ def replay_gauges(
 def _finite_float(token: str) -> float:
     number = float(token)
     if not math.isfinite(number):
-        raise ValueError("Nonfinite number in gauge dataset")
+        raise ValueError("Nonfinite number in gauge JSON")
     return number
 
 
@@ -528,11 +529,56 @@ def _read_dataset(path: Path, expected: str | None) -> tuple[dict, str]:
     return dataset, digest
 
 
+def _check_receipt(expected: Any, saved: Any, path: str = "$") -> None:
+    """Compare decoded JSON values, including types, and identify the first drift."""
+    # Ordinary Python equality identifies True with 1 and 0.0 with 0.
+    if type(saved) is not type(expected):
+        raise ValueError(f"Gauge receipt type mismatch at {path}")
+    if isinstance(expected, dict):
+        for key, value in expected.items():
+            if key not in saved:
+                raise ValueError(f"Gauge receipt missing field at {path}.{key}")
+            _check_receipt(value, saved[key], f"{path}.{key}")
+        if len(expected) != len(saved):
+            raise ValueError(f"Gauge receipt has unexpected fields at {path}")
+    elif isinstance(expected, list):
+        if len(expected) != len(saved):
+            raise ValueError(f"Gauge receipt length mismatch at {path}")
+        for index, (left, right) in enumerate(zip(expected, saved, strict=True)):
+            _check_receipt(left, right, f"{path}[{index}]")
+    elif expected != saved:
+        raise ValueError(f"Gauge receipt value mismatch at {path}")
+
+
+def _verify_receipt(path: Path, report: dict) -> None:
+    """Read once and compare against the wire representation of the fresh replay."""
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_RECEIPT_BYTES + 1)
+    if len(raw) > MAX_RECEIPT_BYTES:
+        raise ValueError("Gauge receipt exceeds four MiB")
+    saved = json.loads(
+        raw.decode("utf-8"),
+        object_pairs_hook=_unique_object,
+        parse_constant=_finite_float,
+        parse_float=_finite_float,
+    )
+    _check_receipt(json.loads(encode_source(report)), saved)
+
+
 def main(argv: list[str] | None = None) -> None:
-    """Write a new model source, or replay a separately exported model."""
+    """Fit a model, replay an export, or verify an existing replay without writing."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data", type=Path, help="Normalized USGS daily discharge JSON")
-    parser.add_argument("output", type=Path, help="New source or replay file")
+    destination = parser.add_mutually_exclusive_group(required=True)
+    destination.add_argument(
+        "output", type=Path, nargs="?", help="New source or replay file"
+    )
+    destination.add_argument(
+        "--verify",
+        type=Path,
+        metavar="REPORT",
+        help="Compare an existing report with a fresh replay. Supply --artifact and the original outage flags.",
+    )
     parser.add_argument("--artifact", type=Path, help="Replay instead of fitting only")
     parser.add_argument(
         "--expect-data-sha256",
@@ -556,6 +602,8 @@ def main(argv: list[str] | None = None) -> None:
         help="Also compare policies told today's unavailable gauge before selection. Requires --outage.",
     )
     args = parser.parse_args(argv)
+    if args.verify is not None and not args.artifact:
+        parser.error("--verify requires --artifact")
     if args.announce_outage and not args.outage:
         parser.error("--announce-outage requires --outage")
     if args.outage and len(args.outage) != 1:
@@ -572,6 +620,12 @@ def main(argv: list[str] | None = None) -> None:
                 announce_outage=args.announce_outage,
             )
             report["data_sha256"] = digest
+            if args.verify is not None:
+                _verify_receipt(args.verify, report)
+                print(
+                    f"Verified {report['station_days']} station-days against data SHA-256 {digest}"
+                )
+                return
             payload = encode_source(report)
         else:
             stations, days = _dataset_rows(dataset)

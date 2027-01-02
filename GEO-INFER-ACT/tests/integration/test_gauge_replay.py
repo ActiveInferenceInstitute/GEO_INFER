@@ -19,6 +19,8 @@ from geo_infer_act.core.gnn_factored_contract import (
 )
 from geo_infer_act.runners.gauge_replay import (
     MAX_DATA_BYTES,
+    MAX_RECEIPT_BYTES,
+    _verify_receipt,
     PATTERNS,
     SPLIT,
     START,
@@ -774,3 +776,140 @@ def test_announcement_cannot_reveal_a_hidden_reading(data, artifact):
         )
     with pytest.raises(ValueError, match="requires an outage"):
         replay_gauges(data, artifact, announce_outage=True)
+
+
+@pytest.mark.parametrize("kind", ["benchmark", "outage", "announced"])
+def test_verify_report_is_read_only(kind, tmp_path, capsys):
+    data_file = DATA / "discharge.json"
+    pin = hashlib.sha256(data_file.read_bytes()).hexdigest()
+    flags = [
+        "--artifact",
+        str(DATA / "gauges.geo-infer.json"),
+        "--expect-data-sha256",
+        pin,
+    ]
+    if kind != "benchmark":
+        flags += ["--outage", "USGS-14400000", "2024-04-01", "2024-04-30"]
+    if kind == "announced":
+        flags.append("--announce-outage")
+    report = tmp_path / "saved.json"
+    main([str(data_file), str(report), *flags])
+    # Whitespace and property order are immaterial. Make any rewrite visible.
+    raw = json.dumps(
+        json.loads(report.read_bytes()), sort_keys=True, separators=(",", ":")
+    ).encode()
+    report.write_bytes(raw)
+    stamp = report.stat().st_mtime_ns
+    args = [str(data_file), "--verify", str(report), *flags]
+    main(args)
+    assert (
+        f"Verified 1098 station-days against data SHA-256 {pin}"
+        in capsys.readouterr().out
+    )
+    assert report.stat().st_mtime_ns == stamp
+    assert report.read_bytes() == raw and list(tmp_path.iterdir()) == [report]
+    if kind == "outage":
+        with pytest.raises(SystemExit) as err:
+            main([*args, "--announce-outage"])
+        assert err.value.code == 1 and "$.schema" in capsys.readouterr().err
+        assert report.read_bytes() == raw
+
+
+def test_verify_receipt_rejects_trace_or_provenance_drift(
+    tmp_path, april_outage, capsys
+):
+    original, window, _ = april_outage
+    report = tmp_path / "drift.json"
+    args = [
+        str(DATA / "discharge.json"),
+        "--verify",
+        str(report),
+        "--artifact",
+        str(DATA / "gauges.geo-infer.json"),
+        "--outage",
+        *window,
+    ]
+    changed = deepcopy(original)
+    step = changed["days"][0]["active"]["outage"]
+    assert step["queried"] == 0 and step["received"] is True
+    step["queried"] = False
+    # Python dictionary equality alone would accept this changed decision.
+    assert changed == original
+    raw = encode_source(changed)
+    report.write_bytes(raw)
+    with pytest.raises(SystemExit) as error:
+        main(args)
+    output = capsys.readouterr()
+    assert error.value.code == 1 and not output.out
+    assert "$.days[0].active.outage.queried" in output.err
+    assert report.read_bytes() == raw
+
+    for field in ("artifact_sha256", "source_sha256", "data_sha256"):
+        report.write_bytes(encode_source({**original, field: "0" * 64}))
+        with pytest.raises(ValueError, match=field):
+            _verify_receipt(report, original)
+    for trace in ("forecast", "received"):
+        changed = deepcopy(original)
+        changed["days"][1]["rotate"]["outage"][trace] = None
+        report.write_bytes(encode_source(changed))
+        with pytest.raises(ValueError, match=trace):
+            _verify_receipt(report, original)
+
+
+def test_verify_receipt_rejects_invalid_json_and_shapes(tmp_path):
+    report = tmp_path / "invalid.json"
+    for raw, detail in (
+        (b'{"rows":[],"rows":[0]}', "Duplicate JSON key"),
+        (b'{"rows":[NaN]}', "Nonfinite"),
+        (b'{"rows":[1e500]}', "Nonfinite"),
+        (b'{"rows":[0,0]}', "length mismatch"),
+        (b'{"rows":[0.0]}', "type mismatch"),
+        (b'{"rows":[0],"extra":true}', "unexpected fields"),
+        (b"{}", "missing field"),
+        (b'{"rows":[0]}' + b" " * MAX_RECEIPT_BYTES, "exceeds four MiB"),
+    ):
+        report.write_bytes(raw)
+        with pytest.raises(ValueError, match=detail):
+            _verify_receipt(report, {"rows": [0]})
+
+
+def test_verify_requires_one_destination_and_an_artifact(tmp_path, capsys):
+    report = tmp_path / "absent.json"
+    data_file = str(DATA / "discharge.json")
+    verify = ["--verify", str(report)]
+    artifact = ["--artifact", str(DATA / "gauges.geo-infer.json")]
+    for args in ([], verify, [str(tmp_path / "out.json"), *verify, *artifact]):
+        with pytest.raises(SystemExit) as error:
+            main([data_file, *args])
+        assert error.value.code == 2
+    with pytest.raises(SystemExit) as error:
+        main([data_file, *verify, *artifact])
+    assert error.value.code == 1 and "absent.json" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
+
+
+def test_observed_flow_groups_recover_full_year_scores(replay):
+    """Study diagnostic using the saved pre-query forecasts and unchanged targets."""
+    actual = np.array([row["actual"] for row in replay["days"]])
+    active = np.array([row["forecast"] for row in replay["days"]])
+    rotation = np.array(
+        [row["baselines"]["rotate"]["forecast"] for row in replay["days"]]
+    )
+    a = (active - actual) ** 2
+    r = (rotation - actual) ** 2
+    expected = [(704, 0.02902, 0.02755, 0.00094), (394, 0.08417, 0.07593, 0.00296)]
+    contributions = []
+    for high, (count, first, second, contribution) in enumerate(expected):
+        mask = actual == high
+        assert int(mask.sum()) == count
+        assert round(float(a[mask].mean()), 5) == first
+        assert round(float(r[mask].mean()), 5) == second
+        gap = float((a - r)[mask].sum() / actual.size)
+        assert round(gap, 5) == contribution
+        contributions.append(gap)
+        redwood = mask[:, 1]
+        assert a[redwood, 1].mean() < r[redwood, 1].mean()
+    scores = replay["scores"]
+    assert sum(contributions) == pytest.approx(
+        scores["active"]["brier"] - scores["rotate"]["brier"], abs=1e-12
+    )

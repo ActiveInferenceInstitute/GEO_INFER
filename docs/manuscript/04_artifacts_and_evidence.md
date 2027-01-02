@@ -200,6 +200,15 @@ rotation at Redwood Creek and 0.00810 and 0.01128 above it at Smith and
 Chetco. It beat fixed Chetco by 0.00560 overall but lost by 0.00992 when
 Redwood alone was excluded from scoring.
 
+Grouping the saved forecasts by observed outcome locates most of the
+difference in the 394 high-flow station-days. Mean squared error on those
+cases was 0.08417 for active querying and 0.07593 for rotation. Their
+contribution to the annual gap was 0.00296 after dividing the summed
+loss difference by all 1,098 station-days. The other 704 station-days
+contributed 0.00094. At Redwood Creek, active querying had lower error
+in both groups. These retrospective groups use the training thresholds
+and leave the original query decisions unchanged.
+
 We also withheld replies from one gauge for one month at a time.
 Each policy attempted one query daily, assumed delivery and retained
 its prediction after a miss. All historical targets remained in scoring.
