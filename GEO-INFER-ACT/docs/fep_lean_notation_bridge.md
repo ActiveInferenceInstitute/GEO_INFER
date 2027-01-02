@@ -107,6 +107,22 @@ The retained fixture provenance names historical GEO
 Lean 4.34.1. Inclusion in the newer FEP_Formal release preserves those
 epochs; it does not renew that proof for a later GEO source or variant.
 
+## Measured gauge example
+
+[Explain one USGS query](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md#explain-one-query)
+to inspect the finite Bayes update for a measured day. On 1 October 2023
+the selected Smith River report was below threshold. In the
+[gauge runner](../src/geo_infer_act/runners/gauge_replay.py), `_simulate`
+multiplies the predicted mass of each pattern by its binary likelihood
+and normalizes. The report has positive predictive probability.
+
+The [FEP_Formal map](https://github.com/ActiveInferenceInstitute/fep_formal/blob/11137e715795814c9db833af46a1a301457a52ea/specs/geo-infer-notation-bridge/data/notation-map.yaml)
+anchors `fep-157` to [MarkovDecisionProcess](../src/geo_infer_act/core/markov_decision_process.py).
+The gauge runner implements its own filter. The correspondence concerns
+conditioning only. The theorem's identity-transition comparison does
+not establish the learned daily transition, the choice of sensor or the
+accuracy of a forecast.
+
 ## Explicit non-claims
 
 1. No GEO-INFER-ACT implementation is verified, proved or certified by any

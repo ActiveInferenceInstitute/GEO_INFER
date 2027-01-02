@@ -913,3 +913,107 @@ def test_observed_flow_groups_recover_full_year_scores(replay):
     assert sum(contributions) == pytest.approx(
         scores["active"]["brier"] - scores["rotate"]["brier"], abs=1e-12
     )
+
+
+def test_explain_first_query_cli(replay, capsys):
+    """An archived value explains the filter but only its bit enters the update."""
+    path = DATA / "discharge.json"
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    main(
+        [
+            str(path),
+            "--artifact",
+            str(DATA / "gauges.geo-infer.json"),
+            "--expect-data-sha256",
+            digest,
+            "--explain",
+            "2023-10-01",
+        ]
+    )
+    result = json.loads(capsys.readouterr().out)
+    assert result["schema"] == "geo-infer-gauge-query/v1"
+    assert result["data_sha256"] == digest
+    for key in ("artifact_sha256", "source_sha256"):
+        assert result[key] == replay[key]
+    assert result["observation"] == {
+        "site": "USGS-11532500",
+        "h3": "88281caaabfffff",
+        "discharge_cfs": 333,
+        "threshold_cfs": 3530,
+        "bit": 0,
+    }
+    assert result["posterior"][4:] == [0.0] * 4
+    assert result["posterior"][0] == pytest.approx(0.91838336)
+    following = result["next_forecast"]
+    assert following["date"] == "2023-10-02"
+    assert following["received"] == pytest.approx([0.05214850, 0.06324173, 0.05665085])
+    assert following["missed"] == pytest.approx([0.25848215, 0.25362806, 0.25818631])
+
+
+@pytest.mark.parametrize("stamp", ["2023-10-01", "2024-02-29", "2024-09-30"])
+def test_explain_matches_continuous_replay_and_single_miss(
+    data, artifact, replay, stamp
+):
+    result = replay_gauges(data, artifact, explain=stamp)
+    i = next(i for i, day in enumerate(replay["days"]) if day["date"] == stamp)
+    day = replay["days"][i]
+    for key in ("date", "forecast", "information_gain_nats"):
+        assert result[key] == day[key]
+    site = day["queried"]
+    assert result["sites"] == [s["id"] for s in replay["stations"]]
+    assert result["observation"]["site"] == result["sites"][site]
+    assert result["patterns"] == [f"{n:03b}" for n in range(8)]
+    prior = np.array(result["predicted"])
+    assert prior.sum() == pytest.approx(1)
+    np.testing.assert_allclose(prior @ PATTERNS, day["forecast"])
+    bit = day["actual"][site]
+    assert result["observation"]["bit"] == bit
+    masked = prior * (PATTERNS[:, site] == bit)
+    np.testing.assert_allclose(result["posterior"], masked / masked.sum())
+    following = result["next_forecast"]
+    if i == len(replay["days"]) - 1:
+        assert following is None
+        return
+    outage = replay_gauges(data, artifact, outage=(result["sites"][site], stamp, stamp))
+    assert following["date"] == replay["days"][i + 1]["date"]
+    assert following["received"] == replay["days"][i + 1]["forecast"]
+    assert following["missed"] == outage["days"][i + 1]["active"]["outage"]["forecast"]
+
+
+def test_explain_conditions_only_on_the_selected_bit(data, artifact):
+    changed = deepcopy(data)
+    changed["days"][CUT]["cfs"][1:] = [1e6, 1e6]
+    changed["days"][CUT + 1]["cfs"] = [1e6] * 3
+    stamp = "2023-10-01"
+    original = replay_gauges(data, artifact, explain=stamp)
+    assert replay_gauges(changed, artifact, explain=stamp) == original
+    changed["days"][CUT]["cfs"][0] = 3530
+    high = replay_gauges(changed, artifact, explain=stamp)
+    assert high["observation"]["bit"] == 1
+    assert high["predicted"] == original["predicted"]
+    assert high["posterior"][:4] == [0.0] * 4
+    assert high["next_forecast"]["missed"] == original["next_forecast"]["missed"]
+    assert high["next_forecast"]["received"] != original["next_forecast"]["received"]
+
+
+def test_explain_rejects_invalid_dates_and_conflicts(tmp_path, capsys):
+    path = str(DATA / "discharge.json")
+    artifact = ["--artifact", str(DATA / "gauges.geo-infer.json")]
+    report = str(tmp_path / "absent.json")
+    stamp = "2023-10-01"
+    for args in (
+        [],
+        [*artifact, report],
+        [*artifact, "--verify", report],
+        [*artifact, "--outage", "USGS-11532500", stamp, stamp],
+        [*artifact, "--announce-outage"],
+    ):
+        with pytest.raises(SystemExit) as error:
+            main([path, *args, "--explain", stamp])
+        assert error.value.code == 2
+    for invalid in ("2023-09-30", "2024-10-01", "20240229", "2024-02-30"):
+        with pytest.raises(SystemExit) as error:
+            main([path, *artifact, "--explain", invalid])
+        assert error.value.code == 1
+        assert "YYYY-MM-DD reporting date" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
