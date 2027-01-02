@@ -37,6 +37,6 @@ and `{{VERIFICATION_UNRUN_COUNT}}` did not run; the record summarises as
 `{{VERIFICATION_STATUS}}`, and every group is published with its own
 outcome. The three counts are taken against the record's own tier and are
 checked to sum to it, so the summary cannot report more outcomes than the
-definition it is measured against admits. A build invoked with
-`--publication` refuses an empty or failing record, so unrun and failed
-checks are never represented as evidence of success.
+definition it is measured against admits. The graphical abstract, its downloadable data and the verification table
+use the same set of command groups. Publication requires a fresh passing
+receipt for every group in the selected tier.

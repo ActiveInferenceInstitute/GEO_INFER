@@ -98,32 +98,16 @@ closed wherever it next appears.
 
 ## Breakable monospace spans
 
-Pandoc emits inline code as `\texttt{...}`, which cannot break. The renderer
-rewrites long monospace spans to a breakable macro, but only when it can
-decode Pandoc's serialised body: a span containing `--` reaches the `.tex` as
-`-\/-`, whose backslash puts it outside that decoder's contract, and the span
-stays unbreakable. Six of the seven default-tier commands carry a `--` flag,
-and all six ran into the neighbouring Status column; the seventh, which has
-no such flag, was rewritten by the renderer and broke cleanly.
+Pandoc's inline code can contain escaped characters that the renderer cannot
+decode, including the double hyphen in a command option. The preamble
+measures each monospace span against the local `\linewidth`, which can be
+narrower inside a table. A span wider than the local measure gets extra
+break opportunities through `\seqsplit`. Short identifiers such as
+`research_inventory.json` should stay intact whenever they fit.
 
-`\seqsplit` adds break opportunities without inserting a character, so the
-printed command still copies as one string — but for the same reason a break
-it takes is invisible: the reader sees `research_inv` ending a line and
-`entory.json` beginning the next with nothing to mark the join. That is
-acceptable for a span that cannot fit its measure by any other means, and it
-is a defect for one that can. The threshold decides which is which, and a
-sixth of the line was far too low: at the full 430pt measure it is about
-twelve monospace characters, so ordinary prose literals — `GEO-INFER-RISK`,
-`research_inventory.json`, `geo_infer_space.nested` — were all re-typeset
-character by character and all three shipped broken mid-token in the running
-text.
-
-The threshold is now the measure itself. A span wider than `\linewidth` fits
-on no line at all and has to be given break opportunities somewhere; a span
-narrower than it does not, and is set the way LaTeX would set it. `\linewidth`
-is the *local* measure, so inside Table 3's Command column it is that
-column's width and the long validator commands — several times the column —
-are still split there, which is what the split was introduced for.
+The verification table lists group names and outcomes. Copy command recipes
+from `output/data/research_verification.json` and use the associated receipt
+for the arguments actually executed.
 
 The fitting branch sets the span rather than shipping the measuring box, and
 opens the one break in an identifier that costs the reader nothing: the
@@ -151,18 +135,9 @@ defined ahead of this preamble and splits unconditionally, which is what
 broke `research_inventory.json` in prose — a span the renderer could decode,
 so the `\texttt` threshold above never saw it. One rule now governs both.
 
-Where a span genuinely has to be split, the split should still land where it
-costs least. `\seqsplit` inserts its break opportunities at penalty zero,
-which is no more expensive than the interword glue a command line already
-carries and cheaper than the `\exhyphenpenalty` of 50 an explicit hyphen
-carries, so a break inside a token was never the last option — Table 3's
-Command column read `python -m compileall -q GEO-INFE` / `R-*/src`. Pricing
-the character break at 200 puts it above both, so the breaks the material
-already offers are taken first and the same column now reads
-`python -m compileall -q GEO-` / `INFER-*/src`. Where the column leaves no
-such break — `uv run python GEO-INFER-TEST/val` / `idate_repo_contracts.py`
-— the character break is still there to take, which is the point of keeping
-it rather than removing it.
+The character break penalty of 200 makes breaks at spaces and visible
+hyphens preferable to a split inside an identifier. An overlong token can
+still wrap when it has no natural break.
 
 Three tests hold the two failure modes apart, all of them reading the
 artifact rather than the settings: `test_the_final_pass_reports_no_overfull_hbox`
