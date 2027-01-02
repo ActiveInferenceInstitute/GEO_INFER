@@ -27,7 +27,9 @@ from geo_infer_comms.models.message import (
 
 def _get_port(manager: WebSocketAPIManager) -> int:
     sockets = manager.websocket_server.server.sockets
-    return sockets[0].getsockname()[1]
+    port = manager.bound_port
+    assert port and all(sock.getsockname() == ("127.0.0.1", port) for sock in sockets)
+    return port
 
 
 async def _wait_for_message(websocket, timeout: float = 5.0) -> dict:
@@ -82,7 +84,8 @@ def running_system():
 
 
 async def _scenario_publish_kind(running_system, kind: str) -> dict:
-    manager = WebSocketAPIManager(running_system)
+    manager = WebSocketAPIManager(running_system, host="127.0.0.1", port=0)
+    assert manager.bound_port is None
     await manager.start()
     try:
         port = _get_port(manager)
@@ -124,6 +127,7 @@ async def _scenario_publish_kind(running_system, kind: str) -> dict:
             return await _wait_for_message(client)
     finally:
         await manager.stop()
+        assert manager.bound_port is None
 
 
 @pytest.mark.parametrize("kind", ["message", "event", "notification"])
@@ -145,7 +149,8 @@ def test_sync_broadcast_from_plain_thread_does_not_raise(running_system):
 
 def test_get_stats_reports_real_broadcast_count(running_system):
     async def scenario():
-        manager = WebSocketAPIManager(running_system)
+        manager = WebSocketAPIManager(running_system, host="127.0.0.1", port=0)
+        assert manager.bound_port is None
         await manager.start()
         try:
             port = _get_port(manager)
@@ -173,6 +178,7 @@ def test_get_stats_reports_real_broadcast_count(running_system):
                 ), "broadcasts_sent never advanced"
         finally:
             await manager.stop()
+        assert manager.bound_port is None
 
     asyncio.run(scenario())
 
@@ -180,6 +186,9 @@ def test_get_stats_reports_real_broadcast_count(running_system):
 def test_broadcasters_registered_with_system_emission_points(running_system):
     manager = WebSocketAPIManager(running_system)
 
+    assert manager.websocket_server.host == "0.0.0.0"
+    assert manager.websocket_server.port == 8001
+    assert manager.bound_port is None
     broker_subs = running_system.message_broker.subscription_callbacks
     assert any(
         owner == "websocket_api_broadcaster" for owner, _ in broker_subs.values()
