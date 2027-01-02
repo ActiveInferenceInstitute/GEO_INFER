@@ -175,15 +175,15 @@ not presented as a measurement of this checkout.
 
 ## Gauge-replay evidence
 
-The active policy scored 0.04881 across 1,098 station-days, beating all
-fixed-site policies and the blind baseline. It maximized immediate information
-gain and queried Smith on 208 of 366 days. The Smith–Redwood–Chetco rotation
-visited each site 122 times and achieved lower forecast error (0.04491).
+Active querying scored 0.04881 across 1,098 station-days, outperforming
+each fixed gauge and the blind baseline. It selected Smith on 208 of
+366 days. The Smith–Redwood–Chetco rotation queried each gauge 122
+times and achieved a lower Brier score (0.04491).
 
 Rotation won after every seven-day omission [@sec:gauge_replay_method].
-Longer omissions sometimes reversed the ranking [@tbl:gauge_sensitivity].
-Excluding 11 February through 10 May 2024 gave active querying its largest
-advantage, 0.00239 over the remaining 276 days.
+Longer omissions could reverse the ranking [@tbl:gauge_sensitivity].
+Excluding 11 February through 10 May 2024 gave active querying its
+largest lead (0.00239 over 276 days).
 
 | Days omitted | Windows | Active lower | Rotation lower |
 | ------------:| -------:| ------------:| --------------:|
@@ -191,44 +191,35 @@ advantage, 0.00239 over the remaining 276 days.
 | 30           | 337     | 12           | 325            |
 | 90           | 277     | 31           | 246            |
 
-: Paired Brier scores after excluding identical dates from both scores.
-The overlapping windows share one year of observations.
+: Paired scores omit the same dates. Windows overlap within one year.
 {#tbl:gauge_sensitivity}
 
-Each site contributed equally. Active querying scored 0.00768 below
-rotation at Redwood Creek and 0.00810 and 0.01128 above it at Smith and
-Chetco. It beat fixed Chetco by 0.00560 overall but lost by 0.00992 when
-Redwood alone was excluded from scoring.
+Rotation reduced error by 0.00810 at Smith and 0.01128 at Chetco.
+At Redwood Creek, active querying had lower error in both flow classes
+and led by 0.00768 overall. It beat fixed Chetco by 0.00560 across
+sites but trailed by 0.00992 when Redwood was excluded.
 
-Grouping the saved forecasts by observed outcome locates most of the
-difference in the 394 high-flow station-days. Mean squared error on those
-cases was 0.08417 for active querying and 0.07593 for rotation. Their
-contribution to the annual gap was 0.00296 after dividing the summed
-loss difference by all 1,098 station-days. The other 704 station-days
-contributed 0.00094. At Redwood Creek, active querying had lower error
-in both groups. These retrospective groups use the training thresholds
-and leave the original query decisions unchanged.
+We grouped the saved forecasts by observed outcome. On 394 high-flow
+station-days, mean squared error was 0.08417 for active querying and
+0.07593 for rotation. Those cases contributed 0.00296 of the annual
+gap after weighting by their share of all station-days. The remaining
+704 contributed 0.00094.
 
-We also withheld replies from one gauge for one month at a time.
-Each policy attempted one query daily, assumed delivery and retained
-its prediction after a miss. All historical targets remained in scoring.
-A simulated April 2024 outage at Chetco cost active querying 28 replies
-and rotation ten. Annual errors rose to 0.05564 and 0.04741 respectively.
-Rotation scored lower in all 36 paired scenarios across the same year.
-Active querying missed no replies in nine scenarios. Its largest increase
-in error was 0.01138 at Chetco in March.
-[Study guide and outage replay](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/4fb8d705f3d04b2e793afcea5513f91f256a78fa/GEO-INFER-INTRA/docs/examples/gauge_replay.md#simulate-a-gauge-outage)
+We masked one gauge for one month in each of 36 simulations of the
+same year. Both policies attempted one daily query, retained their
+predictions after a miss and scored all targets. Without notice,
+rotation won all 36 comparisons. The April 2024 Chetco outage cost
+active querying 28 replies and rotation ten (errors 0.05564 and
+0.04741). Active querying missed none in nine scenarios. Its largest
+error increase was 0.01138 at Chetco in March.
 
-In a second simulation, observers knew which gauge was unavailable
-when choosing the day's query. Active querying selected the most
-informative available gauge. Rotation substituted the next gauge in
-its cycle and kept its calendar phase. Both received one reply daily.
-Relative to unannounced outages, notice lowered annual error in 23 of
-36 cases for active querying and 31 for rotation. It raised error in
-four and five cases respectively. With notice, rotation scored lower
-in 35 comparisons. Active querying scored lower only at Chetco in
-February 2024 (0.04426 versus 0.04493). The comparisons reuse one
-water year and depend on the substitution rule.
+With notice, active querying chose the most informative available
+gauge. Rotation skipped to the next gauge for that day only.
+Both received one reply daily. Notice lowered error in 23 of 36 cases
+for active querying and 31 for rotation, raising it in four and five
+respectively. Rotation won 35 comparisons under this rule. Active
+querying won only at Chetco in February 2024 (0.04426 versus 0.04493).
+[Study guide and verification](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/f99cccfeef8f2fcb62e1bfd7769a660885deb7a2/GEO-INFER-INTRA/docs/examples/gauge_replay.md#verify-an-existing-report-without-writing-a-new-one)
 
 The pinned GNN exporter checks the retained artifact's dimensions, axis
 order and probabilities. Ontology roles describe the likelihood and
@@ -256,28 +247,21 @@ of the replay or its predictive performance.
 
 ## Coastal observation coverage
 
-A separate coastal example illustrates how location and time metadata
-limit the use of an observation. The archived NOAA CO-OPS station record
-locates Crescent City (9419750) at 41.7456° N, 124.1844° W. Its 1,603
-water level records match the archived series row for row. All carry
-the preliminary flag. The reported timestamps run from 19 January 2026
-at 00:00 through 25 January at 16:12 in six-minute increments. The
-archive omits the time zone.
+NOAA CO-OPS locates Crescent City station 9419750 at 41.7456° N,
+124.1844° W. All 1,603 water levels match the archived series row
+for row and carry preliminary flags. Six-minute timestamps span
+19 January 2026 at 00:00 to 25 January at 16:12. The archive omits
+the time zone. The temporal replay assumes local standard time
+(UTC−08:00) before converting to UTC. Neither location nor sequence
+alone establishes this offset.
 
-The PLACE and Del Norte dashboards show the interval and preliminary
-flags. The marker locates the gauge without indicating whether it is
-currently operating. For a temporal analysis,
-the documented replay separately assumes local standard time (UTC−08:00)
-before converting the timestamps to UTC. A location and an ordered
-sequence alone cannot establish the offset needed to align observations
-across stations. These coastal readings play no part in the river-flow
-forecasts above.
-
-The same archive labels its terrain, shoreline, infrastructure and
-storm inputs as synthetic. The coastal analyzer excludes those layers
-and retains the gauge summary. The short series cannot establish a
-long-term sea level trend. Without independent terrain samples, the
-share of points below a specified elevation remains unknown.
+The PLACE and Del Norte dashboards show the interval and flags.
+The marker establishes no current operating status. The coastal
+analyzer retains the gauge summary and excludes the archive's
+synthetic terrain, shoreline, infrastructure and storm layers.
+The short series cannot establish a long-term sea level trend.
+Without independent terrain samples the share below a given elevation
+remains unknown. These tides play no part in river forecasts.
 
 [Coastal station metadata](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/e67e93fdf39e5c99ef8b95965bcf9334d2042f72/GEO-INFER-PLACE/locations/del_norte_county/del_norte_dashboard/coastal_resilience_analysis_20260125_162113.json) · [Water level archive](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/e67e93fdf39e5c99ef8b95965bcf9334d2042f72/GEO-INFER-PLACE/locations/del_norte_county/del_norte_dashboard/tide_levels_20260125_162113.json)
 
