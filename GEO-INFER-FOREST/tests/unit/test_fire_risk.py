@@ -48,6 +48,29 @@ class TestKBDI:
         )
         assert kbdi_dry[0] > 100.0
 
+    def test_one_day_drying_uses_annual_precip_in_millimetres(self, assessor):
+        """KBDI coefficient -0.001736 multiplies mean annual precip in mm.
+
+        One dry day, 30 C = 86 F, Q=0, R=1200 mm:
+        dQ = 800*(0.968*exp(0.0486*86)-8.30)*1e-3 / (1+10.88*exp(-0.001736*1200)).
+        """
+        kbdi = assessor.calculate_kbdi(
+            np.array([30.0]),
+            np.array([0.0]),
+            mean_annual_precip_mm=1200.0,
+            initial_kbdi=0.0,
+        )
+        numerator = 800.0 * (0.968 * np.exp(0.0486 * 86.0) - 8.30)
+        denominator = 1.0 + 10.88 * np.exp(-0.001736 * 1200.0)
+        expected = numerator / (denominator * 1000.0)
+        assert kbdi[0] == pytest.approx(expected, rel=1e-9)
+        # Inches (1200/25.4) with the same coefficient understate drying.
+        inches = 1200.0 / 25.4
+        understated = numerator / (
+            (1.0 + 10.88 * np.exp(-0.001736 * inches)) * 1000.0
+        )
+        assert kbdi[0] > understated * 2
+
 
 class TestAngstromIndex:
     def test_high_danger(self, assessor):

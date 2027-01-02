@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keetch-Byram daily drying now multiplies the published coefficient
+  -0.001736 by mean annual precipitation in millimetres, not by inches.
+  This corrects the existing drought-factor formula; it is not a new
+  fire-weather system.
 - The Homeward dashboard and application servers start without a reverse DNS
   lookup, which could block them for more than 30 seconds on macOS.
 - The Homeward Evidence tab no longer scrolls sideways on narrow phones with
