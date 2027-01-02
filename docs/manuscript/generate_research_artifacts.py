@@ -177,7 +177,7 @@ SPINE_COLOR = "#921818"
 STATUS_COLORS = {
     "passed": "#222222",
     "failed": "#b00000",
-    "timeout": "#9b5600",
+    "timeout": "#792f2f",
     "not-run": "#8a8a8a",
 }
 
