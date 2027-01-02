@@ -13,6 +13,7 @@ Workflows workspace within GEO-INFER.
 - `gnn-interchange.yml`
 - `homeward.yml`
 - `import-probes.yml`
+- `manuscript-template.yml`
 - `place-download-windows.yml`
 - `release.yml`
 
@@ -35,6 +36,9 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
 - Validate workflow syntax with `actionlint`; CI runs the `workflow-lint` job.
 - The manuscript job checks that `pandoc-crossref` was built for the installed
   Pandoc version before it renders the PDF.
+- Use `manuscript-template.yml` for a separate docxology/template PDF.
+  Download `geo-infer-template-attempt` and keep the receipt digest from the
+  job summary for [offline checks](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#verify-an-archived-attempt).
 - Do not add a workflow that weakens the strict repository, test, model, or
   source-hygiene gates.
 

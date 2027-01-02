@@ -951,3 +951,34 @@ def test_cpu_workspace_binds_native_lookup_after_frozen_install():
 
     assert "./.github/actions/sync-cpu-workspace" not in _dump(jobs["build-smoke"])
     assert "--no-project" in _dump(jobs["build-smoke"])
+
+
+def test_template_pdf_is_a_separate_read_only_render():
+    workflow = _load("manuscript-template.yml")
+    assert set(_trigger(workflow)) == {"pull_request", "workflow_dispatch"}
+    assert workflow["permissions"] == {"contents": "read"}
+    job = workflow["jobs"]["template"]
+    assert "permissions" not in job
+    guard = "github.event.pull_request.head.repo.full_name == github.repository"
+    assert guard in job["if"]
+    assert job["steps"][0]["with"]["persist-credentials"] is False
+    assert job["steps"][0]["with"]["ref"] == "${{ env.GEO_SOURCE_COMMIT }}"
+    pin = job["env"]["GEO_TEMPLATE_COMMIT"]
+    assert re.fullmatch(r"[0-9a-f]{40}", pin)
+    guide = REPO_ROOT / "GEO-INFER-INTRA/docs/integration/manuscript_rendering.md"
+    assert f"export GEO_TEMPLATE_COMMIT={pin}" in guide.read_text(encoding="utf-8")
+    steps = {step.get("name"): step for step in job["steps"]}
+    shared = _load("ci.yml")["jobs"]["manuscript"]["steps"]
+    tools = "Install pinned pandoc and pandoc-crossref"
+    assert steps[tools] == next(step for step in shared if step.get("name") == tools)
+    script = "\n".join(step.get("run", "") for step in job["steps"])
+    assert '--template-python "$template/.venv/bin/python"' in script
+    assert '--template-revision "$GEO_TEMPLATE_COMMIT"' in script
+    assert "--allow-dirty-template-render" not in script
+    assert script.index("--preflight") < script.index("--verify-template-receipt")
+    assert "--expect-receipt-sha256" in script
+    assert "TestGaugeEvidence" in script
+    upload = steps["Retain verified template attempt"]
+    assert "if" not in upload
+    assert upload["with"]["path"] == "${{ runner.temp }}/verified-attempts/"
+    assert upload["with"]["if-no-files-found"] == "error"

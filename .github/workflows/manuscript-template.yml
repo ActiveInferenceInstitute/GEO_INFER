@@ -1,0 +1,182 @@
+name: GEO-INFER template PDF
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - ".github/workflows/manuscript-template.yml"
+      - "docs/manuscript/**/*.md"
+      - "docs/manuscript/references.bib"
+      - "tests/test_manuscript_pdf_layout.py"
+      - "scripts/render_manuscript_pdf.py"
+      - "GEO-INFER-TEST/src/geo_infer_test/_template_worker.py"
+      - "GEO-INFER-TEST/src/geo_infer_test/manuscript_rendering.py"
+
+permissions:
+  contents: read
+
+jobs:
+  template:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      UV_PYTHON: "3.11"
+      GEO_TEMPLATE_COMMIT: d1b97eee637ae0a2f3baaf800fbbbd288e90fc1e
+      GEO_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Bind the receipt to the source revision even on pull requests.
+          ref: ${{ env.GEO_SOURCE_COMMIT }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Provision PyTensor BLAS
+        uses: ./.github/actions/provision-pytensor-blas
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.7"
+          enable-cache: true
+          cache-suffix: cpu-workspace-py3.11
+          save-cache: false
+          cache-dependency-glob: |
+            **/pyproject.toml
+            **/uv.lock
+            .python-version
+
+      - name: Install locked workspace dependencies
+        uses: ./.github/actions/sync-cpu-workspace
+
+      - name: Generate research artifacts
+        run: |
+          uv run --no-sync python scripts/gate.py manuscript-artifacts manuscript-convergence
+
+      - name: Install the LaTeX render toolchain
+        # Minimal fail-closed set: xelatex plus the packages the preamble
+        # and pandoc's defaults need (seqsplit, fvextra, cleveref,
+        # longtable), and poppler for the layout tests' pdftotext and
+        # pdfinfo.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            texlive-xetex texlive-latex-recommended texlive-latex-extra \
+            texlive-fonts-recommended lmodern poppler-utils texlive-plain-generic
+
+      - name: Install pinned pandoc and pandoc-crossref
+        # The 0.3.25 and 0.3.25a builds report the same filter version.
+        # Check which Pandoc each was built against before rendering.
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/pandoc.tar.gz \
+            https://github.com/jgm/pandoc/releases/download/3.11/pandoc-3.11-linux-amd64.tar.gz
+          echo "37edb3bbcf722f921a009941bf5874e2e0c09263226c9b4a2d980788cb062ab6  /tmp/pandoc.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/pandoc.tar.gz -C /usr/local --strip-components=1 \
+            --no-same-owner pandoc-3.11/bin
+          curl -fsSL -o /tmp/pandoc-crossref.tar.xz \
+            https://github.com/lierdakil/pandoc-crossref/releases/download/v0.3.25a/pandoc-crossref-Linux-X64.tar.xz
+          echo "7f8b7c5c91233db2dcb1145fa580a9ee8343695589bdb0ece8661490bc12a644  /tmp/pandoc-crossref.tar.xz" | sha256sum -c -
+          sudo tar -xJf /tmp/pandoc-crossref.tar.xz -C /usr/local/bin --no-same-owner \
+            pandoc-crossref
+          pandoc_version="$(pandoc --version | awk 'NR == 1 && $1 == "pandoc" { print $2 }')"
+          filter_build="$(pandoc-crossref --version)"
+          printf 'pandoc %s\n%s\n' "$pandoc_version" "$filter_build"
+          if [[ -z "$pandoc_version" || "$filter_build" != *"built with Pandoc v${pandoc_version},"* ]]; then
+            echo "::error::pandoc-crossref must be built for the installed Pandoc version"
+            exit 1
+          fi
+
+      - name: Prepare isolated template checkout
+        run: |
+          set -euo pipefail
+          unset VIRTUAL_ENV UV_PROJECT_ENVIRONMENT UV_PYTHON
+          template="$RUNNER_TEMP/geo-paper-template"
+          git clone --no-checkout --filter=blob:none https://github.com/docxology/template.git "$template"
+          git -C "$template" switch --detach "$GEO_TEMPLATE_COMMIT"
+          test "$(git -C "$template" rev-parse HEAD)" = "$GEO_TEMPLATE_COMMIT"
+          uv sync --project "$template" --frozen --python 3.14 --no-default-groups --group rendering
+          "$template/.venv/bin/python" -I -B -c 'import sys; print(sys.version, sys.prefix)'
+
+      - name: Preflight and render the clean source
+        run: |
+          set -euo pipefail
+          template="$RUNNER_TEMP/geo-paper-template"
+          command=(uv run --frozen --no-sync python -B scripts/render_manuscript_pdf.py
+                   --template-root "$template" --template-python "$template/.venv/bin/python"
+                   --template-revision "$GEO_TEMPLATE_COMMIT")
+          "${command[@]}" --preflight
+          "${command[@]}"
+
+      - name: Verify the transferred attempt and inspect the PDF
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          receipts=(output/pdf/template-attempts/*/receipt.json)
+          test "${#receipts[@]}" -eq 1
+          digest="$(sha256sum "${receipts[0]}" | cut -d ' ' -f 1)"
+          archive="$RUNNER_TEMP/verified-attempts"
+          cp -R output/pdf/template-attempts "$archive"
+          uv run --frozen --no-sync python -B scripts/render_manuscript_pdf.py \
+            --verify-template-receipt "$archive"/*/receipt.json --expect-receipt-sha256 "$digest" \
+            | tee "$RUNNER_TEMP/verification.json"
+          python - "$RUNNER_TEMP/verification.json" <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          report = json.loads(Path(sys.argv[1]).read_text())
+          expected = {
+              "verified": True,
+              "development": False,
+              "cover_binding": "path_and_digest",
+              "source_revision": os.environ["GEO_SOURCE_COMMIT"],
+              "template_revision": os.environ["GEO_TEMPLATE_COMMIT"],
+          }
+          for key, value in expected.items():
+              if report[key] != value:
+                  raise SystemExit(f"Unexpected {key}: {report[key]}")
+          pdf = Path(report["pdf_path"])
+          if pdf.read_bytes() != Path("output/pdf/GEO-INFER_combined.pdf").read_bytes():
+              raise SystemExit("Archived PDF differs from the shared copy")
+          def read(*args):
+              return subprocess.check_output(args, text=True, timeout=30)
+          images = read("pdfimages", "-f", "1", "-l", "1", "-list", pdf)
+          if not re.search(r"^\s*1\s+\d+\s+image\s", images, re.M):
+              raise SystemExit("No cover image found on page one")
+          pages = read("pdftotext", pdf, "-").rstrip().split("\f")
+          if not any(re.search(r"^\s*Contents\s*$", p, re.M | re.I) for p in pages[1:5]):
+              raise SystemExit("Contents heading missing after the cover")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              for key in ("source_revision", "template_revision", "receipt_sha256", "pdf_sha256"):
+                  print(f"- {key} `{report[key]}`", file=out)
+              print(f"- {len(pages)} pages, cover image and contents heading detected", file=out)
+          print(f"{len(pages)} pages, cover image and contents heading detected")
+          PY
+          uv run --frozen --no-sync python -m pytest tests/test_manuscript_pdf_layout.py::TestGaugeEvidence
+
+      - name: Retain verified template attempt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: geo-infer-template-attempt
+          path: ${{ runner.temp }}/verified-attempts/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Show worker diagnostics on failure
+        if: failure()
+        run: |
+          shopt -s nullglob
+          for log in output/pdf/template-attempts/*/render.log; do
+            tail -n 60 "$log"
+          done
