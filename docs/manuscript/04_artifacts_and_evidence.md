@@ -210,6 +210,17 @@ Active querying missed no replies in nine scenarios. Its largest increase
 in error was 0.01138 at Chetco in March.
 [Study guide and outage replay](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/4fb8d705f3d04b2e793afcea5513f91f256a78fa/GEO-INFER-INTRA/docs/examples/gauge_replay.md#simulate-a-gauge-outage)
 
+In a second simulation, observers knew which gauge was unavailable
+when choosing the day's query. Active querying selected the most
+informative available gauge. Rotation substituted the next gauge in
+its cycle and kept its calendar phase. Both received one reply daily.
+Relative to unannounced outages, notice lowered annual error in 23 of
+36 cases for active querying and 31 for rotation. It raised error in
+four and five cases respectively. With notice, rotation scored lower
+in 35 comparisons. Active querying scored lower only at Chetco in
+February 2024 (0.04426 versus 0.04493). The comparisons reuse one
+water year and depend on the substitution rule.
+
 The pinned GNN exporter checks the retained artifact's dimensions, axis
 order and probabilities. Ontology roles describe the likelihood and
 posterior manually. The sole report modality's role,

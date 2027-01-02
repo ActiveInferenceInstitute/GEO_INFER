@@ -52,7 +52,10 @@ def load_replay(
     data = json.loads(
         path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object
     )
-    if isinstance(data, dict) and data.get("schema") == "geo-infer-gauge-outage/v1":
+    if isinstance(data, dict) and data.get("schema") in (
+        "geo-infer-gauge-outage/v1",
+        "geo-infer-gauge-outage/v2",
+    ):
         raise ValueError(
             "Outage comparison supplied. Plot a replay made without --outage."
         )
