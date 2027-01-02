@@ -7,8 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `WildfireRiskAnalyzer.calculate_fire_weather_index` accepts
+  `hemisphere="south"`. Duff and drought codes then use the Canadian monthly
+  factors six months away, the published southern-hemisphere shift. Northern
+  calls are unchanged, and fine fuel moisture still ignores the month. The
+  daily Van Wagner (1987) step already on main is what issue 261 asked for.
+
 ### Fixed
 
+- Keetch-Byram daily drying now multiplies the published coefficient
+  -0.001736 by mean annual precipitation in millimetres, not by inches.
+  This corrects the existing drought-factor formula; it is not a new
+  fire-weather system.
 - The Homeward dashboard and application servers start without a reverse DNS
   lookup, which could block them for more than 30 seconds on macOS.
 - The Homeward Evidence tab no longer scrolls sideways on narrow phones with

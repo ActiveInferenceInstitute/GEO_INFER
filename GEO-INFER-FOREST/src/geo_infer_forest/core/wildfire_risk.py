@@ -241,6 +241,7 @@ class WildfireRiskAnalyzer:
         observation: FireWeatherObservation,
         *,
         previous_codes: Mapping[str, float] | None = None,
+        hemisphere: str = "north",
     ) -> dict[str, Any]:
         """Calculate one daily step of the Canadian fire weather equations.
 
@@ -249,7 +250,10 @@ class WildfireRiskAnalyzer:
         Report 35. Supply local noon temperature (°C), relative humidity
         (%), wind speed (km/h), prior 24-hour rain (mm), and an ISO local
         timestamp. The fixed Canadian monthly factors assume northern
-        mid-latitudes. No overwintering or latitude correction is applied.
+        mid-latitudes. ``hemisphere="south"`` shifts those monthly factors by
+        six months, the Canadian Forest Service convention for the southern
+        hemisphere. Fine fuel has no monthly factor. No overwintering and no
+        continuous latitude adjustment of day length are applied.
 
         Pass the preceding day's result["components"] for the same station
         as previous_codes. Omitting it starts a new series at FFMC 85,
@@ -266,6 +270,10 @@ class WildfireRiskAnalyzer:
         if not 0 <= rh <= 100 or wind < 0 or precip < 0:
             raise ValueError("humidity must be 0–100% and wind and rain nonnegative")
         month = datetime.fromisoformat(observation.timestamp).month
+        if hemisphere == "south":
+            month = ((month - 1 + 6) % 12) + 1
+        elif hemisphere != "north":
+            raise ValueError("hemisphere must be 'north' or 'south'")
         if previous_codes is None:
             old_ffmc, old_dmc, old_dc = 85.0, 6.0, 15.0
         else:
@@ -342,6 +350,7 @@ class WildfireRiskAnalyzer:
             "initialization": "start_up"
             if previous_codes is None
             else "previous_codes",
+            "hemisphere": hemisphere,
             "weather_conditions": {
                 "temperature_c": temp,
                 "humidity_pct": rh,
