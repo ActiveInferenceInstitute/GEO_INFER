@@ -404,6 +404,43 @@ class TestRunVerification:
 
         monkeypatch.setattr(execution, "run_command", _run)
 
+    @pytest.mark.parametrize(
+        "extra",
+        [
+            ["--module-timeout", "700"],
+            ["--full-validation", "--check", "--module-timeout", "700"],
+            ["--full-validation", "--module-timeout", "599"],
+            ["--full-validation", "--module-timeout", "3001"],
+            ["--full-validation", "--module-timeout", "inf"],
+        ],
+    )
+    def test_invalid_module_deadlines_fail_before_execution(self, generator, extra):
+        with pytest.raises(SystemExit) as error:
+            generator._parse_args(extra)
+        assert error.value.code == 2
+
+    def test_full_module_deadline_preserves_selection_and_records_exact_commands(
+        self, generator, tmp_path, monkeypatch
+    ):
+        for directory in ("src", "examples"):
+            (tmp_path / "GEO-INFER-FIXTURE" / directory).mkdir(parents=True)
+        (tmp_path / "docs" / "manuscript").mkdir(parents=True)
+        self._fake_run(monkeypatch, generator, [(0, "", "")])
+        args = generator._parse_args(["--full-validation", "--module-timeout", "3000"])
+        normal = generator.run_verification(tmp_path, full_validation=True)
+        custom = generator.run_verification(
+            tmp_path, full_validation=True, module_timeout=args.module_timeout
+        )
+        assert [r.name for r in custom] == [r.name for r in normal]
+        assert len(custom) == 11
+        for before, after in zip(normal, custom, strict=True):
+            if before.name in ("unit-tests", "integration-tests", "performance-tests"):
+                assert before.command.endswith("--timeout 600")
+                assert after.command == before.command.removesuffix("600") + "3000"
+            else:
+                assert after.command == before.command
+        assert generator.FULL_VALIDATION_TIMEOUT_SECONDS == 3600
+
     def test_run_verification_maps_an_exit_code_to_a_bounded_failed_tail(
         self, generator: ModuleType, tmp_path: Path, monkeypatch
     ) -> None:
@@ -903,7 +940,7 @@ class TestRunVerificationTimeout:
     ) -> None:
         name = generator.VERIFICATION_COMMANDS[0][0]
 
-        def _run(_root, *, full_validation):
+        def _run(_root, *, full_validation, module_timeout=None):
             return (
                 generator.VerificationResult(
                     name=name,
@@ -1053,3 +1090,43 @@ def test_publication_check_reads_local_attempt_identity(
     (path.parent / "stdout.log").write_bytes(b"changed")
     with pytest.raises(RuntimeError, match="changed publication artifact"):
         generator._validate_publication_receipts(root, record)
+
+
+@pytest.mark.parametrize(
+    "requested,stored_timeout", [(None, 1800), (1800, 600), (1800, 1800)]
+)
+def test_custom_deadlines_require_a_fresh_measurement_but_keep_preview(
+    generator, tmp_path, repo_inventory, monkeypatch, requested, stored_timeout
+):
+    name, command = generator._full_validation_commands(stored_timeout)[1]
+    result = dataclasses.replace(_result(generator, name, "passed", 0), command=command)
+    record = generator.VerificationRecord(
+        (result,), repo_inventory.commit, repo_inventory.source_hash, True
+    )
+    generator._write_json(
+        generator._verification_record_path(tmp_path),
+        generator._verification_payload(record),
+    )
+    options = dict(full_validation=True, reuse_verification=True)
+    assert (
+        generator.resolve_verification(
+            tmp_path, repo_inventory, verify=False, **options
+        )
+        == record
+    )
+    matching = generator.load_matching_verification(
+        tmp_path, repo_inventory, full_validation=True
+    )
+    assert matching == (record.results if stored_timeout == 600 else None)
+    calls = []
+
+    def measure(root, *, full_validation, module_timeout):
+        calls.append((root, full_validation, module_timeout))
+        return (_result(generator, name, "timeout", 1),)
+
+    monkeypatch.setattr(generator, "run_verification", measure)
+    measured = generator.resolve_verification(
+        tmp_path, repo_inventory, verify=True, module_timeout=requested, **options
+    )
+    assert calls == [(tmp_path, True, requested)]
+    assert measured.results[0].status == "timeout"

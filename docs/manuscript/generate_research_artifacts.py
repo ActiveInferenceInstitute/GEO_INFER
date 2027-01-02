@@ -395,28 +395,25 @@ VERIFICATION_COMMANDS: tuple[tuple[str, str], ...] = (
     ),
 )
 
-FULL_VALIDATION_COMMANDS: tuple[tuple[str, str], ...] = (
-    (
-        "unit-tests",
-        "uv run python GEO-INFER-TEST/run_unified_tests.py "
-        "--category unit --timeout 600",
-    ),
-    (
-        "integration-tests",
-        "uv run python GEO-INFER-TEST/run_unified_tests.py "
-        "--category integration --timeout 600",
-    ),
-    (
-        "performance-tests",
-        "uv run python GEO-INFER-TEST/run_unified_tests.py "
-        "--category performance --timeout 600",
-    ),
-    (
-        "h3-contracts",
-        "uv run python GEO-INFER-TEST/run_unified_tests.py --h3-migration",
-    ),
-)
 
+def _full_validation_commands(module_timeout: int = 600) -> tuple[tuple[str, str], ...]:
+    """Set only the inner module deadline. The category budget stays fixed."""
+    if type(module_timeout) is not int or not 600 <= module_timeout <= 3000:
+        raise ValueError("module timeout must be an integer from 600 to 3000 seconds")
+    runner = "uv run python GEO-INFER-TEST/run_unified_tests.py"
+    return (
+        *(
+            (
+                f"{category}-tests",
+                f"{runner} --category {category} --timeout {module_timeout}",
+            )
+            for category in ("unit", "integration", "performance")
+        ),
+        ("h3-contracts", f"{runner} --h3-migration"),
+    )
+
+
+FULL_VALIDATION_COMMANDS = _full_validation_commands()
 
 FULL_VALIDATION_GROUPS = frozenset(name for name, _ in FULL_VALIDATION_COMMANDS)
 ALL_COMMAND_GROUPS = frozenset(
@@ -2012,6 +2009,15 @@ def _local_receipt_paths(root: Path, record: VerificationRecord) -> bool:
     return True
 
 
+def _uses_default_suite_commands(record: VerificationRecord) -> bool:
+    """An extended local deadline cannot supply a default verification run."""
+    suites = dict(FULL_VALIDATION_COMMANDS)
+    return all(
+        item.name not in suites or item.command == suites[item.name]
+        for item in record.results
+    )
+
+
 def load_matching_verification(
     root: Path, inventory: RepositoryInventory, *, full_validation: bool
 ) -> tuple[VerificationResult, ...] | None:
@@ -2032,7 +2038,10 @@ def load_matching_verification(
         return None
     if stored.source_commit != inventory.commit:
         return None
-    if stored.full_validation_requested != full_validation:
+    if (
+        stored.full_validation_requested != full_validation
+        or not _uses_default_suite_commands(stored)
+    ):
         return None
     return stored.results
 
@@ -2110,6 +2119,7 @@ def resolve_verification(
     verify: bool,
     full_validation: bool,
     reuse_verification: bool,
+    module_timeout: int | None = None,
 ) -> VerificationRecord:
     """Return the verification record this build publishes.
 
@@ -2144,12 +2154,16 @@ def resolve_verification(
         another tree, and an empty record only when there is no stored
         evidence at all.
     """
+    if module_timeout is not None and not (verify and full_validation):
+        raise ValueError("module timeout requires fresh full validation")
     stored = _prune_undefined_groups(_load_stored_verification(root))
     tier = _effective_tier(stored, full_validation=full_validation)
     if (
-        reuse_verification
+        module_timeout is None
+        and reuse_verification
         and stored is not None
         and _local_receipt_paths(root, stored)
+        and (not verify or _uses_default_suite_commands(stored))
         and (
             stored.source_hash == inventory.source_hash
             and stored.source_commit == inventory.commit
@@ -2177,7 +2191,9 @@ def resolve_verification(
                 file=sys.stderr,
             )
         return VerificationRecord(
-            results=run_verification(root, full_validation=tier),
+            results=run_verification(
+                root, full_validation=tier, module_timeout=module_timeout
+            ),
             source_commit=inventory.commit,
             source_hash=inventory.source_hash,
             full_validation_requested=tier,
@@ -2261,7 +2277,7 @@ def _verification_argv(command: str, root: Path) -> list[str]:
 
 
 def run_verification(
-    root: Path, *, full_validation: bool = False
+    root: Path, *, full_validation: bool = False, module_timeout: int | None = None
 ) -> tuple[VerificationResult, ...]:
     """Run and record the research verification commands.
 
@@ -2291,10 +2307,14 @@ def run_verification(
             "process with --verify --rerun-verification."
         )
 
-    commands = (
-        *VERIFICATION_COMMANDS,
-        *(FULL_VALIDATION_COMMANDS if full_validation else ()),
+    if module_timeout is not None and not full_validation:
+        raise ValueError("module timeout requires full validation")
+    suites = (
+        FULL_VALIDATION_COMMANDS
+        if module_timeout is None
+        else _full_validation_commands(module_timeout)
     )
+    commands = (*VERIFICATION_COMMANDS, *(suites if full_validation else ()))
     if not commands:
         raise ValueError("Verification must select at least one command group")
     names = [name for name, _command in commands]
@@ -2977,6 +2997,7 @@ def generate(
     allow_dirty: bool = False,
     publication: bool = False,
     reuse_verification: bool = True,
+    module_timeout: int | None = None,
 ) -> dict[str, Any]:
     """Generate the complete evidence bundle and resolved manuscript.
 
@@ -3095,6 +3116,7 @@ def generate(
         verify=verify,
         full_validation=full_validation,
         reuse_verification=reuse_verification and not publication,
+        module_timeout=module_timeout,
     )
     verification = record.results
     # The runner retains failed attempts independently. Reject an invalid
@@ -3540,6 +3562,13 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="also run the full unit, integration, performance, and H3 suites",
     )
     parser.add_argument(
+        "--module-timeout",
+        type=int,
+        metavar="SECONDS",
+        help="rerun full validation with 600 to 3000 seconds per unit, integration "
+        "and performance module (default 600). Each category still has one hour",
+    )
+    parser.add_argument(
         "--publication",
         action="store_true",
         help=(
@@ -3584,6 +3613,13 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         ),
     )
     args = parser.parse_args(argv)
+    if args.module_timeout is not None:
+        if not args.full_validation or args.check:
+            parser.error("--module-timeout requires --full-validation without --check")
+        try:
+            _full_validation_commands(args.module_timeout)
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.refresh_config and any(
         (
             args.check,
@@ -3625,6 +3661,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             allow_dirty=args.allow_dirty,
             publication=args.publication,
             reuse_verification=not args.rerun_verification,
+            module_timeout=args.module_timeout,
         )
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"research artifact generation failed: {exc}", file=sys.stderr)
