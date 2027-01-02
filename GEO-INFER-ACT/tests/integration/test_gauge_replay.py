@@ -242,6 +242,81 @@ def test_monthly_scores_partition_the_continuous_holdout(replay):
     ] == ["2023-12", "2024-01", "2024-05"]
 
 
+def test_paired_sensitivity_matches_scoring_omissions_in_daily_traces(replay):
+    days = replay["days"]
+    dates = [day["date"] for day in days]
+    actual = np.asarray([day["actual"] for day in days])
+    active_loss = (np.asarray([day["forecast"] for day in days]) - actual) ** 2
+    sites = ("smith", "redwood", "chetco")
+    alternatives = {
+        **{name: "baselines" for name in (*sites, "rotate", "blind")},
+        **{
+            "-".join(order): "rotations"
+            for order in permutations(sites)
+            if order != sites
+        },
+    }
+    paired = replay["paired_sensitivity"]
+    assert len(alternatives) == 10
+    assert paired.keys() == alternatives.keys()
+
+    for name, group in alternatives.items():
+        forecast = np.asarray([day[group][name]["forecast"] for day in days])
+        comparator_loss = (forecast - actual) ** 2
+        comparison = paired[name]
+        assert comparison["brier_delta"] == pytest.approx(
+            active_loss.mean() - comparator_loss.mean(), abs=1e-12, rel=0
+        ), name
+        assert comparison["omit_station"].keys() == set(sites)
+        for index, site in enumerate(sites):
+            kept_sites = [other for other in range(len(sites)) if other != index]
+            expected = (
+                active_loss[:, kept_sites].mean()
+                - comparator_loss[:, kept_sites].mean()
+            )
+            assert comparison["omit_station"][site] == pytest.approx(
+                expected, abs=1e-12, rel=0
+            ), (name, site)
+
+        assert comparison["omit_days"].keys() == {"7", "30", "90"}
+
+        for length in (7, 30, 90):
+            deltas = []
+            for start in range(len(days) - length + 1):
+                # Keep the original forecasts. Exclude these dates only when scoring.
+                kept = np.ones(len(days), dtype=bool)
+                kept[start : start + length] = False
+                deltas.append(active_loss[kept].mean() - comparator_loss[kept].mean())
+
+            row = comparison["omit_days"][str(length)]
+            assert row["windows"] == len(days) - length + 1, (name, length)
+            wins = sum(delta < -1e-12 for delta in deltas)
+            assert row["active_lower"] == wins, (name, length)
+            assert row["ties"] == sum(abs(delta) <= 1e-12 for delta in deltas)
+            assert row["comparator_lower"] == sum(delta > 1e-12 for delta in deltas)
+            for key, index in (("min", np.argmin(deltas)), ("max", np.argmax(deltas))):
+                extreme = row[key]
+                assert extreme["start"] == dates[index], (name, length, key)
+                assert extreme["end"] == dates[index + length - 1], (name, length, key)
+                assert extreme["delta"] == pytest.approx(
+                    deltas[index], abs=1e-12, rel=0
+                ), (name, length, key)
+
+    primary = paired["rotate"]
+    assert [primary["omit_days"][str(n)]["active_lower"] for n in (7, 30, 90)] == [
+        0,
+        12,
+        31,
+    ]
+    assert primary["brier_delta"] > 0
+    assert all(delta > 0 for delta in primary["omit_station"].values())
+    assert (
+        paired["chetco"]["brier_delta"]
+        < 0
+        < paired["chetco"]["omit_station"]["redwood"]
+    )
+
+
 def test_equal_query_budgets_and_rotation_sensitivity(replay):
     scores = replay["scores"]
     assert scores["active"]["queries"] == [208, 83, 75]
@@ -282,7 +357,8 @@ def test_reject_relabelled_model_even_with_copied_source_digest(data, artifact):
         replay_gauges(data, FactoredGNNArtifact.from_dict(model))
 
 
-def test_plot_replay_is_create_only(tmp_path, replay):
+@pytest.mark.parametrize("sensitivity", [False, True])
+def test_plot_replay_is_create_only(tmp_path, replay, sensitivity):
     """The study chart renders the whole held-out year without a tile service."""
     import subprocess
     import sys
@@ -296,9 +372,24 @@ def test_plot_replay_is_create_only(tmp_path, replay):
         str(report),
         str(figure),
     ]
+    if sensitivity:
+        command.append("--sensitivity")
     subprocess.run(command, check=True, timeout=90)
     original = figure.read_bytes()
     assert original.startswith(b"\x89PNG\r\n\x1a\n")
     again = subprocess.run(command, capture_output=True, check=False, timeout=90)
     assert again.returncode == 1
     assert figure.read_bytes() == original
+
+    if sensitivity:
+        # The alternate view computes its curves from saved predictions. A
+        # stale headline score must be rejected before creating a new image.
+        changed = deepcopy(replay)
+        changed["scores"]["rotate"]["brier"] += 0.01
+        report.write_bytes(encode_source(changed))
+        rejected = tmp_path / "stale.png"
+        command[3] = str(rejected)
+        result = subprocess.run(command, capture_output=True, check=False, timeout=90)
+        assert result.returncode == 1
+        assert b"Daily forecasts disagree" in result.stderr + result.stdout
+        assert not rejected.exists()

@@ -182,6 +182,59 @@ def _simulate(model, evaluator, strategy, n_days, observe, order=(0, 1, 2)):
     return np.array(forecasts), queries, gains
 
 
+def _paired_sensitivity(days: list[dict]) -> dict:
+    """Rescore fixed trajectories, leaving out dates or sites only after inference.
+
+    Each day contributes one paired loss difference averaged across sites.
+    Keeping the forecasts fixed measures the influence of score terms, not
+    the effect of a gauge outage on later beliefs or decisions.
+    """
+    actual = np.array([day["actual"] for day in days])
+    active_loss = (np.array([day["forecast"] for day in days]) - actual) ** 2
+    n = len(days)
+    comparisons = {}
+    for group in ("baselines", "rotations"):
+        for name in days[0][group]:
+            forecasts = np.array([day[group][name]["forecast"] for day in days])
+            paired = active_loss - (forecasts - actual) ** 2
+            daily = paired.mean(axis=1)
+            cumulative = np.concatenate(([0.0], np.cumsum(daily)))
+            total = daily.sum()
+            omissions = {}
+            for length in (7, 30, 90):
+                # Subtract every contiguous window in one pass, without
+                # wrapping September into the previous October.
+                removed = cumulative[length:] - cumulative[:-length]
+                remaining = (total - removed) / (n - length)
+                lower = int(np.count_nonzero(remaining < -1e-12))
+                higher = int(np.count_nonzero(remaining > 1e-12))
+                summary = {
+                    "windows": len(remaining),
+                    "active_lower": lower,
+                    "comparator_lower": higher,
+                    "ties": len(remaining) - lower - higher,
+                }
+                for key, index in (
+                    ("min", int(remaining.argmin())),
+                    ("max", int(remaining.argmax())),
+                ):
+                    summary[key] = {
+                        "start": days[index]["date"],
+                        "end": days[index + length - 1]["date"],
+                        "delta": float(remaining[index]),
+                    }
+                omissions[str(length)] = summary
+            comparisons[name] = {
+                "brier_delta": float(total / n),
+                "omit_days": omissions,
+                "omit_station": {
+                    site: float(np.delete(paired, i, axis=1).mean())
+                    for i, site in enumerate(FIXED)
+                },
+            }
+    return comparisons
+
+
 def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
     """Compare policies and retain each pre-observation forecast alongside its date.
 
@@ -259,6 +312,7 @@ def replay_gauges(dataset: dict, artifact: FactoredGNNArtifact) -> dict:
         rotations[name] = float(np.mean((forecasts - actual) ** 2))
         add_trace("rotations", name, forecasts, queries)
     report.update(
+        paired_sensitivity=_paired_sensitivity(report["days"]),
         rotation_brier=rotations,
         scores=scores,
         monthly=periods,

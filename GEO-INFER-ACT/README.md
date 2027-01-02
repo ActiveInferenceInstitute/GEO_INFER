@@ -257,7 +257,10 @@ across three H3-indexed USGS stations. The archived responses, daily table,
 factored GNN source and exported artifact are in `examples/gauges/`.
 `geo_infer_act.runners.gauge_replay` fits two water years and scores
 the next one before each query. `examples/plot_gauge_replay.py` draws the
-locations, observed high flows and policy comparison.
+locations, observed high flows and policy comparison. Pass
+`--sensitivity` to see how the ranking changes when the score excludes
+a week, 30 days or 90 days. The report also gives score differences with each
+station omitted in turn.
 
 ## Cascadia River Homing Example
 

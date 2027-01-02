@@ -34,6 +34,8 @@ uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- \
   --artifact "$g/gauges.geo-infer.json"
 uv run --frozen --no-sync python GEO-INFER-ACT/examples/plot_gauge_replay.py \
   "$out/replay.json" "$out/replay.png"
+uv run --frozen --no-sync python GEO-INFER-ACT/examples/plot_gauge_replay.py \
+  "$out/replay.json" "$out/sensitivity.png" --sensitivity
 echo "$out"
 ```
 
@@ -141,6 +143,78 @@ The results cover a single held-out year with temporally correlated days.
 The thresholds are relative to this training sample. They are unsuitable
 as official flood stages or as operating rules for emergency monitoring.
 
+## Which dates and stations change the ranking?
+
+Keep the entire replay fixed. For each date and station, subtract the
+comparison policy's squared error from the active policy's squared error.
+Averaging these paired differences gives the active Brier score minus
+the comparison score. A negative difference favors active querying.
+
+The rotation starting at Smith won by 0.00390 over the full year. Would
+it still win if we excluded a single wet spell from the score? Slide a
+window along the 366 days and omit the same dates at all three stations.
+Each window starts one day later than the previous one and must fit
+entirely within the year.
+
+![Brier differences after leaving out consecutive dates. Rotation wins after every weekly omission. Some longer omissions around February favor active querying.](../../../GEO-INFER-ACT/examples/gauges/sensitivity.png)
+
+| Days omitted | Windows | Active lower | Rotation lower | Smallest difference | Largest difference |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 7 | 360 | 0 | 360 | +0.00189 | +0.00624 |
+| 30 | 337 | 12 | 325 | −0.00009 | +0.00692 |
+| 90 | 277 | 31 | 246 | −0.00239 | +0.00908 |
+
+The smallest 30-day difference came from excluding 14 February through
+14 March 2024, inclusive. The two policies were then nearly tied. In
+contrast, excluding 4 December 2023 through 2 January 2024 widened the
+rotation's advantage. Overlapping windows share most of their dates.
+These counts describe the influence of particular periods within this
+year. They cannot supply independent replications or confidence limits.
+
+**Which gauges get scored also matters.** If only Smith and Chetco count
+toward the score, always querying Chetco beats active querying by 0.00992.
+Across all three stations, active beats Chetco by 0.00560. That reversal
+occurs even though active wins against Chetco under every time window
+above. The Smith–Redwood–Chetco rotation still beats active after excluding
+any one station from scoring. Its margin falls to 0.00021 without Chetco.
+
+The model still learned from all three stations and each policy still saw
+its original sequence of readings. Estimating the effect of a sensor outage
+would require a new replay with a different observation process.
+
+### Read the paired comparisons
+
+`paired_sensitivity` contains all ten comparisons against active querying.
+Use `rotate` for the original order, the other four `baselines` keys for
+fixed or blind policies and the five `rotations` keys for alternate orders.
+Each entry gives the following quantities.
+
+- `brier_delta` averages the paired differences over all 1,098 station-days.
+- `omit_station` gives three differences, each over the other two gauges.
+- `omit_days` uses string keys `7`, `30` and `90`. Each summary counts
+  `active_lower`, `comparator_lower` and `ties` within an absolute tolerance
+  of 1e-12. The `min` and `max` entries give the remaining score difference
+  and the inclusive start and end dates of the omitted window.
+
+Print the interval that most favored active querying against the original
+rotation after excluding 30 days.
+
+```bash
+python3 - "$out/replay.json" <<'PYTHON'
+import json, sys
+from pathlib import Path
+
+report = json.loads(Path(sys.argv[1]).read_text())
+row = report["paired_sensitivity"]["rotate"]["omit_days"]["30"]
+print(row["min"])
+PYTHON
+```
+
+The chart reconstructs the curves from daily forecasts and checks the two
+annual scores. Earlier reports with these daily traces can still be plotted.
+For the complete receipt check, use the same GEO revision to produce and
+test the report.
+
 ## Audit every policy from the saved report
 
 Each entry in `days` has one date and one three-bit `actual` outcome.
@@ -197,8 +271,9 @@ pilot consumes these gauge files. Their scores answer different questions.
 - **Generalized Notation Notation** supplies the [factored exporter](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/20989d4af4b57e8afcce95bf1106c8ccf980c253/docs/other/geo_infer/qualify_factored.py).
   The [paired workflow](../../../.github/workflows/gnn-interchange.yml)
   repeats the export in GNN's interpreter, checks the retained artifact and
-  saves the daily trial in GEO's interpreter. Both the [interchange pin](../../../.github/gnn-pair.json)
-  and GNN commit `835fd81ef` produced the same canonical artifact digest,
+  saves the daily trial in GEO's interpreter. The [interchange pin](../../../.github/gnn-pair.json),
+  GNN commit `835fd81ef` and the [exporter at cfbbe8506](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/cfbbe8506dfd8030756c8eb52f26c584989bd7d3/docs/other/geo_infer/qualify_factored.py)
+  produced the same canonical artifact digest,
   `c40ffdd81e34b81cc4040a5020a3e4a6bf843ebf658368a14d5a5312f5f16bd2`.
   This digest covers canonical JSON. The file hash also reflects formatting.
 - **Active Inference Ontology** provides the [release vocabulary](https://github.com/ActiveInferenceInstitute/Active_Inference_Ontology/blob/8c016850d6e97970bea5d31a1d00d21698a15423/GNN/act_inf_ontology_terms.json)
@@ -218,6 +293,14 @@ pilot consumes these gauge files. Their scores answer different questions.
   the model can have negative real expected free energy whereas row 021
   uses nonnegative extended reals under a cost premise. No Lean proof of
   the replay, calibration or forecast performance follows from those rows.
+
+The [ontology vocabulary](https://github.com/ActiveInferenceInstitute/Active_Inference_Ontology/blob/70236eb05c4909cd5a4da089b025319c3359cf73/GNN/act_inf_ontology_terms.json)
+and [roles](https://github.com/ActiveInferenceInstitute/Active_Inference_Ontology/blob/70236eb05c4909cd5a4da089b025319c3359cf73/GNN/qualified-roles.json)
+at `70236eb05` have the same Git blob IDs as at `8c016850d`. The
+[notation map](https://github.com/ActiveInferenceInstitute/fep_formal/blob/fb395fc4c3b14057bb5201825d3182a0d6861c92/specs/geo-infer-notation-bridge/data/notation-map.yaml)
+at `fb395fc4c` matches the published FEP companion at `96bf714d9` by the
+same check. These comparisons cover only those three files. GEO computes
+the forecast scores and sensitivity summaries locally.
 
 For an independent export, set `GNN` to the absolute path of a
 [prepared paired checkout](../../../GEO-INFER-TEST/docs/gnn_space_time_2026_09.md).

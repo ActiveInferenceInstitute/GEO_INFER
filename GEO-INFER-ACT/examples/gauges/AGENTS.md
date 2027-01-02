@@ -28,6 +28,7 @@
 - `gauges.geo-infer.json`
 - `gauges.gnn.json`
 - `replay.png`
+- `sensitivity.png`
 
 ## Validation
 

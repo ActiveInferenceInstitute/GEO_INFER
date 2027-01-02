@@ -264,6 +264,15 @@ evaluation only, the scorer compares the probabilities saved before the
 query with all three recorded bits. The Brier score averages the squared
 errors across station-days [@brier_forecast_verification_1950].
 
+To measure the influence of specific time periods, we subtract each
+alternative policy's squared error from the active policy's error on
+the same date and station. We average these paired differences over
+the station-days remaining after omitting a consecutive block of 7,
+30 or 90 days at all three gauges. Each possible start date is used
+once, provided the block fits within the test year. A second comparison
+excludes one station at a time from the annual score. Both comparisons
+keep the fitted model, observation history and forecasts fixed.
+
 ## Script, CLI, and Agent Composition
 
 `geo_infer_api.AgentSession` is a common execution layer for Python scripts,
