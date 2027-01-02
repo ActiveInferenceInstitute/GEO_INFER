@@ -244,13 +244,13 @@ about the station's actual availability. Run it at the repository root in a
 ```bash
 set -e
 g=GEO-INFER-ACT/examples/gauges
-out=$(mktemp -d ./gauge-outage.XXXXXXXX)
+outage_out=$(mktemp -d ./gauge-outage.XXXXXXXX)
 uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- \
-  python -m geo_infer_act.runners.gauge_replay "$g/discharge.json" "$out/outage.json" \
+  python -m geo_infer_act.runners.gauge_replay "$g/discharge.json" "$outage_out/outage.json" \
   --artifact "$g/gauges.geo-infer.json" \
   --expect-data-sha256 286acfe91387b2851841f93c7fc41387ad0f7b4f01ebf3da25995519483a9c68 \
   --outage USGS-14400000 2024-04-01 2024-04-30
-python3 - "$out/outage.json" <<'PYTHON'
+python3 - "$outage_out/outage.json" <<'PYTHON'
 import json
 import sys
 from pathlib import Path

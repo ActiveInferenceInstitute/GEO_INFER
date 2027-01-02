@@ -208,7 +208,7 @@ and rotation ten. Annual errors rose to 0.05564 and 0.04741 respectively.
 Rotation scored lower in all 36 paired scenarios across the same year.
 Active querying missed no replies in nine scenarios. Its largest increase
 in error was 0.01138 at Chetco in March.
-[Study guide and outage replay](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/3ee2e10f7fba078b8882c854c1c73de641ec10b2/GEO-INFER-INTRA/docs/examples/gauge_replay.md#simulate-a-gauge-outage)
+[Study guide and outage replay](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/4fb8d705f3d04b2e793afcea5513f91f256a78fa/GEO-INFER-INTRA/docs/examples/gauge_replay.md#simulate-a-gauge-outage)
 
 The pinned GNN exporter checks the retained artifact's dimensions, axis
 order and probabilities. Ontology roles describe the likelihood and
