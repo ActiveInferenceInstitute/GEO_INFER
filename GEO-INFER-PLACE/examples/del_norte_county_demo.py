@@ -197,7 +197,9 @@ def run_comprehensive_demo(
 
         logger.info(f"Analysis completed for {len(analysis_results)} domains:")
         for domain in analysis_results:
-            logger.info(f"  ✓ {domain}")
+            logger.info(
+                "  %s: %s", domain, analysis_results[domain].get("status", "reported")
+            )
 
         # Step 4: Generate interactive dashboard
         logger.info("Step 4: Generating interactive dashboard...")
@@ -235,13 +237,12 @@ def run_comprehensive_demo(
             logger.info(f"  - Resolution: {h3_data.get('resolution', 'Unknown')}")
 
         if "integration" in analysis_results:
-            logger.info("Cross-domain integration:")
+            integration = analysis_results["integration"]
             logger.info(
-                f"  - Climate vulnerability index: {dashboard._calculate_climate_vulnerability_index():.2f}"
+                "Cross-domain integration: %s", integration.get("status", "unavailable")
             )
-            logger.info(
-                f"  - Integrated risk score: {dashboard._calculate_integrated_risk_score():.2f}"
-            )
+            if integration.get("reason"):
+                logger.info("  %s", integration["reason"])
 
         # Success summary
         logger.info("=== Demo Completed Successfully ===")

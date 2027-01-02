@@ -1,10 +1,8 @@
 """
 DelNorteComprehensiveDashboard: Interactive geospatial dashboard for Del Norte County.
 
-This module creates a comprehensive interactive dashboard for Del Norte County, California,
-integrating forest health monitoring, coastal resilience analysis, fire risk assessment,
-and community development metrics with real California data sources and sophisticated
-H3 spatial visualization adapted from the climate integration example.
+Map supplied Del Norte County observations, domain results and civic overlays.
+Coverage and delivery depend on the configured sources and acquisition run.
 """
 
 import logging
@@ -13,17 +11,26 @@ import json
 import folium
 import h3
 import yaml
+from folium.plugins import MarkerCluster
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
-from folium.plugins import MarkerCluster
 
 from geo_infer_space.utils.config_loader import LocationConfigLoader
 from geo_infer_space.core.visualization_receipt import write_visualization_receipt
 
 from ...utils.data_sources import CaliforniaDataSources
 from ...core.api_clients import CaliforniaAPIManager
-from ...core.visualization_engine import InteractiveVisualizationEngine
+from ...core.visualization_engine import (
+    InteractiveVisualizationEngine,
+    _mapping,
+    _number,
+    _point,
+    _popup,
+    _records,
+    _sources,
+    _text,
+)
 
 # Import Del Norte County analyzers
 from .forest_health_monitor import ForestHealthMonitor
@@ -53,6 +60,36 @@ def _html(value: Any) -> str:
     return html.escape(str(value), quote=True)
 
 
+def _perimeter_geometry(raw: Any) -> dict | None:
+    """Accept bounded GeoJSON positions and closed rings, including holes."""
+    geometry = _mapping(raw)
+    kind, coords = geometry.get("type"), geometry.get("coordinates")
+    if (
+        kind not in ("Polygon", "MultiPolygon")
+        or not isinstance(coords, list)
+        or not coords
+    ):
+        return None
+    for polygon in [coords] if kind == "Polygon" else coords:
+        if not isinstance(polygon, list) or not polygon:
+            return None
+        for ring in polygon:
+            if not isinstance(ring, list) or len(ring) < 4 or ring[0] != ring[-1]:
+                return None
+            for point in ring:
+                if (
+                    not isinstance(point, list)
+                    or len(point) not in (2, 3)
+                    or _number(point[0], -180, 180) is None
+                    or _number(point[1], -90, 90) is None
+                    or (len(point) == 3 and _number(point[2]) is None)
+                ):
+                    return None
+            if len({tuple(point[:2]) for point in ring}) < 3:
+                return None
+    return {"type": kind, "coordinates": coords}
+
+
 class _DefaultLocationBounds:
     """Fallback location bounds for Del Norte County when config loading fails."""
 
@@ -72,23 +109,15 @@ class DelNorteComprehensiveDashboard:
     """
     Comprehensive interactive dashboard for Del Norte County analysis.
 
-    This dashboard integrates multiple analysis domains (forest health, coastal resilience,
-    fire risk, community development) with real California data sources and provides
-    sophisticated H3-based spatial visualization with professional styling and
-    interactive controls adapted from the climate integration example.
-
-    Features:
-    - Real-time data integration from California APIs
-    - H3 hexagonal spatial aggregation and analysis
-    - Multi-layer interactive maps with toggle controls
-    - Professional dashboard generation with custom styling
-    - Cross-domain analysis and integration metrics
-    - Export capabilities for reports and sharing
+    Render supplied observations, H3 cells and a separate civic overlay.
+    The layer control exposes available evidence. A station location alone
+    does not establish current service or a county-wide risk score.
 
     Example Usage:
         >>> dashboard = DelNorteComprehensiveDashboard()
         >>> dashboard.load_configuration()
         >>> dashboard.fetch_real_data()
+        >>> results = dashboard.run_comprehensive_analysis()
         >>> html_path = dashboard.generate_comprehensive_dashboard()
         >>> dashboard.export_analysis_results()
     """
@@ -130,7 +159,8 @@ class DelNorteComprehensiveDashboard:
 
         # Configuration and data storage
         self.config: Any = None
-        self.location_bounds: Any = None
+        self.location_bounds: Any = _DefaultLocationBounds()
+        self.processed_data: dict[str, Any] = {}
         self.real_data: dict[str, Any] = {}
         self.analysis_results: dict[str, Any] = {}
 
@@ -140,7 +170,7 @@ class DelNorteComprehensiveDashboard:
         self.fire_analyzer: Any = None
 
         # Visualization engine
-        self.viz_engine: Any = None
+        self.viz_engine: InteractiveVisualizationEngine | None = None
 
         logger.info("DelNorteComprehensiveDashboard initialized")
 
@@ -187,7 +217,7 @@ class DelNorteComprehensiveDashboard:
         from geo_infer_place.utils.integration import DelNorteDataIntegrator
 
         integrator = DelNorteDataIntegrator()
-        self.processed_data: dict[str, Any] = {}
+        self.processed_data = {}
         self.forest_analyzer = ForestHealthMonitor(
             config=self.config,
             data_integrator=integrator,
@@ -248,9 +278,17 @@ class DelNorteComprehensiveDashboard:
         """
         logger.info("Fetching real data from California and federal APIs...")
 
-        # Get comprehensive data for Del Norte County
-        api_manager: Any = self.api_manager
-        self.real_data = api_manager.get_comprehensive_data_for_location(
+        # The bundled manager exposes individual clients. Domain analyzers
+        # acquire their own data. A deployment may also supply a batch client.
+        self.real_data = {}
+        self.processed_data = {}
+        fetch = getattr(self.api_manager, "get_comprehensive_data_for_location", None)
+        if not callable(fetch):
+            logger.info(
+                "No batch client configured. Domain acquisition runs separately."
+            )
+            return self.real_data
+        self.real_data = fetch(
             location_bounds=self.location_bounds.to_bbox(),
             location_name="Del Norte County, CA",
             start_date=datetime.now() - timedelta(days=365),  # 1 year of data
@@ -268,7 +306,6 @@ class DelNorteComprehensiveDashboard:
         )
 
         # Store successful data for analysis
-        self.processed_data = {}
         for data_type, response in self.real_data.items():
             if response.success:
                 self.processed_data[data_type] = response.data
@@ -285,6 +322,8 @@ class DelNorteComprehensiveDashboard:
             Dictionary with analysis results from all analyzers
         """
         logger.info("Running comprehensive analysis across all domains...")
+
+        self.analysis_results = {}
 
         # Forest health analysis
         logger.info("Analyzing forest health...")
@@ -340,14 +379,15 @@ class DelNorteComprehensiveDashboard:
 
     def _analyze_cross_domain_interactions(self) -> dict[str, Any]:
         """Analyze interactions between different analysis domains."""
-        integration_results = {
-            "fire_forest_interaction": self._analyze_fire_forest_interaction(),
-            "coastal_development_risk": self._analyze_coastal_development_risk(),
-            "climate_vulnerability_index": self._calculate_climate_vulnerability_index(),
-            "integrated_risk_score": self._calculate_integrated_risk_score(),
+        # The domain outputs have no calibrated joint model or common scale.
+        return {
+            "status": "unavailable",
+            "reason": "No county-wide integration model supplied",
+            "fire_forest_interaction": None,
+            "coastal_development_risk": None,
+            "climate_vulnerability_index": None,
+            "integrated_risk_score": None,
         }
-
-        return integration_results
 
     def _analyze_crescent_city_intel(self) -> dict[str, Any]:
         """Map the crescent-city-intel civic contract onto the Del Norte canvas.
@@ -1068,42 +1108,71 @@ by natural-hazard intent (from the crescent-city-intel contract).</p>
         m_root.script.add_child(folium.Element(script))
 
     def _generate_h3_spatial_analysis(self) -> dict[str, Any]:
-        """Aggregate H3 cells emitted by the domain analyses."""
-        h3_cells: dict[str, Any] = {}
-        for domain_name, domain_result in self.analysis_results.items():
-            if not isinstance(domain_result, dict):
-                continue
-            candidates = domain_result.get("h3_cells", {})
-            if not isinstance(candidates, dict):
-                candidates = domain_result.get("spatial_data", {}).get("h3_cells", {})
-            if not isinstance(candidates, dict):
-                continue
-            for h3_cell, cell_data in candidates.items():
-                if not isinstance(cell_data, dict):
-                    continue
-                current = h3_cells.setdefault(
-                    h3_cell, {"data_sources": [], "analysis_domains": []}
-                )
-                current.update(cell_data)
-                current["analysis_domains"].append(domain_name)
-                current["data_sources"].extend(cell_data.get("data_sources", []))
-        if not h3_cells:
-            return {
-                "status": "no_data",
-                "message": "No domain analysis emitted H3-indexed observations",
-                "h3_cells": {},
-                "resolution": self.h3_resolution,
-                "total_cells": 0,
-            }
-        return {
-            "h3_cells": h3_cells,
-            "resolution": self.h3_resolution,
-            "total_cells": len(h3_cells),
-            "coverage_area_km2": sum(
-                h3.cell_area(cell, unit="km^2") for cell in h3_cells.keys()
+        """Join exact, same-resolution cells without inventing a county risk score."""
+        cells: dict[str, dict[str, Any]] = {}
+        # Each producer owns its own measurement. In particular the forest
+        # producer calls the mean NDVI "forest_health_score".
+        for domain, fields in (
+            ("forest_health", ("forest_health_score", "forest_health_index")),
+            (
+                "coastal_resilience",
+                ("coastal_vulnerability_score", "coastal_vulnerability"),
             ),
-            "analysis_timestamp": datetime.now().isoformat(),
+            ("fire_risk", ("fire_risk_score",)),
+        ):
+            result = _mapping(self.analysis_results.get(domain))
+            nested = _mapping(result.get("spatial_data"))
+            rows = _mapping(result.get("h3_cells")) or _mapping(nested.get("h3_cells"))
+            for key, row in rows.items():
+                if not self._local_cell(key) or not isinstance(row, dict):
+                    continue
+                values = {}
+                for name in fields:
+                    minimum = -1 if name == "forest_health_score" else 0
+                    value = _number(row.get(name), minimum, 1)
+                    if value is not None:
+                        values[name] = value
+                if not values:
+                    continue
+                cell = cells.setdefault(
+                    key, {"data_sources": [], "analysis_domains": []}
+                )
+                cell.update(values)
+                cell["analysis_domains"].append(domain)
+                sources = row.get("data_sources")
+                if isinstance(sources, list):
+                    for source in sources:
+                        if (
+                            isinstance(source, str)
+                            and source not in cell["data_sources"]
+                        ):
+                            cell["data_sources"].append(source)
+        return {
+            "status": "ok" if cells else "no_data",
+            "h3_cells": cells,
+            "resolution": self.h3_resolution,
+            "total_cells": len(cells),
+            "coverage_area_km2": sum(h3.cell_area(cell, unit="km^2") for cell in cells),
         }
+
+    def _local_cell(self, key: Any) -> bool:
+        return (
+            isinstance(key, str)
+            and h3.is_valid_cell(key)
+            and h3.get_resolution(key) == self.h3_resolution
+        )
+
+    def _engine(self) -> InteractiveVisualizationEngine:
+        """Support rendering archived results without loading or fetching a project."""
+        if self.viz_engine is None:
+            bounds = {
+                name: getattr(self.location_bounds, name)
+                for name in ("north", "south", "east", "west")
+            }
+            self.viz_engine = InteractiveVisualizationEngine(
+                {"location": {"bounds": bounds}}, self.output_dir, self.h3_resolution
+            )
+        return self.viz_engine
 
     def generate_comprehensive_dashboard(self) -> str:
         """
@@ -1140,31 +1209,32 @@ by natural-hazard intent (from the crescent-city-intel contract).</p>
         # Add fire risk layers
         self._add_fire_risk_layers(m, layer_groups)
 
-        # Add real data layers
-        self._add_real_data_layers(m, layer_groups)
-
         # Add integration analysis layers
         self._add_integration_layers(m, layer_groups)
 
         # Add Crescent City civic-intel layer (from the crescent-city-intel contract)
         self._add_crescent_city_intel_layer(m, layer_groups)
 
-        # Add all layer groups to map
+        # The shared renderer also builds clusters for empty inputs. Expose
+        # a layer only when it has a feature or a populated cluster.
+        available = 0
         for group in layer_groups.values():
-            group.add_to(m)
+            if any(
+                not isinstance(child, MarkerCluster) or child._children
+                for child in group._children.values()
+            ):
+                group.add_to(m)
+                available += 1
 
         # A Leaflet layer control lets the user toggle the individual layers
         # (required for the off-by-default civic-intel layer to be viewable).
         folium.LayerControl(collapsed=True).add_to(m)
 
-        # Add comprehensive control panel
-        self._add_comprehensive_control_panel(m)
-
         # Add dashboard title and metadata
-        self._add_dashboard_header(m)
+        self._add_dashboard_header(m, available)
 
         # Generate output filename
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         dashboard_filename = f"del_norte_comprehensive_dashboard_{timestamp}.html"
         dashboard_path = self.output_dir / dashboard_filename
 
@@ -1176,7 +1246,12 @@ by natural-hazard intent (from the crescent-city-intel contract).</p>
         try:
             write_visualization_receipt(
                 artifact_path=dashboard_path,
-                input_payload=self.analysis_results,
+                input_payload={
+                    "analysis_results": self.analysis_results,
+                    "processed_data": self.processed_data,
+                    "h3_resolution": self.h3_resolution,
+                    "center": [center_lat, center_lon],
+                },
                 schema_version="geo-infer-place-del-norte-visualization/v1",
                 title_marker="Del Norte County Comprehensive Dashboard",
                 extra={"location": "Del Norte County, CA"},
@@ -1198,470 +1273,160 @@ by natural-hazard intent (from the crescent-city-intel contract).</p>
                 name="🌊 Coastal Resilience", show=True
             ),
             "fire_risk": folium.FeatureGroup(name="🔥 Fire Risk", show=True),
-            "real_data": folium.FeatureGroup(name="📊 Real-Time Data", show=True),
             "integration": folium.FeatureGroup(
                 name="🔗 Cross-Domain Integration", show=False
             ),
             "crescent_city_intel": folium.FeatureGroup(
                 name="🏛️ Crescent City Civic Intel", show=False
             ),
-            "infrastructure": folium.FeatureGroup(name="🏗️ Infrastructure", show=False),
         }
 
     def _add_h3_analysis_layer(self, m: folium.Map, layer_groups: dict) -> None:
-        """Add H3 spatial analysis visualization layer."""
-        if "h3_aggregation" not in self.analysis_results:
-            return
-
-        h3_data = self.analysis_results["h3_aggregation"]
-        h3_cells = h3_data.get("h3_cells", {})
-
-        for h3_cell, cell_data in h3_cells.items():
-            try:
-                # Get H3 cell boundary
-                h3_boundary = h3.cell_to_boundary(h3_cell)
-
-                # Color based on integration score
-                integration_score = cell_data.get("integration_score", 0)
-                if integration_score > 0.7:
-                    color = "#d73027"  # High risk (red)
-                elif integration_score > 0.5:
-                    color = "#fc8d59"  # Medium-high risk (orange)
-                elif integration_score > 0.3:
-                    color = "#fee08b"  # Medium risk (yellow)
-                elif integration_score > 0.1:
-                    color = "#d9ef8b"  # Low-medium risk (light green)
-                else:
-                    color = "#4575b4"  # Low risk (blue)
-
-                popup_html = f"""
-                <div style="font-family: Arial; min-width: 250px;">
-                    <h4 style="color: #2E8B57; margin: 0 0 10px 0;">🔷 H3 Analysis Cell</h4>
-                    <table style="font-size: 11px; width: 100%;">
-                        <tr><td><b>H3 Index:</b></td><td>{h3_cell}</td></tr>
-                        <tr><td><b>Integration Score:</b></td><td>{integration_score:.3f}</td></tr>
-                        <tr><td><b>Fire Risk:</b></td><td>{cell_data.get("fire_risk_score", 0):.3f}</td></tr>
-                        <tr><td><b>Forest Health:</b></td><td>{cell_data.get("forest_health_index", 0):.3f}</td></tr>
-                        <tr><td><b>Coastal Vulnerability:</b></td><td>{cell_data.get("coastal_vulnerability", 0):.3f}</td></tr>
-                        <tr><td><b>Cell Area:</b></td><td>{h3.cell_area(h3_cell, unit="km^2"):.2f} km²</td></tr>
-                    </table>
-                </div>
-                """
-
-                folium.Polygon(
-                    locations=[[lat, lng] for lat, lng in h3_boundary],
-                    popup=folium.Popup(popup_html, max_width=300),
-                    tooltip=f"Integration Score: {integration_score:.3f}",
-                    color="black",
-                    weight=1,
-                    fill=True,
-                    fillColor=color,
-                    fillOpacity=0.6,
-                ).add_to(layer_groups["h3_analysis"])
-
-            except Exception as e:
-                logger.warning(f"Error adding H3 cell {h3_cell}: {e}")
+        """Display available measurements separately. Missing values are not zeros."""
+        aggregation = self.analysis_results.get("h3_aggregation")
+        if not isinstance(aggregation, dict):
+            aggregation = self._generate_h3_spatial_analysis()
+        for key, row in _mapping(aggregation.get("h3_cells")).items():
+            if not self._local_cell(key) or not isinstance(row, dict):
+                continue
+            fields = (
+                ("integration_score", "Integration score", ".3f", ""),
+                ("fire_risk_score", "Fire risk score", ".3f", ""),
+                ("forest_health_score", "Mean NDVI", ".3f", ""),
+                ("forest_health_index", "Forest health index", ".3f", ""),
+                ("coastal_vulnerability_score", "Coastal vulnerability", ".3f", ""),
+            )
+            values: dict[str, Any] = {}
+            for name, *_ in fields:
+                raw = row.get(name)
+                if name == "coastal_vulnerability_score" and raw is None:
+                    raw = row.get("coastal_vulnerability")
+                value = _number(raw, -1 if name == "forest_health_score" else 0, 1)
+                if value is not None:
+                    values[name] = value
+            if not values:
+                continue
+            values["area"] = h3.cell_area(key, unit="km^2")
+            folium.Polygon(
+                locations=h3.cell_to_boundary(key),
+                popup=_popup(
+                    "H3 cell " + key,
+                    values,
+                    (*fields, ("area", "Cell area", ".3f", " km²")),
+                ),
+                tooltip="H3 observations",
+                color="#28536b",
+                weight=1,
+                fill=True,
+                fill_opacity=0.24,
+            ).add_to(layer_groups["h3_analysis"])
 
     def _add_forest_health_layers(self, m: folium.Map, layer_groups: dict) -> None:
-        """Add forest health monitoring layers."""
-        forest_result = self.analysis_results.get("forest_health", {})
-        sites = forest_result.get("forest_plots", forest_result.get("sites", []))
-        if not isinstance(sites, list):
-            return
-        forest_cluster = MarkerCluster(name="Forest Monitoring Sites")
-        for site in sites:
-            if not isinstance(site, dict) or "lat" not in site or "lon" not in site:
-                continue
-            if "health_index" not in site:
-                continue
-            lat = float(site["lat"])
-            lon = float(site["lon"])
-            health_index = float(site["health_index"])
-            ndvi = site.get("ndvi")
-            canopy_cover = site.get("canopy_cover_percent")
-
-            # Color based on health index
-            if health_index > 0.7:
-                color = "green"
-            elif health_index > 0.5:
-                color = "lightgreen"
-            elif health_index > 0.3:
-                color = "orange"
-            else:
-                color = "red"
-
-            popup_html = f"""
-            <div style="font-family: Arial; min-width: 200px;">
-                <h4 style="color: #228B22; margin: 0 0 8px 0;">🌲 Forest Health Site</h4>
-                <table style="font-size: 11px; width: 100%;">
-                    <tr><td><b>Site ID:</b></td><td>{site.get("plot_id", site.get("site_id", "unknown"))}</td></tr>
-                    <tr><td><b>NDVI:</b></td><td>{ndvi if ndvi is not None else "not reported"}</td></tr>
-                    <tr><td><b>Canopy Cover:</b></td><td>{canopy_cover if canopy_cover is not None else "not reported"}</td></tr>
-                    <tr><td><b>Health Index:</b></td><td>{health_index:.3f}</td></tr>
-                    <tr><td><b>Last Updated:</b></td><td>{datetime.now().strftime("%Y-%m-%d")}</td></tr>
-                </table>
-            </div>
-            """
-
-            folium.Marker(
-                location=[lat, lon],
-                popup=folium.Popup(popup_html, max_width=250),
-                tooltip=f"Forest Health: {health_index:.3f}",
-                icon=folium.Icon(color=color, icon="tree", prefix="fa"),
-            ).add_to(forest_cluster)
-
-        forest_cluster.add_to(layer_groups["forest_health"])
+        """Accept the analyzer's acquisition envelope and older flat plot lists."""
+        result = _mapping(self.analysis_results.get("forest_health"))
+        sources = _sources(result)
+        if "forest_inventory" not in sources:
+            plots = _records(result.get("forest_plots", result.get("sites")))
+            sources = {
+                "forest_inventory": {
+                    "forest_plots": [
+                        {**row, "plot_id": row.get("plot_id", row.get("site_id"))}
+                        for row in plots
+                    ]
+                }
+            }
+        self._engine()._add_forest_health_layers(m, layer_groups, sources)
 
     def _add_coastal_resilience_layers(self, m: folium.Map, layer_groups: dict) -> None:
-        """Add coastal resilience analysis layers."""
-        # Add tide gauge data if available
-        if "tide_data" in self.processed_data:
-            # Add tide gauge markers
-            folium.Marker(
-                location=[41.745, -124.201],  # Crescent City Harbor
-                popup=folium.Popup(
-                    """
-                <div style="font-family: Arial; min-width: 200px;">
-                    <h4 style="color: #1E90FF;">🌊 Crescent City Tide Gauge</h4>
-                    <p><b>Station:</b> NOAA 9419750</p>
-                    <p><b>Status:</b> Active</p>
-                    <p><b>Real-time data available</b></p>
-                </div>
-                """,
-                    max_width=250,
-                ),
-                tooltip="Crescent City Tide Gauge",
-                icon=folium.Icon(color="blue", icon="anchor", prefix="fa"),
-            ).add_to(layer_groups["coastal_resilience"])
-
-        # Add coastal vulnerability zones
-        coastal_zones: list[dict[str, Any]] = [
+        """A station marker requires matching metadata and water level records."""
+        result = _mapping(self.analysis_results.get("coastal_resilience"))
+        sources = dict(_sources(result))
+        if "tide_gauges" not in sources:
+            tide = _mapping(self.processed_data.get("tide_data"))
+            station = _text(_mapping(tide.get("metadata")).get("id"))
+            if station and "series" not in tide:
+                tide = {"series": {station: tide}, "time_zone": tide.get("time_zone")}
+            sources["tide_gauges"] = tide
+        self._engine()._add_coastal_resilience_layers(
+            m,
+            layer_groups,
             {
-                "name": "Crescent City Harbor",
-                "lat": 41.745,
-                "lon": -124.201,
-                "vulnerability": "High",
+                "data_sources": sources,
+                "erosion_analysis": result.get("erosion_analysis"),
             },
-            {
-                "name": "Gold Beach Area",
-                "lat": 42.408,
-                "lon": -124.421,
-                "vulnerability": "Medium",
-            },
-            {
-                "name": "Smith River Mouth",
-                "lat": 41.928,
-                "lon": -124.155,
-                "vulnerability": "High",
-            },
-        ]
-
-        for zone in coastal_zones:
-            color = "red" if zone["vulnerability"] == "High" else "orange"
-
-            folium.CircleMarker(
-                location=[zone["lat"], zone["lon"]],
-                radius=8,
-                popup=folium.Popup(
-                    f"""
-                <div style="font-family: Arial; min-width: 150px;">
-                    <h4 style="color: #1E90FF;">🌊 {zone["name"]}</h4>
-                    <p><b>Vulnerability:</b> {zone["vulnerability"]}</p>
-                    <p><b>Risk Factors:</b> Sea level rise, erosion</p>
-                </div>
-                """,
-                    max_width=200,
-                ),
-                tooltip=f"{zone['name']}: {zone['vulnerability']} vulnerability",
-                color=color,
-                fillColor=color,
-                fillOpacity=0.7,
-            ).add_to(layer_groups["coastal_resilience"])
+        )
 
     def _add_fire_risk_layers(self, m: folium.Map, layer_groups: dict) -> None:
-        """Add fire risk assessment layers."""
-        station_data = self.processed_data.get("weather_stations", [])
-        if isinstance(station_data, dict):
-            station_data = station_data.get("stations", [])
-        for station in station_data if isinstance(station_data, list) else []:
-            if (
-                not isinstance(station, dict)
-                or {"latitude", "longitude"} - station.keys()
-            ):
+        """Distinguish reported weather stations, snapshot proxies and perimeter geometry."""
+        sources = _sources(self.analysis_results.get("fire_risk"))
+        self._engine()._add_fire_risk_layers(m, layer_groups, sources)
+        stations = self.processed_data.get("weather_stations")
+        if isinstance(stations, dict):
+            stations = stations.get("stations")
+        for station in _records(stations):
+            point = _point(
+                {"lat": station.get("latitude"), "lon": station.get("longitude")}
+            )
+            name = _text(station.get("station_id"))
+            if not point or not name:
                 continue
             folium.Marker(
-                location=[station["latitude"], station["longitude"]],
-                popup=folium.Popup(json.dumps(station, default=str), max_width=300),
-                tooltip=str(station.get("station_id", "Fire weather station")),
+                location=[point["lat"], point["lon"]],
+                popup=_popup(
+                    "Weather station", {"id": name}, (("id", "Station ID", "", ""),)
+                ),
+                tooltip="Weather station",
                 icon=folium.Icon(color="orange", icon="thermometer", prefix="fa"),
             ).add_to(layer_groups["fire_risk"])
 
-        fire_data = self.processed_data.get("fire_perimeters")
-        if isinstance(fire_data, dict) and fire_data.get("features"):
+        fire = _mapping(
+            sources.get("fire_perimeters", self.processed_data.get("fire_perimeters"))
+        )
+        features = []
+        for feature in _records(fire.get("features")):
+            geometry = _perimeter_geometry(feature.get("geometry"))
+            if geometry:
+                features.append(
+                    {"type": "Feature", "geometry": geometry, "properties": {}}
+                )
+        if features:
             folium.GeoJson(
-                fire_data,
-                name="CAL FIRE perimeters",
+                {"type": "FeatureCollection", "features": features},
+                name="Reported fire perimeters",
                 style_function=lambda _: {
-                    "color": "red",
-                    "fillColor": "orange",
-                    "fillOpacity": 0.35,
+                    "color": "#ac4520",
+                    "weight": 2,
+                    "fillOpacity": 0.2,
                 },
             ).add_to(layer_groups["fire_risk"])
 
-    def _add_real_data_layers(self, m: folium.Map, layer_groups: dict) -> None:
-        """Add layers showing real-time data integration."""
-        # Data source indicators
-        data_sources: list[dict[str, Any]] = [
-            {
-                "name": "CAL FIRE API",
-                "status": "Connected",
-                "lat": 41.76,
-                "lon": -124.20,
-            },
-            {"name": "NOAA Tides", "status": "Connected", "lat": 41.75, "lon": -124.18},
-            {
-                "name": "USGS Streams",
-                "status": "Connected",
-                "lat": 41.77,
-                "lon": -124.15,
-            },
-            {"name": "CDEC Weather", "status": "Partial", "lat": 41.74, "lon": -124.22},
-        ]
-
-        for source in data_sources:
-            color = "green" if source["status"] == "Connected" else "orange"
-
-            folium.Marker(
-                location=[source["lat"], source["lon"]],
-                popup=folium.Popup(
-                    f"""
-                <div style="font-family: Arial; min-width: 150px;">
-                    <h4 style="color: #4682B4;">📊 {source["name"]}</h4>
-                    <p><b>Status:</b> {source["status"]}</p>
-                    <p><b>Last Update:</b> {datetime.now().strftime("%H:%M:%S")}</p>
-                </div>
-                """,
-                    max_width=200,
-                ),
-                tooltip=f"{source['name']}: {source['status']}",
-                icon=folium.Icon(color=color, icon="database", prefix="fa"),
-            ).add_to(layer_groups["real_data"])
-
     def _add_integration_layers(self, m: folium.Map, layer_groups: dict) -> None:
-        """Add cross-domain integration visualization layers."""
-        # Integration hotspots - areas where multiple risks converge
-        integration_hotspots: list[dict[str, Any]] = [
-            {
-                "name": "Crescent City WUI",
-                "lat": 41.756,
-                "lon": -124.200,
-                "risk_score": 0.85,
-            },
-            {
-                "name": "Smith River Corridor",
-                "lat": 41.928,
-                "lon": -124.055,
-                "risk_score": 0.72,
-            },
-            {
-                "name": "Klamath Forest Edge",
-                "lat": 41.533,
-                "lon": -123.933,
-                "risk_score": 0.68,
-            },
-        ]
+        """Accept explicit integration inputs only, never hardcoded hotspots."""
+        result = _mapping(self.analysis_results.get("integration"))
+        self._engine()._add_integration_layers(m, layer_groups, result)
 
-        for hotspot in integration_hotspots:
-            # Color based on risk score
-            if hotspot["risk_score"] > 0.8:
-                color = "#d73027"
-            elif hotspot["risk_score"] > 0.6:
-                color = "#fc8d59"
-            else:
-                color = "#fee08b"
-
-            folium.CircleMarker(
-                location=[hotspot["lat"], hotspot["lon"]],
-                radius=12,
-                popup=folium.Popup(
-                    f"""
-                <div style="font-family: Arial; min-width: 200px;">
-                    <h4 style="color: #8B4513;">🔗 {hotspot["name"]}</h4>
-                    <p><b>Integrated Risk Score:</b> {hotspot["risk_score"]:.2f}</p>
-                    <p><b>Risk Factors:</b></p>
-                    <ul style="font-size: 10px;">
-                        <li>Fire risk in wildland-urban interface</li>
-                        <li>Coastal flooding vulnerability</li>
-                        <li>Forest health degradation</li>
-                        <li>Infrastructure exposure</li>
-                    </ul>
-                </div>
-                """,
-                    max_width=250,
-                ),
-                tooltip=f"Integration Hotspot: {hotspot['risk_score']:.2f}",
-                color="black",
-                weight=2,
-                fillColor=color,
-                fillOpacity=0.8,
-            ).add_to(layer_groups["integration"])
-
-    def _add_comprehensive_control_panel(self, m: folium.Map) -> None:
-        """Add comprehensive control panel with advanced features."""
-        control_html = """
-        <div id="comprehensive-control-panel" style="
-            position: fixed;
-            top: 10px;
-            right: 10px;
-            background: rgba(255, 255, 255, 0.95);
-            border: 2px solid #2E8B57;
-            border-radius: 8px;
-            padding: 15px;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            font-size: 14px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
-            z-index: 1000;
-            min-width: 250px;
-            max-height: 80vh;
-            overflow-y: auto;
-        ">
-            <h3 style="
-                margin: 0 0 15px 0;
-                color: #2E8B57;
-                border-bottom: 2px solid #2E8B57;
-                padding-bottom: 8px;
-                font-size: 16px;
-            ">🎛️ Del Norte County Dashboard</h3>
-
-            <div style="margin: 10px 0;">
-                <label style="display: flex; align-items: center; cursor: pointer; margin: 8px 0;">
-                    <input type="checkbox" id="h3-analysis-toggle" checked style="margin-right: 8px;">
-                    <span style="color: #d73027; font-weight: bold;">🔷 H3 Analysis</span>
-                </label>
-            </div>
-
-            <div style="margin: 10px 0;">
-                <label style="display: flex; align-items: center; cursor: pointer; margin: 8px 0;">
-                    <input type="checkbox" id="forest-health-toggle" checked style="margin-right: 8px;">
-                    <span style="color: #228B22; font-weight: bold;">🌲 Forest Health</span>
-                </label>
-            </div>
-
-            <div style="margin: 10px 0;">
-                <label style="display: flex; align-items: center; cursor: pointer; margin: 8px 0;">
-                    <input type="checkbox" id="coastal-resilience-toggle" checked style="margin-right: 8px;">
-                    <span style="color: #1E90FF; font-weight: bold;">🌊 Coastal Resilience</span>
-                </label>
-            </div>
-
-            <div style="margin: 10px 0;">
-                <label style="display: flex; align-items: center; cursor: pointer; margin: 8px 0;">
-                    <input type="checkbox" id="fire-risk-toggle" checked style="margin-right: 8px;">
-                    <span style="color: #FF4500; font-weight: bold;">🔥 Fire Risk</span>
-                </label>
-            </div>
-
-            <div style="margin: 10px 0;">
-                <label style="display: flex; align-items: center; cursor: pointer; margin: 8px 0;">
-                    <input type="checkbox" id="real-data-toggle" checked style="margin-right: 8px;">
-                    <span style="color: #4682B4; font-weight: bold;">📊 Real Data</span>
-                </label>
-            </div>
-
-            <div style="margin: 10px 0;">
-                <label style="display: flex; align-items: center; cursor: pointer; margin: 8px 0;">
-                    <input type="checkbox" id="integration-toggle" style="margin-right: 8px;">
-                    <span style="color: #8B4513; font-weight: bold;">🔗 Integration</span>
-                </label>
-            </div>
-
-            <div style="
-                margin-top: 15px;
-                padding-top: 10px;
-                border-top: 1px solid #ddd;
-                font-size: 11px;
-                color: #666;
-            ">
-                <div><b>📊 Data Sources:</b></div>
-                <div>• CAL FIRE API</div>
-                <div>• NOAA Tides & Currents</div>
-                <div>• USGS Water Data</div>
-                <div>• CDEC Weather Stations</div>
-                <br>
-                <div><b>🕒 Last Updated:</b></div>
-                <div id="last-update-time">{}</div>
-            </div>
-        </div>
-
-        <script>
-        // Advanced layer control with real-time updates
-        document.addEventListener('DOMContentLoaded', function() {{
-            // Update timestamp
-            document.getElementById('last-update-time').textContent = new Date().toLocaleString();
-
-            // Layer control functionality will be implemented here
-            console.log('Del Norte County Dashboard Control Panel Loaded');
-        }});
-        </script>
-        """.format(datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
-
-        m_root: Any = m.get_root()
-        m_root.html.add_child(folium.Element(control_html))
-
-    def _add_dashboard_header(self, m: folium.Map) -> None:
-        """Add dashboard header with title and metadata."""
-        header_html = f"""
-        <div style="
-            position: fixed;
-            top: 10px;
-            left: 10px;
-            background: rgba(46, 139, 87, 0.9);
-            color: white;
-            padding: 15px;
-            border-radius: 8px;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
-            z-index: 1000;
-        ">
-            <h2 style="margin: 0 0 10px 0; font-size: 20px;">
-                🌲 Del Norte County Comprehensive Dashboard
-            </h2>
-            <div style="font-size: 12px; opacity: 0.9;">
-                <div><b>Location:</b> Del Norte County, California</div>
-                <div><b>Analysis Date:</b> {datetime.now().strftime("%Y-%m-%d")}</div>
-                <div><b>H3 Resolution:</b> {self.h3_resolution}</div>
-                <div><b>Data Integration:</b> Real-time APIs</div>
-            </div>
-        </div>
+    def _add_dashboard_header(self, m: folium.Map, available: int) -> None:
+        """Leave the Leaflet layer picker and zoom buttons accessible."""
+        title = "Del Norte County Comprehensive Dashboard"
+        generated = datetime.now().strftime("%Y-%m-%d %H:%M")
+        note = (
+            f"{available} populated layers. Observation times may differ."
+            if available
+            else "No mapped observations. Check source coverage and coordinates."
+        )
+        header = f"""
+        <details id="comprehensive-control-panel" open style="
+            position:fixed;top:10px;left:58px;max-width:calc(100vw - 146px);
+            background:#164b41;color:white;padding:10px 14px;border-radius:8px;
+            font:14px/1.5 system-ui,sans-serif;z-index:900;">
+            <summary style="cursor:pointer;font-weight:bold">{title}</summary>
+            Map generated {generated} · H3 resolution {self.h3_resolution}<br>
+            <small>{note}</small>
+        </details>
         """
-
-        m_root: Any = m.get_root()
-        m_root.html.add_child(folium.Element(header_html))
-
-    # Baseline methods for cross-domain analysis
-    def _analyze_fire_forest_interaction(self) -> dict[str, Any]:
-        """Analyze fire-forest interaction patterns."""
-        return {
-            "fire_prone_forest_areas": 0.35,
-            "post_fire_recovery_rate": 0.68,
-            "fuel_load_assessment": "Moderate",
-        }
-
-    def _analyze_coastal_development_risk(self) -> dict[str, Any]:
-        """Analyze coastal development vulnerability."""
-        return {
-            "infrastructure_at_risk": 0.42,
-            "population_vulnerability": 0.38,
-            "economic_exposure": 0.55,
-        }
-
-    def _calculate_climate_vulnerability_index(self) -> float:
-        """Calculate overall climate vulnerability index."""
-        return 0.58
-
-    def _calculate_integrated_risk_score(self) -> float:
-        """Calculate integrated risk score across all domains."""
-        return 0.62
+        root: Any = m.get_root()
+        root.header.add_child(folium.Element(f"<title>{title}</title>"))
+        root.html.add_child(folium.Element(header))
 
     def export_analysis_results(self) -> str:
         """
@@ -1782,21 +1547,15 @@ by natural-hazard intent (from the crescent-city-intel contract).</p>
             )
             results["seismic_hazard"] = seismic_analyzer.run_analysis()
         except Exception as exc:
-            logger.warning("Seismic analysis failed (using defaults): %s", exc)
-            results["seismic_hazard"] = {
-                "csz_hazard_level": "high",
-                "tsunami_risk": "significant",
-                "hazard_score": 0.72,
-            }
+            logger.warning("Seismic analysis failed: %s", exc)
+            results["seismic_hazard"] = {"status": "unavailable", "error": str(exc)}
 
-        # Cross-domain integration
-        results["integration"] = {
-            "fire_forest_interaction": self._analyze_fire_forest_interaction(),
-            "coastal_development_risk": self._analyze_coastal_development_risk(),
-            "climate_vulnerability_index": self._calculate_climate_vulnerability_index(),
-            "integrated_risk_score": self._calculate_integrated_risk_score(),
-        }
+        results["integration"] = self._analyze_cross_domain_interactions()
         results["integrated_risk"] = results["integration"]["integrated_risk_score"]
+        # Bind the receipt and map to this run, before adding the output path.
+        self.analysis_results = dict(results)
+        self.analysis_results["h3_aggregation"] = self._generate_h3_spatial_analysis()
+        results["h3_aggregation"] = self.analysis_results["h3_aggregation"]
 
         # Generate HTML dashboard
         try:
@@ -1820,7 +1579,7 @@ by natural-hazard intent (from the crescent-city-intel contract).</p>
                     "north": 42.006,
                 }
             },
-            "spatial": {"h3_resolution": 8},
+            "spatial": {"h3_resolution": self.h3_resolution},
             "analyses": {},
         }
         integrator = DelNorteDataIntegrator()
@@ -1844,6 +1603,8 @@ by natural-hazard intent (from the crescent-city-intel contract).</p>
             output_dir=self.output_dir,
         )
         self.location_bounds = _DefaultLocationBounds()
+        self.config = default_config
+        self.viz_engine = None
         self.processed_data = {}
 
     def generate_summary_report(self) -> str:
@@ -1866,6 +1627,18 @@ by natural-hazard intent (from the crescent-city-intel contract).</p>
             total_h3_cells = 0
             coverage_area = 0
 
+        def status(name: str) -> str:
+            domain = _mapping(self.analysis_results.get(name))
+            return str(
+                domain.get("status") or ("reported" if domain else "unavailable")
+            )
+
+        def score(key: str) -> str:
+            value = _number(
+                _mapping(self.analysis_results.get("integration")).get(key), 0, 1
+            )
+            return "unavailable" if value is None else f"{value:.2f}"
+
         summary = f"""
 Del Norte County Comprehensive Analysis Summary
 =============================================
@@ -1874,8 +1647,8 @@ Analysis Date: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
 Location: Del Norte County, California
 
 Data Integration:
-- Data Sources Accessed: {successful_data_sources}/{total_data_sources}
-- APIs Successfully Connected: {[source for source, response in self.real_data.items() if response.success]}
+- Successful batch fetches: {successful_data_sources}/{total_data_sources}
+- Successful batch responses: {[source for source, response in self.real_data.items() if response.success]}
 
 Spatial Analysis:
 - H3 Resolution: {self.h3_resolution}
@@ -1883,15 +1656,14 @@ Spatial Analysis:
 - Coverage Area: {coverage_area:.2f} km²
 
 Analysis Domains:
-- Forest Health Monitoring: {"✓" if "forest_health" in self.analysis_results else "✗"}
-- Coastal Resilience Assessment: {"✓" if "coastal_resilience" in self.analysis_results else "✗"}
-- Fire Risk Assessment: {"✓" if "fire_risk" in self.analysis_results else "✗"}
-- Cross-Domain Integration: {"✓" if "integration" in self.analysis_results else "✗"}
+- Forest Health Monitoring: {status("forest_health")}
+- Coastal Resilience Assessment: {status("coastal_resilience")}
+- Fire Risk Assessment: {status("fire_risk")}
+- Cross-Domain Integration: {status("integration")}
 
-Key Findings:
-- Climate Vulnerability Index: {self._calculate_climate_vulnerability_index():.2f}
-- Integrated Risk Score: {self._calculate_integrated_risk_score():.2f}
-- Primary Risk Factors: Fire, Coastal Flooding, Forest Degradation
+County-wide scores:
+- Climate Vulnerability Index: {score("climate_vulnerability_index")}
+- Integrated Risk Score: {score("integrated_risk_score")}
 
 Generated by GEO-INFER Del Norte County Dashboard
         """

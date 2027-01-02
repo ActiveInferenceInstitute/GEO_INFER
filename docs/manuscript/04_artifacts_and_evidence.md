@@ -244,7 +244,9 @@ the preliminary flag. The reported timestamps run from 19 January 2026
 at 00:00 through 25 January at 16:12 in six-minute increments. The
 archive omits the time zone.
 
-PLACE displays the reported interval and flags. For a temporal analysis,
+The PLACE and Del Norte dashboards show the interval and preliminary
+flags. The marker locates the gauge without indicating whether it is
+currently operating. For a temporal analysis,
 the documented replay separately assumes local standard time (UTC−08:00)
 before converting the timestamps to UTC. A location and an ordered
 sequence alone cannot establish the offset needed to align observations
