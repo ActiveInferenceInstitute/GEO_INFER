@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
@@ -23,8 +24,7 @@ from geo_infer_act.runners.model_pair_explorer import (
 from geo_infer_act.runners.model_pair_plot import plot_model_pairs
 
 
-@pytest.fixture
-def pair_inputs() -> tuple[GNNArtifact, GNNArtifact]:
+def _make_pair_inputs() -> tuple[GNNArtifact, GNNArtifact]:
     agent = GNNArtifact.from_dict(
         dict(
             schema_version="gnn-geo-infer/1",
@@ -49,12 +49,22 @@ def pair_inputs() -> tuple[GNNArtifact, GNNArtifact]:
 
 
 @pytest.fixture
-def edition(pair_inputs: tuple[GNNArtifact, GNNArtifact], tmp_path: Path) -> Path:
-    output = tmp_path / "recorded_pair"
+def pair_inputs() -> tuple[GNNArtifact, GNNArtifact]:
+    return _make_pair_inputs()
+
+
+@pytest.fixture(scope="module")
+def pristine_edition(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    output = tmp_path_factory.mktemp("pristine_pair") / "recorded_pair"
     create_pair_edition(
-        *pair_inputs, PairDesign(initial_state=0, steps=3, seeds=(0, 7)), output
+        *_make_pair_inputs(), PairDesign(initial_state=0, steps=3, seeds=(0, 7)), output
     )
     return output
+
+
+@pytest.fixture
+def edition(pristine_edition: Path, tmp_path: Path) -> Path:
+    return shutil.copytree(pristine_edition, tmp_path / "recorded_pair")
 
 
 def test_display_preserves_analytical_scores_clock_seed_order_and_identity(
