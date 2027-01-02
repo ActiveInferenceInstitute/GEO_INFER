@@ -303,6 +303,57 @@ The engine accepts acquisition sources directly or under
 `data_acquisition.data_sources`. The analysis-level erosion results and
 facility list stay at the top level of their respective domains.
 
+### Render the Del Norte county dashboard from the archive
+
+Use the county dashboard to inspect the same Crescent City gauge alongside
+other Del Norte layers. The example selects just the archived gauge series.
+It skips live acquisition and analysis. Run from the configured repository
+root using the same platform guidance as [the station map](#map-archived-noaa-coverage).
+
+```bash
+uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- python - <<'PY'
+import json
+from pathlib import Path
+from tempfile import mkdtemp
+from geo_infer_place.locations.del_norte_county.comprehensive_dashboard import (
+    DelNorteComprehensiveDashboard,
+)
+
+root = Path("GEO-INFER-PLACE/locations/del_norte_county/del_norte_dashboard")
+coast = json.loads((root / "coastal_resilience_analysis_20260125_162113.json").read_bytes())
+gauges = coast["data_acquisition"]["data_sources"]["tide_gauges"]
+Path("output").mkdir(exist_ok=True)
+output = Path(mkdtemp(prefix="del-norte-", dir="output"))
+county = DelNorteComprehensiveDashboard(output_dir=str(output))
+county.analysis_results = {
+    "coastal_resilience": {"data_acquisition": {"data_sources": {"tide_gauges": gauges}}}
+}
+path = Path(county.generate_comprehensive_dashboard())
+receipt = path.with_suffix(".manifest.json")
+print(path, receipt, json.loads(receipt.read_bytes())["input_sha256"])
+PY
+```
+
+Open the HTML and select the coastal marker. Expect one station with 1,603
+preliminary readings and an unspecified time zone. Browser assets and tiles
+require network access. The layer control lists populated layers. A missing
+layer gives no information about safety or service availability. The
+manifest hashes the analysis results, processed inputs, H3 resolution and
+map center. Compare that digest across renders because generated HTML IDs
+can differ.
+
+For a multi-domain run, use `county.run_analysis()` and check each domain's
+status before using its output. An analyzer exception leaves the other
+domains available. The county H3 overlay joins exact cell IDs at the
+configured resolution and preserves reported zeros. The forest producer's
+`forest_health_score` is mean NDVI, distinct from `forest_health_index`.
+Cell area measures the full hexagon, even at a county boundary.
+
+**Compatibility change.** The county workflow supplies no calibrated joint
+model. Its `integrated_risk` and `integration.integrated_risk_score` now
+return `None` (JSON `null`). Check for `None` before formatting. A separately
+supplied `integration.h3_cells` layer can still display precomputed scores.
+
 ### Interpret H3 cells
 
 Supply `integrated_results.h3_cells` for precomputed cells. Each row needs a
