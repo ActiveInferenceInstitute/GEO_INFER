@@ -348,6 +348,83 @@ The largest increase for active querying came from masking Chetco in March
 2024 (+0.01138). These comparisons reuse the same year's flows, so they
 do not measure failure probabilities or provide independent replications.
 
+### Compare announced and unannounced outages
+
+What changes if a service notice identifies an unavailable gauge before
+the daily query? Add `--announce-outage` to the outage command. For example,
+run this April comparison from the configured repository root.
+
+```bash
+set -eu
+g=GEO-INFER-ACT/examples/gauges
+out=$(mktemp -d ./gauge-notice.XXXXXXXX)
+uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- \
+  python -m geo_infer_act.runners.gauge_replay "$g/discharge.json" "$out/notice.json" \
+  --artifact "$g/gauges.geo-infer.json" \
+  --expect-data-sha256 286acfe91387b2851841f93c7fc41387ad0f7b4f01ebf3da25995519483a9c68 \
+  --outage USGS-14400000 2024-04-01 2024-04-30 --announce-outage
+python3 - "$out/notice.json" <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+
+report = json.loads(Path(sys.argv[1]).read_bytes())
+assert report["schema"] == "geo-infer-gauge-outage/v2"
+for policy, scores in report["scores"].items():
+    notified = scores["announced"]
+    assert notified["missed"] == 0 and sum(notified["attempts"]) == 366
+    print(policy, round(notified["brier"], 5), round(scores["notice_delta"], 5))
+PYTHON
+```
+
+The notice reveals only today's unavailable station. It supplies no
+discharge value and does not change the fitted GNN artifact, prior,
+transition probabilities or daily budget. Active querying chooses the
+highest posterior probability among available actions, keeping station
+order for ties. Here that maximizes expected information gain. Rotation
+uses the next gauge in its cycle if the scheduled gauge is unavailable.
+It resumes its original phase the next day, so it can query the same
+gauge twice in a row. This substitution rule is one baseline choice.
+
+Both observers still forecast before receiving any reading. They never
+retry. Compare the annual mean Brier scores on the same 1,098 station-days,
+including unavailable targets. Lower is better.
+
+| Policy | No notice | With notice | Change | Misses with notice |
+| --- | ---: | ---: | ---: | ---: |
+| Active | 0.05564 | 0.05062 | −0.00503 | 0 |
+| Rotation | 0.04741 | 0.04776 | +0.00035 | 0 |
+
+The new report preserves the two original conditions and adds
+`announced` under each policy in both `days` and `scores`.
+`notice_delta` subtracts the unannounced outage score from the announced
+score before rounding. `brier_delta` still compares the unannounced outage
+with full service. Omitting the flag preserves the original v1 report.
+
+To repeat the [36 comparisons](#compare-all-36-station-month-combinations),
+replace the score calculation and print statement inside the nested loop
+above with these lines.
+
+```python
+        scores = replay_gauges(data, model, outage=outage, announce_outage=True)["scores"]
+        for policy, pair in scores.items():
+            print(station["id"], month, policy, pair["announced"]["brier"],
+                  pair["notice_delta"])
+```
+
+| Policy | Lower error with notice | Unchanged | Higher error with notice |
+| --- | ---: | ---: | ---: |
+| Active | 23 | 9 | 4 |
+| Rotation | 31 | 0 | 5 |
+
+With notice, rotation scored lower in 35 comparisons. Active querying
+scored lower for Chetco in February 2024 (0.04426 versus 0.04493).
+No replies were missed in either announced policy. Changes in the
+observations selected can still raise forecast error, as April illustrates.
+These are simulated interruptions imposed on a single observed water year.
+The scenarios share training data and targets and cannot establish a
+general advantage or a real-world failure rate.
+
 
 ## Audit every policy from the saved report
 

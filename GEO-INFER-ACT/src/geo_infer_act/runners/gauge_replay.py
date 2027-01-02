@@ -188,6 +188,8 @@ def _simulate(
     n_days: int,
     observe: Callable[[int, int], int | None],
     order: tuple[int, ...] = (0, 1, 2),
+    *,
+    unavailable: Callable[[int, int], bool] | None = None,
 ) -> tuple[np.ndarray, list[int], list[list[float]]]:
     """Forecast and choose before observing. Only the queried bit is accessible."""
     kernel = np.asarray(model["transitions"][0]["probabilities"])[:, :, 0]
@@ -205,9 +207,19 @@ def _simulate(
             joint = np.outer(q, [1, 0, 0]).reshape(1, -1)
             result = evaluator.evaluate(joint)
             query = result.selected_action[0][0]
+            if unavailable is not None and unavailable(t, query):
+                # A service notice constrains the query, never the physical state.
+                # Restrict the one-step posterior to available actions. Keeping
+                # their order preserves the evaluator's first-maximum tie break.
+                eligible = [i for i in range(len(SITES)) if not unavailable(t, i)]
+                query = max(eligible, key=lambda i: result.policy_posterior[0, i])
             gains.append(result.information_gain[0].tolist())
         elif strategy == "rotate":
-            query = order[t % 3]
+            query = order[t % len(order)]
+            if unavailable is not None and unavailable(t, query):
+                # One station is down. Substitute its successor for this day
+                # only, keeping the original calendar phase on subsequent days.
+                query = order[(t + 1) % len(order)]
         else:
             query = FIXED.index(strategy)
         queries.append(query)
@@ -287,8 +299,9 @@ def _outage_report(
     days: list[dict],
     actual: np.ndarray,
     outage: tuple[str, str, str],
+    announce_outage: bool,
 ) -> dict:
-    """Run two policies with and without an unannounced loss of telemetry."""
+    """Compare service conditions with identical physical observations and budgets."""
     if (
         not isinstance(outage, tuple)
         or len(outage) != 3
@@ -323,12 +336,17 @@ def _outage_report(
     scores = {}
     for strategy in ("active", "rotate"):
         paired: dict[str, Any] = {}
-        for condition, observe in (
-            ("full_service", full_service),
-            ("outage", receive),
-        ):
+        conditions = ["full_service", "outage"]
+        if announce_outage:
+            conditions.append("announced")
+        for condition in conditions:
             forecasts, queries, _ = _simulate(
-                model, evaluator, strategy, len(days), observe
+                model,
+                evaluator,
+                strategy,
+                len(days),
+                full_service if condition == "full_service" else receive,
+                unavailable=blocked if condition == "announced" else None,
             )
             delivered = [0] * len(SITES)
             for t, (forecast, query) in enumerate(zip(forecasts, queries, strict=True)):
@@ -350,9 +368,15 @@ def _outage_report(
         paired["brier_delta"] = (
             paired["outage"]["brier"] - paired["full_service"]["brier"]
         )
+        if announce_outage:
+            paired["notice_delta"] = (
+                paired["announced"]["brier"] - paired["outage"]["brier"]
+            )
         scores[strategy] = paired
     return {
-        "schema": "geo-infer-gauge-outage/v1",
+        "schema": "geo-infer-gauge-outage/v2"
+        if announce_outage
+        else "geo-infer-gauge-outage/v1",
         "outage": {"site": site, "start": start, "end": end},
         "scores": scores,
         "station_days": actual.size,
@@ -365,15 +389,22 @@ def replay_gauges(
     artifact: FactoredGNNArtifact,
     *,
     outage: tuple[str, str, str] | None = None,
+    announce_outage: bool = False,
 ) -> dict:
     """Compare policies and retain each pre-observation forecast alongside its date.
 
     With an inclusive (USGS site ID, start date, end date) outage, return
     a separate paired report for active and rotating queries only.
+    Set announce_outage to add a third condition where both observers know
+    which gauge is unavailable today before selecting their one query.
     Otherwise the active trace keeps its existing fields. Baselines and alternative
     rotations share the day's actual bits, and a blind query is represented by
     None. The headline rotation appears in baselines only.
     """
+    if not isinstance(announce_outage, bool):
+        raise ValueError("announce_outage must be a boolean")
+    if announce_outage and outage is None:
+        raise ValueError("announce_outage requires an outage interval")
     cut = (SPLIT - START).days
     stations, days = _dataset_rows(dataset)
     model, report = fit_gauges(stations, days[:cut])
@@ -390,7 +421,9 @@ def replay_gauges(
         "source_sha256": artifact.to_dict()["provenance"]["source_sha256"],
     }
     if outage is not None:
-        report.update(_outage_report(model, evaluator, test, actual, outage))
+        report.update(
+            _outage_report(model, evaluator, test, actual, outage, announce_outage)
+        )
         report.update(provenance)
         return report
     # Group scores after forecasting. Never restart the filter at a month boundary.
@@ -517,7 +550,14 @@ def main(argv: list[str] | None = None) -> None:
             "Requires --artifact."
         ),
     )
+    parser.add_argument(
+        "--announce-outage",
+        action="store_true",
+        help="Also compare policies told today's unavailable gauge before selection. Requires --outage.",
+    )
     args = parser.parse_args(argv)
+    if args.announce_outage and not args.outage:
+        parser.error("--announce-outage requires --outage")
     if args.outage and len(args.outage) != 1:
         parser.error("Specify only one outage per comparison")
     if args.outage and not args.artifact:
@@ -529,6 +569,7 @@ def main(argv: list[str] | None = None) -> None:
                 dataset,
                 FactoredGNNArtifact.load(args.artifact),
                 outage=tuple(args.outage[0]) if args.outage else None,
+                announce_outage=args.announce_outage,
             )
             report["data_sha256"] = digest
             payload = encode_source(report)

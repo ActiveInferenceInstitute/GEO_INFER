@@ -619,11 +619,18 @@ def test_outage_targets_only_affect_scoring(april_outage, data, artifact):
             assert old[policy]["outage"] == new[policy]["outage"]
 
 
-def test_outage_report_cannot_be_plotted_as_benchmark(april_outage, tmp_path):
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_outage_report_cannot_be_plotted_as_benchmark(april_outage, tmp_path, version):
     import subprocess
     import sys
 
     _, _, path = april_outage
+    if version == "v2":
+        # Reject the report type before trying to read ordinary benchmark fields.
+        path = tmp_path / "comparison.json"
+        path.write_text(
+            json.dumps({"schema": "geo-infer-gauge-outage/v2"}), encoding="utf-8"
+        )
     figure = tmp_path / "outage.png"
     plot = subprocess.run(
         [
@@ -650,6 +657,7 @@ def test_outage_requires_one_valid_holdout_interval(tmp_path, capsys):
     window = ["--outage", site, start, end]
     for args, expected in (
         (window, "requires --artifact"),
+        (model + ["--announce-outage"], "requires --outage"),
         (model + window + window, "one outage"),
         (model + ["--outage", "Smith", start, end], "Outage site"),
         (model + ["--outage", site, end, start], "ordered"),
@@ -661,3 +669,108 @@ def test_outage_requires_one_valid_holdout_interval(tmp_path, capsys):
             main(command + args)
         assert error.value.code != 0 and expected in capsys.readouterr().err
         assert not output.exists()
+
+
+def test_announced_outage_cli(tmp_path, april_outage):
+    """The opt-in condition preserves both original comparison arms."""
+    reference, window, _ = april_outage
+    path = tmp_path / "announced.json"
+    main(
+        [
+            str(DATA / "discharge.json"),
+            str(path),
+            "--artifact",
+            str(DATA / "gauges.geo-infer.json"),
+            "--expect-data-sha256",
+            reference["data_sha256"],
+            "--outage",
+            *window,
+            "--announce-outage",
+        ]
+    )
+    result = json.loads(path.read_bytes())
+    assert result["schema"] == "geo-infer-gauge-outage/v2"
+    assert "notice_delta" not in reference["scores"]["active"]
+    for strategy in ("active", "rotate"):
+        pair = result["scores"][strategy]
+        notified = pair.pop("announced")
+        assert notified["missed"] == 0
+        assert sum(notified["attempts"]) == 366
+        assert notified["attempts"] == notified["received"]
+        assert pair.pop("notice_delta") == pytest.approx(
+            notified["brier"] - pair["outage"]["brier"]
+        )
+        for row in result["days"]:
+            row[strategy].pop("announced")
+    result["schema"] = reference["schema"]
+    assert result == reference
+
+
+@pytest.mark.parametrize(
+    "site, start, end",
+    [
+        (0, "2023-10-01", "2023-10-01"),
+        (1, "2024-02-29", "2024-03-05"),
+        (2, "2024-04-01", "2024-04-30"),
+        (2, "2024-09-30", "2024-09-30"),
+    ],
+)
+def test_announced_outage_limits_only_todays_actions(data, artifact, site, start, end):
+    """Rebuild forecasts, constrained choices and losses without the policy evaluator."""
+    station = data["stations"][site]["id"]
+    result = replay_gauges(
+        data, artifact, outage=(station, start, end), announce_outage=True
+    )
+    model = artifact.to_dict()
+    kernel = np.asarray(model["transitions"][0]["probabilities"])[:, :, 0]
+    for strategy in ("active", "rotate"):
+        q = np.asarray(model["initial_joint"]).reshape(8, 3).sum(axis=1)
+        losses = []
+        attempts = [0, 0, 0]
+        for t, row in enumerate(result["days"]):
+            step = row[strategy]["announced"]
+            predicted = kernel @ q
+            predicted /= predicted.sum()
+            p = predicted @ PATTERNS
+            np.testing.assert_allclose(step["forecast"], p, rtol=0, atol=1e-12)
+            blocked = start <= row["date"] <= end
+            if strategy == "active":
+                entropy = -p * np.log(p) - (1 - p) * np.log1p(-p)
+                if blocked:
+                    entropy[site] = -np.inf
+                query = int(entropy.argmax())
+            else:
+                query = (t + 1) % 3 if blocked and t % 3 == site else t % 3
+            assert step["received"] is True and step["queried"] == query
+            assert not (blocked and query == site)
+            attempts[query] += 1
+            losses.append((p - row["actual"]) ** 2)
+            q = predicted * (PATTERNS[:, query] == row["actual"][query])
+            q /= q.sum()
+        score = result["scores"][strategy]["announced"]
+        assert score["attempts"] == score["received"] == attempts
+        assert score["brier"] == pytest.approx(np.mean(losses))
+        np.testing.assert_allclose(score["by_station"], np.mean(losses, axis=0))
+
+
+def test_announcement_cannot_reveal_a_hidden_reading(data, artifact):
+    window = ("USGS-14400000", "2024-04-01", "2024-04-30")
+    original = replay_gauges(data, artifact, outage=window, announce_outage=True)
+    changed = deepcopy(data)
+    for row in changed["days"][CUT:]:
+        if window[1] <= row["date"] <= window[2]:
+            row["cfs"][2] = (
+                0
+                if row["cfs"][2] >= original["stations"][2]["threshold_cfs"]
+                else 100000
+            )
+    rerun = replay_gauges(changed, artifact, outage=window, announce_outage=True)
+    for strategy in ("active", "rotate"):
+        for left, right in zip(original["days"], rerun["days"], strict=True):
+            assert left[strategy]["announced"] == right[strategy]["announced"]
+        assert (
+            original["scores"][strategy]["announced"]["brier"]
+            != rerun["scores"][strategy]["announced"]["brier"]
+        )
+    with pytest.raises(ValueError, match="requires an outage"):
+        replay_gauges(data, artifact, announce_outage=True)
