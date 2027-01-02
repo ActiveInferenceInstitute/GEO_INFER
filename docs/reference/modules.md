@@ -4,6 +4,17 @@ Each row links the module's generated signpost and its page in the central
 module catalog. Modules with a `docs/` tree also expose it from their own
 `README.md`.
 
+## Choose by task
+
+| Task | Modules to start with | Worked route |
+| --- | --- | --- |
+| Index a WGS84 location and run an inference step | SPACE, ACT | [First spatial inference analysis](../../GEO-INFER-INTRA/docs/getting_started/first_analysis.md) |
+| Analyze measured flow and compare sensing policies | ACT, SPACE | [Three USGS gauges](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md) |
+| Inspect public Python interfaces before calling them | API and the target module | [CLI discovery](../guides/README.md#inspect-a-spatial-operation-before-using-it) |
+| Select a local validation command | TEST and the changed module | [Gate arms](../../GEO-INFER-TEST/docs/gate.md#arms) |
+
+## Package index
+
 ### Spatial & place-based analysis
 
 | Module | Package | Documentation |

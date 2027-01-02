@@ -16,11 +16,26 @@ def main() -> None:
     from infrastructure.rendering.config import RenderingConfig
     from infrastructure.rendering.pdf_renderer import PDFRenderer
 
-    destination = repo / "output/pdf"
+    renderer_file = Path(sys.modules[PDFRenderer.__module__].__file__).resolve()
+    if (
+        renderer_file
+        != (template / "infrastructure/rendering/pdf_renderer.py").resolve()
+    ):
+        raise RuntimeError("PDFRenderer was not imported from the selected checkout")
+    if str(runtime_path) == "--preflight":
+        print(
+            json.dumps(
+                {"python": platform.python_version(), "renderer": str(renderer_file)}
+            )
+        )
+        return
+
+    destination = runtime_path.parent / "pdf"
+    destination.mkdir()
     # Keep the producer/section-combiner input unchanged when template writes
     # its own processed combined Markdown at the standard PDF destination.
     source = destination / "_template_input.md"
-    shutil.copyfile(destination / "_combined_manuscript.md", source)
+    shutil.copyfile(repo / "output/pdf/_combined_manuscript.md", source)
     shutil.copyfile(
         repo / "output/manuscript/references.bib", destination / "references.bib"
     )
@@ -33,6 +48,8 @@ def main() -> None:
     result = PDFRenderer(config).render_combined(
         [source], repo / "output/manuscript", "GEO-INFER"
     )
+    if Path(result).resolve() != destination / "GEO-INFER_combined.pdf":
+        raise RuntimeError("template returned an unexpected PDF path")
     tools = {}
     for name in ("pandoc", "pandoc-crossref", "xelatex", "bibtex"):
         version = subprocess.run(
@@ -47,9 +64,7 @@ def main() -> None:
             {
                 "python": platform.python_version(),
                 "executable": sys.executable,
-                "renderer_file": str(
-                    Path(sys.modules[PDFRenderer.__module__].__file__).resolve()
-                ),
+                "renderer_file": str(renderer_file),
                 "tools": tools,
                 "distributions": sorted(
                     (str(d.metadata["Name"]), d.version)

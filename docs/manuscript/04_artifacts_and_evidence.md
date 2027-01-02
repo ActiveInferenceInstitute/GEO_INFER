@@ -191,6 +191,37 @@ their own identifiable provenance. Their successful outcomes are not silently
 added to the generated verification table, and an earlier commit's result is
 not presented as a measurement of this checkout.
 
+## Gauge-replay evidence
+
+For the protocol in [@sec:gauge_replay_method], the active policy achieved a
+lower held-out Brier score than each fixed-gauge policy and the no-reading
+baseline. The Smith–Redwood–Chetco rotation achieved a lower
+score than the active policy on the same year. The comparison varied with
+rotation order and month. The replay report contains the station-level,
+monthly, and annual scores. The monthly summaries group forecasts after the
+full replay, preserving the belief carried between months. The two
+objectives answer different questions: the query rule maximizes immediate
+information about the joint state, while the score evaluates future marginal
+predictions. [Study guide and offline replay commands](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/77d31da9d4c4278ca4835d834f59318deca325c6/GEO-INFER-INTRA/docs/examples/gauge_replay.md)
+
+The pinned GNN exporter independently checks the retained model artifact.
+This checks the preserved dimensions, axis order, and numerical tables
+across the export boundary. The ontology vocabulary adds a manual reading of
+the report likelihood and posterior belief. The scoped
+`LikelihoodMatrixModality0` role describes the sole report modality, and its
+release ID stays null. The serialized model carries no automatically
+assigned ontology annotations. [GNN factored contract](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/835fd81ef1c17fb49f8122f75ae6f5ec321c2026/src/gnn/export/geo_infer_factored_contract.md) · [Ontology role registry](https://github.com/ActiveInferenceInstitute/Active_Inference_Ontology/blob/8c016850d6e97970bea5d31a1d00d21698a15423/GNN/qualified-roles.json)
+
+FEP_Formal's notation map links posterior reconstruction (017), the
+epistemic–pragmatic balance (021), and forward filtering (157) to GEO-INFER
+constructs. These links clarify the mathematical vocabulary and its
+assumptions. For example, row 021 uses extended nonnegative reals under a
+cost premise, while the replay's real query scores can be negative. Row
+157 links a forward-filter theorem to the general Markov decision process
+implementation. The study uses its own finite conditioning step. The
+notation links supply no proof of the replay or its predictive performance.
+[FEP_Formal notation map](https://github.com/ActiveInferenceInstitute/fep_formal/blob/f01baca56e3600692fd3753ffe0b43dea3f38b45/specs/geo-infer-notation-bridge/data/notation-map.yaml)
+
 ## Claim Discipline
 
 A claim is manuscript-ready only when it has one of the following support types:

@@ -235,6 +235,35 @@ inspectable contracts; the study column is not represented as an automated
 guarantee. Shared indexing does not solve the statistical change-of-support
 problem [@gotway_spatial_support_2002]. {#tbl:composition_obligations}
 
+## Historical river-gauge replay {#sec:gauge_replay_method}
+
+The study asks whether a daily gauge query can improve forecasts of
+above-threshold flow across Smith River, Redwood Creek, and the Chetco
+River. It uses archived USGS daily mean discharge [@usgs_daily_values].
+Water years 2022 and 2023 supply the training data. The held-out evaluation
+covers 1 October 2023 through 30 September 2024. The estimator excludes
+training dates with an estimated reading at any station. Each station's
+training 75th percentile defines high flow, including equality. Transition
+counts use only adjacent complete training dates, with a pseudocount for
+each possible successor.
+
+A factored GNN model represents the joint binary flow pattern and the gauge
+selector. The selector determines which bit the single report modality
+returns. It leaves the fitted flow transition unchanged. H3 indexes the
+station locations, while the training data determine statistical coupling.
+The model step represents a reporting day. The archived values do not
+specify an instantaneous measurement at midnight.
+
+Each policy starts from the same training pattern distribution. For each
+held-out day, the runner first predicts high-flow probabilities for all
+stations. The active policy then queries the gauge with the greatest
+expected information gain. Equal query costs and a deterministic binary
+report reduce the criterion to binary entropy. The observer reads the
+selected bit and conditions its belief for the following forecast. For
+evaluation only, the scorer compares the probabilities saved before the
+query with all three recorded bits. The Brier score averages the squared
+errors across station-days [@brier_forecast_verification_1950].
+
 ## Script, CLI, and Agent Composition
 
 `geo_infer_api.AgentSession` is a common execution layer for Python scripts,
@@ -330,7 +359,7 @@ The render wiring is deliberate and fail-closed: `S02_module_catalog.md`
 is a published section whose position in the section order is fixed in
 `scripts/render_manuscript_pdf.py`, and the combine step appends every
 `docs/manuscript/sections/*.md` in alphabetical order after it, refusing to
-render if the catalog has no entries. The catalog's authoritative module
+render if a module is missing, unexpected or mislabeled. The catalog's authoritative module
 set stays the generator's measured inventory — the index table is generated
 from it — so a prose entry can elaborate a module but cannot add one the
 build does not measure.

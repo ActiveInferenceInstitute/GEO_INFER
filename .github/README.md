@@ -12,7 +12,7 @@ indexing, Bayesian models, agents, and domain workflows for ecological, civic,
 and commercial applications. Developed by the
 [Active Inference Institute](https://activeinference.org).
 
-[Get started](#quick-start) · [Documentation](../GEO-INFER-INTRA/docs/index.md) ·
+[Get started](#quick-start) · [Documentation](../docs/README.md) ·
 [Module index](#module-index) · [Contribute](../CONTRIBUTING.md) ·
 [Open work](../TODO.md)
 

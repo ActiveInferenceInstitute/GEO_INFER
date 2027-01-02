@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -91,6 +92,63 @@ def template_source_identity(
     }
 
 
+def _probe_renderer(template: Path, python: str | Path) -> dict[str, str]:
+    """Check imports in the same isolated interpreter used during a render."""
+    worker = Path(__file__).with_name("_template_worker.py")
+    result = run_process(
+        [
+            str(python),
+            "-I",
+            "-B",
+            str(worker),
+            str(template),
+            str(template),
+            "--preflight",
+        ],
+        cwd=template,
+        timeout=60,
+    )
+    if result.returncode:
+        raise RuntimeError(
+            f"template import failed in {python}: {result.stderr[-1200:]}"
+        )
+    return json.loads(result.stdout.strip().splitlines()[-1])
+
+
+def _deliver_render(attempt: Path, destination: Path) -> dict[str, str]:
+    """Retain the attempt files and replace the shared PDF only after validation."""
+    files = attempt / "pdf"
+    names = (
+        "_template_input.md",
+        "_combined_manuscript.md",
+        "_combined_manuscript.tex",
+        "_combined_manuscript.log",
+        "GEO-INFER_combined.pdf",
+    )
+    hashes = {}
+    for name in names:
+        path = files / name
+        if not path.is_file() or path.is_symlink() or not path.stat().st_size:
+            raise RuntimeError(f"template did not produce a fresh regular {name}")
+        hashes[name] = _sha(path)
+    log = (files / "_combined_manuscript.log").read_text(errors="replace")
+    if re.search(
+        r"^(?:! |Missing character:|LaTeX Warning: There were undefined references|Package natbib Warning: There were undefined citations)",
+        log,
+        re.MULTILINE,
+    ):
+        raise RuntimeError(
+            "unresolved LaTeX errors, glyphs or references in the final log"
+        )
+    if not (files / names[-1]).read_bytes().startswith(b"%PDF-"):
+        raise RuntimeError("template renderer produced an invalid PDF")
+    for name in names:
+        staged = attempt / (name + ".tmp")
+        shutil.copyfile(files / name, staged)
+        staged.replace(destination / name)
+    return hashes
+
+
 def render_template_pdf(
     repository_root: str | Path,
     template_root: str | Path,
@@ -148,7 +206,9 @@ def render_template_pdf(
     for name in required:
         path = repo / name
         if (
-            not path.is_file()
+            Path(name).is_absolute()
+            or ".." in Path(name).parts
+            or not path.is_file()
             or path.is_symlink()
             or not path.resolve().is_relative_to(repo)
         ):
@@ -182,6 +242,15 @@ def render_template_pdf(
     }
     started = time.monotonic()
     try:
+        # Preserve the relative ../figures layout in a fresh attempt directory.
+        # A previous successful PDF can never satisfy this invocation.
+        staged_figures = {}
+        for name, digest in inputs.items():
+            if name.startswith("output/figures/") and name.endswith(".png"):
+                target = attempt / Path(name).relative_to("output")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(repo / name, target)
+                staged_figures[target] = digest
         result = run_process(command, cwd=repo, timeout=timeout)
         (attempt / "render.log").write_text(result.stdout + "\n" + result.stderr)
         receipt["process_evidence"] = result.process_evidence
@@ -200,27 +269,27 @@ def render_template_pdf(
             dirty,
         ):
             raise RuntimeError("GEO-INFER source changed during rendering")
-        if any(
-            _sha(repo / name) != value
-            for name, value in inputs.items()
-            if name != "output/pdf/_combined_manuscript.md"
-        ):
+        if any(_sha(repo / name) != value for name, value in inputs.items()):
             raise RuntimeError("render inputs changed during rendering")
         if (
-            _sha(repo / "output/pdf/_template_input.md")
+            _sha(attempt / "pdf/_template_input.md")
             != inputs["output/pdf/_combined_manuscript.md"]
         ):
             raise RuntimeError("template did not retain the exact combined input")
-        pdf = repo / "output/pdf/GEO-INFER_combined.pdf"
-        if not pdf.is_file() or not pdf.read_bytes().startswith(b"%PDF-"):
-            raise RuntimeError("template renderer produced no PDF")
+        if any(_sha(path) != digest for path, digest in staged_figures.items()):
+            raise RuntimeError("staged figures changed during rendering")
+        runtime = json.loads((attempt / "runtime.json").read_text())
+        artifacts = _deliver_render(attempt, repo / "output/pdf")
+        pdf = attempt / "pdf/GEO-INFER_combined.pdf"
         receipt.update(
             status="passed",
             success=True,
             pdf_sha256=_sha(pdf),
             pdf_bytes=pdf.stat().st_size,
-            runtime=json.loads((attempt / "runtime.json").read_text()),
-            processed_markdown_sha256=_sha(repo / "output/pdf/_combined_manuscript.md"),
+            runtime=runtime,
+            artifacts_sha256=artifacts,
+            pdf_path=str(pdf.relative_to(repo)),
+            processed_markdown_sha256=artifacts["_combined_manuscript.md"],
             cover_sha256=inputs[cover["image"]],
             cover_alt=cover["alt"],
         )

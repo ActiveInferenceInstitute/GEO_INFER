@@ -24,6 +24,11 @@ and the bounds a risk result must satisfy before it is reported. Figures,
 captions, and quantitative statements in this manuscript are produced from
 the same repository inventory and source fingerprint used to render it.
 
+A held-out replay of USGS river discharge illustrates the composition
+contract under a one-gauge-per-day observation budget. An information-seeking
+query policy improved on fixed-gauge baselines, while a simple rotation
+achieved a lower forecast error on the same year.
+
 The published evidence record was measured at the
 `{{VERIFICATION_RECORD_TIER}}` tier, which defines
 `{{VERIFICATION_DEFINED_COUNT}}` verification command groups. Of those,

@@ -3,13 +3,15 @@
 ## Inspect a spatial operation before using it
 
 For a single coordinate, start with the [H3 example](../../README.md#quick-start).
-For the commands below, use the [full workspace](../../README.md#choose-an-installation-profile)
-and run from the repository root.
+For API discovery in a focused workspace, run these commands from the
+repository root. If API and SPACE are already installed together, start at
+`geo-infer modules`.
 
 ```bash
-uv run --frozen geo-infer modules
-uv run --frozen geo-infer catalog SPACE --query latlng --limit 5
-uv run --frozen geo-infer describe geo_infer_space:latlng_to_cell
+uv sync --locked --no-dev --package geo-infer-api --package geo-infer-space
+uv run --frozen --no-sync geo-infer modules
+uv run --frozen --no-sync geo-infer catalog SPACE --query latlng --limit 5
+uv run --frozen --no-sync geo-infer describe geo_infer_space:latlng_to_cell
 ```
 
 Check the installed status of SPACE first. A catalog search finds definitions
@@ -23,6 +25,7 @@ before using a result in a model.
 
 - [Install GEO-INFER and select a workspace profile](../../GEO-INFER-INTRA/docs/getting_started/installation_guide.md)
 - [Run a first SPACE → ACT analysis](../../GEO-INFER-INTRA/docs/getting_started/first_analysis.md)
+- [Replay measured USGS flows offline](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md#reproduce-the-study-offline)
 - [Exchange models with GNN and find FEP_Formal evidence](gnn-interoperability.md)
 - [Compare flood-warning costs across spatial reporting zones](flood-warning-zones.md)
 - [Replay the warning certificate](flood-warning-zones.md#replay-the-zone-policy) or [price a gauge-cell lookup](flood-warning-zones.md#is-it-worth-paying-for-the-gauge-cell-label).

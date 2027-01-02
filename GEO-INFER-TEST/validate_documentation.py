@@ -2,6 +2,8 @@
 """Validate the repository's authoritative documentation paths.
 
 Public navigation and authoring pages must link to tracked destinations.
+Local Markdown links from docs/ also check GitHub-style heading fragments
+and explicit HTML anchors.
 Scientific manuscript sections use the renderer's staging layout and are
 checked against the produced files in the ROOT manuscript-render profile.
 """
@@ -13,6 +15,7 @@ import posixpath
 import re
 import subprocess
 import sys
+from html import unescape
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
@@ -146,6 +149,10 @@ REFERENCE_TARGET = re.compile(
 IMAGE_REFERENCE = re.compile(r"!\[([^]]*)\](?!\()(?:\[([^]]*)\])?")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 INLINE_CODE = re.compile(r"(`+).*?\1")
+ATX_HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+(.+?)\s*$")
+SETEXT_UNDERLINE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
+HTML_ANCHOR = re.compile(r"""<a\b[^>]*?\s(?:id|name)=["']([^"']+)["']""", re.I)
+EXTERNAL_TARGET = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//)", re.I)
 FORBIDDEN_CURRENT_STATE_PATTERNS = (
     re.compile(r"python\s+3\.(?:7|8|9|10)\+", re.IGNORECASE),
     re.compile(r"geo-infer-intra\.git", re.IGNORECASE),
@@ -155,21 +162,39 @@ FORBIDDEN_CURRENT_STATE_PATTERNS = (
 )
 
 
-def _iter_links(path: Path):
-    """Yield line, destination and image use, including forward references."""
+def _markdown_lines(path: Path):
+    """Yield Markdown lines outside fenced examples and HTML comments."""
     fence = ""
-    links = []
-    image_keys = set()
-    for line_number, line in enumerate(
-        path.read_text(encoding="utf-8", errors="replace").splitlines(), 1
-    ):
+    comment_open = False
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for line_number, line in enumerate(text.splitlines(), 1):
         if fence:
             if line.strip().startswith(fence) and not line.strip().strip(fence[0]):
                 fence = ""
             continue
-        if opening := FENCE.match(line):
+        if not comment_open and (opening := FENCE.match(line)):
             fence = opening.group(1)
             continue
+        if comment_open:
+            _, close, line = line.partition("-->")
+            if not close:
+                continue
+            comment_open = False
+        while "<!--" in line:
+            prefix, _, remainder = line.partition("<!--")
+            _, close, suffix = remainder.partition("-->")
+            line = prefix + suffix
+            if not close:
+                comment_open = True
+                break
+        yield line_number, line
+
+
+def _iter_links(path: Path):
+    """Yield line, destination path, image use and optional fragment."""
+    links = []
+    image_keys = set()
+    for line_number, line in _markdown_lines(path):
         line = INLINE_CODE.sub("", line)
         for alt, key in IMAGE_REFERENCE.findall(line):
             image_keys.add((key or alt).casefold())
@@ -178,14 +203,51 @@ def _iter_links(path: Path):
             links.append((line_number, definition))
     for line_number, match in links:
         target = match["target"].strip().strip("<>")
-        target = target.split("#", 1)[0].split("?", 1)[0]
-        if not target or target.lower().startswith(("http://", "https://", "mailto:")):
+        if not target or EXTERNAL_TARGET.match(target):
+            continue
+        destination, _, fragment = target.partition("#")
+        destination = destination.split("?", 1)[0]
+        if not destination and not fragment:
             continue
         if match.re is REFERENCE_TARGET:
             image = match["key"].casefold() in image_keys
         else:
             image = match["image"] is not None
-        yield line_number, target, image
+        yield line_number, destination, image, fragment
+
+
+def _markdown_anchors(path: Path) -> set[str]:
+    """Collect ATX, single-line Setext and explicit anchors used by public guides."""
+    anchors: set[str] = set()
+    headings: set[str] = set()
+    previous_number = 0
+    previous_line = ""
+    for number, line in _markdown_lines(path):
+        anchors.update(HTML_ANCHOR.findall(INLINE_CODE.sub("", line)))
+        title = ""
+        if heading := ATX_HEADING.match(line):
+            title = re.sub(r"[ \t]+#+$", "", heading[1])
+        elif (
+            number == previous_number + 1
+            and SETEXT_UNDERLINE.match(line)
+            and previous_line
+            and not previous_line.startswith((" ", "\t", "#", ">", "-"))
+        ):
+            title = previous_line
+        previous_number, previous_line = number, line
+        if title:
+            # Heading slugs use the visible label, not the URL or inline markup.
+            title = re.sub(r"!?\[([^]]*)\]\([^)]*\)", r"\1", title)
+            title = re.sub(r"</?[a-zA-Z][^>]*>", "", title)
+            slug = re.sub(r"[^\w\s-]", "", unescape(title).strip().lower())
+            slug = re.sub(r"\s", "-", slug)
+            candidate = slug
+            suffix = 1
+            while candidate in headings:
+                candidate = f"{slug}-{suffix}"
+                suffix += 1
+            headings.add(candidate)
+    return anchors | headings
 
 
 def _public_guide(path: PurePosixPath) -> bool:
@@ -217,13 +279,18 @@ def validate_links(paths: tuple[Path, ...]) -> list[str]:
     tracked = files | {parent for name in files for parent in name.parents}
     guides = {REPO_ROOT / name for name in files if _public_guide(name)}
     errors: list[str] = []
+    anchors: dict[Path, set[str]] = {}
     for path in sorted(set(paths) | guides):
         page = PurePosixPath(path.relative_to(REPO_ROOT))
         if page not in files or not path.is_file():
             errors.append(f"{page}: missing or untracked page")
             continue
-        for line_number, target, image in _iter_links(path):
-            name = PurePosixPath(posixpath.normpath(page.parent / unquote(target)))
+        for line_number, target, image, fragment in _iter_links(path):
+            name = (
+                PurePosixPath(posixpath.normpath(page.parent / unquote(target)))
+                if target
+                else page
+            )
             resolved = (REPO_ROOT / name).resolve()
             if not resolved.is_relative_to(REPO_ROOT) or not resolved.exists():
                 errors.append(f"{page}:{line_number}: missing {target}")
@@ -240,6 +307,19 @@ def validate_links(paths: tuple[Path, ...]) -> list[str]:
                 errors.append(
                     f"{page}:{line_number}: expected an image file at {target}"
                 )
+            elif (
+                fragment
+                and page.is_relative_to("docs")
+                and name.suffix == ".md"
+                and resolved.is_file()
+                and not image
+            ):
+                if resolved not in anchors:
+                    anchors[resolved] = _markdown_anchors(resolved)
+                if unquote(fragment) not in anchors[resolved]:
+                    errors.append(
+                        f"{page}:{line_number}: missing anchor {target}#{fragment}"
+                    )
     return errors
 
 

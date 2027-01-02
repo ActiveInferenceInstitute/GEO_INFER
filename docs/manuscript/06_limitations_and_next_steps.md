@@ -47,6 +47,12 @@
   cross-module documentation tree. No freshness, ownership, or staleness check
   runs over those pages, so the count says how many exist, not how many are
   current.
+- The gauge replay covers a single held-out year with temporally dependent
+  flows and differences between months. The retrospective daily records can
+  differ from the data available at decision time. Station-specific training
+  percentiles define the outcomes. Operational flood thresholds, prospective
+  monitoring performance, and transfer to other basins require separate
+  evaluation.
 - External scientific claims require resolved entries in `references.bib` and
   should be expanded with domain-specific datasets and preregistered analyses.
   Bibliographic resolution alone does not show that a citation supports a

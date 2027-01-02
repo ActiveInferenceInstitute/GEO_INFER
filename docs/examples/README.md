@@ -3,11 +3,11 @@
 These examples connect model inputs to an executable calculation and a way
 to check its results.
 
-- Homeward: an adult salmon infers its position and homes up the lower Smith
-  River from noisy habitat and odor cues. [Homeward](homeward/README.md)
-- Four fictional flood gauges illustrate the cost of sharing a warning across
-  a zone and the value of paying for a precise location. [Warning decisions
-  and replayable certificate](../guides/flood-warning-zones.md)
+| Example | Inputs and task | Reproduce |
+| --- | --- | --- |
+| [Three USGS gauges](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md) | Use historical discharge readings to compare daily sensing policies in a held-out water year | [Offline replay and scores](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md#reproduce-the-study-offline) |
+| [Homeward](homeward/README.md) | USGS river geometry with simulated salmon movement and cues | [Reference replay and tests](homeward/09-verification-and-tests.md) |
+| [Flood-warning decisions](../guides/flood-warning-zones.md) | Use fictional gauge cases to compare zone policies and price a precise cell lookup | [Replay the warning certificate](../guides/flood-warning-zones.md#replay-the-zone-policy) |
 
 To add an example, follow
 [Extending Homeward and writing your own example](homeward/11-extending-and-experiments.md).

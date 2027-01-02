@@ -129,8 +129,8 @@ class RenderError(RuntimeError):
     """A fail-closed render failure with its evidence."""
 
 
-def _require_tools() -> None:
-    missing = [name for name in REQUIRED_TOOLS if shutil.which(name) is None]
+def _require_tools(tools: Sequence[str] = REQUIRED_TOOLS) -> None:
+    missing = [name for name in tools if shutil.which(name) is None]
     if missing:
         raise RenderError(f"required render tools are not installed: {missing}")
 
@@ -208,13 +208,9 @@ def _combine_sections() -> Path:
 def _module_catalog_sections() -> str:
     """Read the per-module catalog entries in alphabetical stem order.
 
-    The entries are tracked prose, combined from the source tree rather
-    than from ``output/manuscript/``: they carry no tokens, so resolving
-    them through the generator would be a no-op pass, and the resolved
-    surface stays the generator's top-level publication set. An empty or
-    missing directory raises: the catalog is a published section, and a
-    render that dropped its entries silently would misrepresent the
-    module set.
+    The entries are tracked prose, combined directly from the source
+    tree. They contain no generated tokens. Require a complete set and
+    check each module heading before either renderer can publish the catalog.
     """
     if not MODULE_SECTIONS_DIR.is_dir():
         raise RenderError(
@@ -225,7 +221,25 @@ def _module_catalog_sections() -> str:
         raise RenderError(
             f"module sections directory holds no .md files: {MODULE_SECTIONS_DIR}"
         )
-    return "\n\n".join(path.read_text(encoding="utf-8").strip() for path in files)
+    modules = {
+        p.name.removeprefix("GEO-INFER-").lower()
+        for p in REPO_ROOT.glob("GEO-INFER-*")
+        if (p / "src").is_dir()
+    }
+    entries = {p.stem for p in files}
+    if len(entries) != len(files) or entries != modules:
+        raise RenderError(
+            f"catalog mismatch: missing={sorted(modules - entries)}, extra={sorted(entries - modules)}"
+        )
+    parts = []
+    for path in files:
+        content = path.read_text(encoding="utf-8").strip()
+        if not content.startswith(f"## GEO-INFER-{path.stem.upper()} — "):
+            raise RenderError(
+                f"catalog entry has the wrong module heading: {path.name}"
+            )
+        parts.append(content)
+    return "\n\n".join(parts)
 
 
 def _preamble_header() -> Path:
@@ -409,6 +423,47 @@ def _record_default_render(published: Path, source_revision: str) -> None:
     )
 
 
+def _preflight(args: argparse.Namespace) -> dict:
+    """Check source, tools and renderer imports before touching generated output."""
+    tools = (*REQUIRED_TOOLS, "bibtex") if args.template_root else REQUIRED_TOOLS
+    _require_tools(tools)
+    source = REPO_ROOT / "docs/manuscript"
+    for name in (*SECTION_ORDER, *RESOLVED_SUPPORT_FILES):
+        if not (source / name).is_file():
+            raise RenderError(f"missing manuscript input: {name}")
+    _module_catalog_sections()
+    report = {
+        "lane": "local",
+        "sections": len(SECTION_ORDER),
+        "catalog_entries": len(list(MODULE_SECTIONS_DIR.glob("*.md"))),
+        "tools": {name: shutil.which(name) for name in tools},
+    }
+    if args.template_root:
+        from geo_infer_test.manuscript_rendering import (
+            _probe_renderer,
+            template_source_identity,
+        )
+
+        root = args.template_root.resolve(strict=True)
+        identity = template_source_identity(
+            root, expected_revision=args.template_revision
+        )
+        dirty = subprocess.check_output(
+            ["git", "status", "--porcelain"], cwd=REPO_ROOT, text=True
+        )
+        if dirty and not args.allow_dirty_template_render:
+            raise RenderError(
+                "GEO-INFER has local changes. Use a clean checkout or --allow-dirty-template-render for a development PDF."
+            )
+        report.update(
+            lane="template",
+            template_revision=identity["revision"],
+            source_dirty=bool(dirty),
+            runtime=_probe_renderer(root, args.template_python or sys.executable),
+        )
+    return report
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -425,14 +480,32 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="explicit development render; receipt retains dirty state",
     )
+    parser.add_argument(
+        "--preflight",
+        action="store_true",
+        help="check inputs, tools and template imports without generating artifacts",
+    )
     args = parser.parse_args(argv)
+    if args.template_root and not args.template_revision:
+        parser.error(
+            "--template-root requires --template-revision with the full Git commit"
+        )
+    if args.template_python:
+        # Keep virtual-environment symlinks intact when changing worker directories.
+        args.template_python = args.template_python.absolute()
     if args.template_root is None and (
         args.template_python
         or args.template_revision
         or args.allow_dirty_template_render
     ):
         parser.error("template options require --template-root")
-    _require_tools()
+    try:
+        report = _preflight(args)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        raise RenderError(str(error)) from error
+    if args.preflight:
+        print(json.dumps(report, indent=2))
+        return 0
     _hydrate()
     _check_resolved_manuscript()
     combined = _combine_sections()
@@ -451,7 +524,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise RenderError(str(error)) from error
         print(
             json.dumps(
-                {key: receipt[key] for key in ("success", "pdf_sha256", "receipt")}
+                {
+                    key: receipt[key]
+                    for key in ("success", "pdf_path", "pdf_sha256", "receipt")
+                }
             )
         )
         return 0

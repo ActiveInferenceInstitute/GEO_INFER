@@ -1,19 +1,34 @@
 # GEO-INFER development and release
 
+## Choose a check
+
+Use a synchronized [workspace profile](../../README.md#choose-an-installation-profile)
+and run from the repository root. For a documentation change, the local
+docs gate checks generated guide freshness, links and documentation contracts.
+
+```bash
+uv run --frozen --no-sync python scripts/gate.py docs
+```
+
+For Python changes, start with the owning module's focused tests. Use the
+[gate guide](../../GEO-INFER-TEST/docs/gate.md) to select wider checks and
+review native dependencies before running scientific workloads. For a manuscript
+change, follow the [research workflow](../guides/research-workflow.md).
+
 ## Change a generated guide
 
 Both repository landing pages, module signposts and this guide are generated.
 Edit the [generator](../../GEO-INFER-TEST/rewrite_readme_agents.py) or the
-owning module's source metadata. From a synchronized workspace, run
+owning module's source metadata. From the repository root, run
 
 ```bash
-uv run --frozen python GEO-INFER-TEST/rewrite_readme_agents.py
+uv run --frozen --no-sync python GEO-INFER-TEST/rewrite_readme_agents.py
 git diff --stat
-uv run --frozen python GEO-INFER-TEST/rewrite_readme_agents.py --check
+uv run --frozen --no-sync python GEO-INFER-TEST/rewrite_readme_agents.py --check
 ```
 
 Inspect the full diff before staging. The check detects missing directory
-guides and drift. Run the documentation gate below to test the wider set of
+guides and drift. Run the documentation gate above to test the wider set of
 links and examples, then follow the [source and manuscript workflow](../../AGENTS.md#modular-hygiene-contract).
 
 ## Contributor references
