@@ -130,7 +130,18 @@ def test_monthly_scores_partition_the_continuous_holdout(replay):
     """Check the calendar, weighting and daily alignment across the leap day."""
     monthly = replay["monthly"]
     assert [m["days"] for m in monthly.values()] == [
-        31, 30, 31, 31, 29, 31, 30, 31, 30, 31, 31, 30
+        31,
+        30,
+        31,
+        31,
+        29,
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
     ]
     for month, result in monthly.items():
         rows = [d for d in replay["days"] if d["date"].startswith(month)]
