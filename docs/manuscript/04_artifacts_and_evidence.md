@@ -175,16 +175,37 @@ not presented as a measurement of this checkout.
 
 ## Gauge-replay evidence
 
-For the protocol in [@sec:gauge_replay_method], the active policy achieved a
-lower held-out Brier score than each fixed-gauge policy and the no-reading
-baseline. The Smith–Redwood–Chetco rotation achieved a lower
-score than the active policy on the same year. The comparison varied with
-rotation order and month. The replay report contains the station-level,
-monthly, and annual scores. The monthly summaries group forecasts after the
-full replay, preserving the belief carried between months. The two
-objectives answer different questions: the query rule maximizes immediate
-information about the joint state, while the score evaluates future marginal
-predictions. [Study guide and offline replay commands](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/77d31da9d4c4278ca4835d834f59318deca325c6/GEO-INFER-INTRA/docs/examples/gauge_replay.md)
+The active policy scored 0.04881 across 1,098 held-out station-days,
+ahead of all three fixed-gauge policies and the no-reading baseline.
+The Smith–Redwood–Chetco rotation scored 0.04491. Both policies queried
+one gauge per day. The rotation visited each site 122 times, while
+the active policy chose Smith on 208 of 366 days. Maximizing immediate
+information about the joint state gave a different ranking from
+minimizing the error of subsequent marginal forecasts.
+
+The rotation retained its advantage after every seven-day omission in
+the paired comparison [@sec:gauge_replay_method]. Some longer omissions
+reversed the ranking [@tbl:gauge_sensitivity]. The largest reversal came
+from excluding 11 February through 10 May 2024. Over the remaining 276
+days, active querying scored 0.00239 lower than rotation.
+
+| Days omitted | Windows | Active lower | Rotation lower |
+| ------------:| -------:| ------------:| --------------:|
+| 7            | 360     | 0            | 360            |
+| 30           | 337     | 12           | 325            |
+| 90           | 277     | 31           | 246            |
+
+: Paired Brier scores for active querying and the Smith–Redwood–Chetco
+rotation. Each window excludes the same dates from both scores. The
+windows overlap, so the counts describe sensitivity within one year.
+{#tbl:gauge_sensitivity}
+
+Location also mattered. When scoring all three gauges, active querying
+beat the fixed Chetco policy by 0.00560. When scoring only Smith and
+Chetco, the fixed Chetco policy won by 0.00992. The comparison measures
+the influence of Redwood Creek on the score. A station outage would
+also change what the observer could learn.
+[Study guide, daily inputs and sensitivity analysis](https://github.com/ActiveInferenceInstitute/GEO_INFER/blob/93e64d4d48efccd9853128aa60b1960e095a5440/GEO-INFER-INTRA/docs/examples/gauge_replay.md)
 
 The pinned GNN exporter independently checks the retained model artifact.
 This checks the preserved dimensions, axis order, and numerical tables
