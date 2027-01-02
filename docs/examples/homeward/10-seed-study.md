@@ -112,7 +112,7 @@ The recorded counts fit this reading. With a flat habit the four actions score a
 ## What the results do and do not say
 
 - They describe a finite model and a fixed grid. They are not an ecological homing rate and give no interval.
-- In this model, reaching home depends on both ingredients, the habit and the odor cue. The study cannot say whether a real fish has either.
+- Neither single ablation reached home by step 47 for the eight simulated seeds. These runs do not establish that both ingredients are necessary for homing in the model or in wild fish.
 - A near tie in `uniform_habit` is retained and reported. It is a fact about that condition, not a defect to filter out.
 - The variants have no native Lean proof receipt, and `native_claim_ready` is false in both manifests. A changed A or E needs a new named proof instance before it can carry a proof claim.
 

@@ -599,6 +599,8 @@ def gnn_identity(manifest: Mapping[str, Any]) -> dict[str, Any]:
     export = export if isinstance(export, Mapping) else {}
     verdict = manifest.get("gnn_pin")
     verdict = verdict if isinstance(verdict, Mapping) else None
+    source = export.get("source_sha256")
+    artifact = export.get("artifact_canonical_sha256")
     revision = export.get("gnn_revision") or (verdict or {}).get("export_revision")
     tag = export.get("gnn_tag") or (verdict or {}).get("export_tag")
     if verdict is None or not isinstance(verdict.get("matches"), bool):
@@ -612,9 +614,12 @@ def gnn_identity(manifest: Mapping[str, Any]) -> dict[str, Any]:
         and export.get("gnn_revision")
         == verdict.get("export_revision")
         == verdict.get("revision")
-        and export.get("source_sha256") == manifest.get("gnn_source_sha256")
-        and export.get("artifact_canonical_sha256")
-        == manifest.get("artifact_canonical_sha256")
+        and isinstance(source, str)
+        and re.fullmatch("[a-f0-9]{64}", source)
+        and source == manifest.get("gnn_source_sha256")
+        and isinstance(artifact, str)
+        and re.fullmatch("[a-f0-9]{64}", artifact)
+        and artifact == manifest.get("artifact_canonical_sha256")
     ):
         state = "match"
     else:

@@ -21,6 +21,7 @@ INK = "#172e39"
 MUTED = "#46616e"
 GRID = "#dbe6eb"
 PAPER = "#f5f9fa"
+STATION_IDS = ("USGS-11532500", "USGS-11482500", "USGS-14400000")
 STATION_COLORS = ("#00736c", "#9a4e16", "#59569a")
 POLICIES = {
     "active": "Active query",
@@ -34,46 +35,90 @@ START = date(2023, 10, 1)
 END = date(2024, 9, 30)
 
 
+def _unique_object(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate JSON key in replay")
+    return fields
+
+
 def load_replay(
     path: Path,
-) -> tuple[list[dict], list[date], list[dict], dict[str, float]]:
-    """Read the three station rows and validate the plotted replay fields."""
-    data = json.loads(path.read_text(encoding="utf-8"))
+) -> tuple[
+    list[dict], list[date], list[dict], dict[str, float], dict[str, list[float]]
+]:
+    """Read the replay and verify all plotted scores against the saved forecasts."""
+    data = json.loads(
+        path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object
+    )
     stations, days = data["stations"], data["days"]
-    if len(stations) != len(STATION_COLORS):
+    if (
+        not isinstance(stations, list)
+        or len(stations) != len(STATION_IDS)
+        or any(not isinstance(station, dict) for station in stations)
+        or tuple(station.get("id") for station in stations) != STATION_IDS
+    ):
         raise ValueError("Expected three stations in Smith, Redwood, Chetco order")
     for station in stations:
+        if not isinstance(station.get("name"), str) or not station["name"].strip():
+            raise ValueError("Expected a nonempty station name")
         lat, lon, threshold = (station[key] for key in ("lat", "lon", "threshold_cfs"))
         if (
-            not all(math.isfinite(value) for value in (lat, lon, threshold))
+            not all(
+                type(value) in (int, float) and math.isfinite(value)
+                for value in (lat, lon, threshold)
+            )
             or not -90 < lat < 90
             or not -180 <= lon <= 180
             or threshold < 0
         ):
             raise ValueError("Invalid station latitude, longitude, or threshold")
 
+    if not isinstance(days, list) or any(not isinstance(day, dict) for day in days):
+        raise ValueError("Expected a list of daily replay rows")
     dates = [date.fromisoformat(day["date"]) for day in days]
     expected = [
         START + timedelta(days=index) for index in range((END - START).days + 1)
     ]
     if dates != expected:
         raise ValueError("Expected every day of water year 2024 in chronological order")
+    losses = {key: [] for key in POLICIES}
     for day in days:
         query = day["queried"]
         actual = day["actual"]
         if type(query) is not int or not 0 <= query < len(stations):
             raise ValueError(f"Invalid station query on {day['date']}")
-        if len(actual) != len(stations) or any(flag not in (0, 1) for flag in actual):
+        if (
+            not isinstance(actual, list)
+            or len(actual) != len(stations)
+            or any(type(flag) is not int or flag not in (0, 1) for flag in actual)
+        ):
             raise ValueError(
                 f"Expected one binary high-flow flag per station on {day['date']}"
             )
+        for key in POLICIES:
+            trace = day if key == "active" else day["baselines"][key]
+            forecast = trace["forecast"]
+            if (
+                not isinstance(forecast, list)
+                or len(forecast) != len(stations)
+                or any(type(p) not in (int, float) or not 0 <= p <= 1 for p in forecast)
+            ):
+                raise ValueError(f"Invalid {key} forecast on {day['date']}")
+            losses[key].append(
+                math.fsum((p - y) ** 2 for p, y in zip(forecast, actual, strict=True))
+                / len(stations)
+            )
 
     scores = {key: data["scores"][key]["brier"] for key in POLICIES}
-    if any(
-        not math.isfinite(value) or not 0 <= value <= 1 for value in scores.values()
-    ):
-        raise ValueError("Brier scores must be finite and between zero and one")
-    return stations, dates, days, scores
+    for key, value in scores.items():
+        if type(value) not in (int, float) or not 0 <= value <= 1:
+            raise ValueError("Brier scores must be finite and between zero and one")
+        if not math.isclose(
+            math.fsum(losses[key]) / len(days), value, abs_tol=1e-12, rel_tol=0
+        ):
+            raise ValueError(f"Daily forecasts disagree with the {key} Brier score")
+    return stations, dates, days, scores, losses
 
 
 def style_axis(axis) -> None:
@@ -293,30 +338,10 @@ def render(
     return png
 
 
-def _render_sensitivity(dates, days, scores) -> BytesIO:
-    """Reconstruct the paired curves from traces, including older replay files."""
-
-    def losses(day, forecast):
-        if len(forecast) != 3 or any(
-            type(p) not in (int, float) or not 0 <= p <= 1 for p in forecast
-        ):
-            raise ValueError(f"Invalid three-station forecast on {day['date']}")
-        return (
-            math.fsum(
-                (p - y) ** 2 for p, y in zip(forecast, day["actual"], strict=True)
-            )
-            / 3
-        )
-
-    active = [losses(d, d["forecast"]) for d in days]
-    rotate = [losses(d, d["baselines"]["rotate"]["forecast"]) for d in days]
-    n = len(days)
-    for key, series in (("active", active), ("rotate", rotate)):
-        if not math.isclose(
-            math.fsum(series) / n, scores[key], abs_tol=1e-12, rel_tol=0
-        ):
-            raise ValueError(f"Daily forecasts disagree with the {key} Brier score")
-    delta = [a - b for a, b in zip(active, rotate, strict=True)]
+def _render_sensitivity(dates, losses) -> BytesIO:
+    """Draw paired curves from the verified daily losses."""
+    n = len(dates)
+    delta = [a - b for a, b in zip(losses["active"], losses["rotate"], strict=True)]
     total = math.fsum(delta)
     curves = {
         length: [
@@ -452,15 +477,22 @@ def main() -> None:
     )
     args = parser.parse_args()
     try:
-        stations, dates, days, scores = load_replay(args.input)
+        stations, dates, days, scores, losses = load_replay(args.input)
         png = (
-            _render_sensitivity(dates, days, scores)
+            _render_sensitivity(dates, losses)
             if args.sensitivity
             else render(stations, dates, days, scores)
         )
         with args.output.open("xb") as output:
             output.write(png.getbuffer())
-    except (OSError, KeyError, TypeError, ValueError) as exc:
+    except (
+        OSError,
+        KeyError,
+        OverflowError,
+        RecursionError,
+        TypeError,
+        ValueError,
+    ) as exc:
         parser.exit(1, f"Gauge replay: {exc}\n")
 
 

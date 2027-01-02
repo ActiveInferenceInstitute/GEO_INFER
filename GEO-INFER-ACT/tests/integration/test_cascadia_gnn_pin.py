@@ -91,6 +91,32 @@ def test_committed_export_record_matches_the_repository_pin(
     assert committed["gnn_dirty"] is False
 
 
+@pytest.mark.parametrize("field", ["source_sha256", "artifact_canonical_sha256"])
+@pytest.mark.parametrize(
+    "missing", [False, True], ids=["wrong-digest", "missing-digest"]
+)
+def test_same_pin_export_must_match_run_digests(
+    homing: Any, committed: dict[str, Any], field: str, missing: bool
+) -> None:
+    source = EXAMPLE / "data" / homing.FIXTURE_NAMES["source"]
+    artifact = EXAMPLE / "data" / homing.FIXTURE_NAMES["artifact"]
+    expected = {
+        "source_sha256": homing.sha256_file(source),
+        "artifact_canonical_sha256": homing.GNNArtifact.load(artifact).digest,
+    }
+    assert homing.gnn_pin_report(committed, **expected)["matches"] is True
+
+    stale = dict(committed)
+    if missing:
+        del stale[field]
+    else:
+        stale[field] = "0" * 64
+    report = homing.gnn_pin_report(stale, **expected)
+    assert report["export_revision"] == report["revision"] == committed["gnn_revision"]
+    assert report["matches"] is False
+    assert report["problems"] == [f"GNN export record {field} does not match the run"]
+
+
 def test_pin_resolves_from_the_repository_not_the_working_directory(
     homing: Any, committed: dict[str, Any], tmp_path: Path, monkeypatch: Any
 ) -> None:

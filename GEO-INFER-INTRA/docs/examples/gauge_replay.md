@@ -23,15 +23,17 @@ create new outputs and refuse to replace existing files.
 ```bash
 set -e
 g=GEO-INFER-ACT/examples/gauges
+data_sha=286acfe91387b2851841f93c7fc41387ad0f7b4f01ebf3da25995519483a9c68
 out=$(mktemp -d ./gauge-replay.XXXXXXXX)
 uv run --frozen --no-sync python GEO-INFER-ACT/examples/prepare_gauges.py "$g" "$out/discharge.json"
 cmp "$g/discharge.json" "$out/discharge.json"
 uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- \
-  python -m geo_infer_act.runners.gauge_replay "$out/discharge.json" "$out/gauges.gnn.json"
+  python -m geo_infer_act.runners.gauge_replay "$out/discharge.json" "$out/gauges.gnn.json" \
+  --expect-data-sha256 "$data_sha"
 cmp "$g/gauges.gnn.json" "$out/gauges.gnn.json"
 uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- \
   python -m geo_infer_act.runners.gauge_replay "$out/discharge.json" "$out/replay.json" \
-  --artifact "$g/gauges.geo-infer.json"
+  --artifact "$g/gauges.geo-infer.json" --expect-data-sha256 "$data_sha"
 uv run --frozen --no-sync python GEO-INFER-ACT/examples/plot_gauge_replay.py \
   "$out/replay.json" "$out/replay.png"
 uv run --frozen --no-sync python GEO-INFER-ACT/examples/plot_gauge_replay.py \
@@ -45,6 +47,22 @@ On other systems follow the platform instructions there. The
 frozen responses as either `<site>.json.gz` or `<site>.json`, one per station.
 Its validation targets this acquisition. A later response may contain revisions,
 different metadata or a changed timestamp and needs separate review.
+
+Both fitting and replay accept `--expect-data-sha256` with a 64-character
+lowercase hexadecimal digest. The value above pins the exact bytes of the
+normalized `discharge.json` before any output is written. Both commands
+accept UTF-8 JSON up to one MiB. Duplicate keys and nonfinite numbers
+are rejected. Omit the digest for an intentionally modified dataset and
+retain the new digest when sharing results. The replay
+receipt also records that digest as `data_sha256`. The digest establishes
+byte identity with the retained table. Use the archive checks and paired
+export to verify how that table and the model were produced.
+
+The [plotter](../../../GEO-INFER-ACT/examples/plot_gauge_replay.py) checks
+the Smith River, Redwood Creek, Chetco River station order and verifies the
+six displayed Brier scores against the daily forecast and outcome traces
+before drawing the figures. To independently rerun the forecasts and compare
+the complete receipt, use the paired replay test below.
 
 ## Observations and dates
 
@@ -302,14 +320,21 @@ at `fb395fc4c` matches the published FEP companion at `96bf714d9` by the
 same check. These comparisons cover only those three files. GEO computes
 the forecast scores and sensitivity summaries locally.
 
+The [companion receipt guide](../integration/companion_releases.md#check-model-annotations-and-formal-references)
+shows how to inspect the automated Smith River Markdown annotation check
+and the published FEP source-anchor check. The gauge report comes from the
+separate numerical replay in the paired workflow.
+
 For an independent export, set `GNN` to the absolute path of a
 [prepared paired checkout](../../../GEO-INFER-TEST/docs/gnn_space_time_2026_09.md).
-Run at the GEO root with `g` set as above.
+Run at the GEO root with `g` and `out` set as above. The tests compare
+the saved receipt to a fresh replay from this checkout.
 
 ```bash
 "$GNN/.venv/bin/python" "$GNN/docs/other/geo_infer/qualify_factored.py" \
   "$g/gauges.gnn.json" "$g/gauges.geo-infer.json" --step-seconds 86400 --check
-uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- \
+GEO_GAUGE_RECEIPT="$out/replay.json" \
+  uv run --frozen --no-sync python GEO-INFER-TEST/native_io_profile.py -- \
   python -m pytest GEO-INFER-ACT/tests/integration/test_{prepare_gauges,gauge_replay}.py
 ```
 
@@ -328,6 +353,7 @@ study](california_statewide_monitoring.md) uses historical indicator data
 with an assumed sensor model.
 
 The [Crescent City tide replay](../../../GEO-INFER-PLACE/docs/api_reference.md#replay-the-archived-crescent-city-tide-levels)
-uses 1,603 preliminary six-minute NOAA water levels. It checks PLACE timestamp
-handling offline, with an explicit UTC−08:00 assumption for the archived records.
-It is separate from the daily discharge experiment and its companion checks.
+uses 1,603 preliminary six-minute NOAA water levels. Both replays use
+retained observations and explicit time conventions. The tide example
+checks PLACE timestamp handling with a UTC−08:00 assumption for its archive.
+The gauge example uses USGS reporting dates to fit and score forecasts.

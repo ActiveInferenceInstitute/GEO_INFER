@@ -18,11 +18,13 @@ from geo_infer_act.core.gnn_factored_contract import (
     infer_factored_step,
 )
 from geo_infer_act.runners.gauge_replay import (
+    MAX_DATA_BYTES,
     PATTERNS,
     SPLIT,
     START,
     encode_source,
     fit_gauges,
+    main,
     replay_gauges,
 )
 
@@ -82,6 +84,85 @@ def test_original_usgs_bytes_and_calibration(data, replay):
     ]
     assert replay["high_days"] == [128, 139, 127]
     assert replay["station_days"] == 1098
+
+
+def test_cli_pins_the_complete_observation_table(data, replay, tmp_path, capsys):
+    """The held-out year can change without changing the fitted model."""
+    source = DATA / "discharge.json"
+    expected = hashlib.sha256(source.read_bytes()).hexdigest()
+    pin = ["--expect-data-sha256", expected]
+    artifact = ["--artifact", str(DATA / "gauges.geo-infer.json")]
+    report = tmp_path / "receipt.json"
+    main([str(source), str(report), *pin, *artifact])
+    assert json.loads(report.read_bytes()) == dict(replay, data_sha256=expected)
+
+    changed = deepcopy(data)
+    changed["days"][CUT]["cfs"][0] = 1_000_000
+    modified = tmp_path / "changed.json"
+    modified.write_bytes(encode_source(changed))
+    fitted = tmp_path / "model.json"
+    main([str(modified), str(fitted)])
+    assert fitted.read_bytes() == (DATA / "gauges.gnn.json").read_bytes()
+
+    for options in ([], artifact):
+        output = tmp_path / "rejected.json"
+        with pytest.raises(SystemExit) as error:
+            main([str(modified), str(output), *pin, *options])
+        assert error.value.code == 1
+        assert "dataset SHA-256 mismatch" in capsys.readouterr().err
+        assert not output.exists()
+
+    with pytest.raises(SystemExit) as error:
+        main([str(source), str(report), *pin])
+    assert error.value.code == 1
+    assert json.loads(report.read_bytes()) == dict(replay, data_sha256=expected)
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        (b'{"days":[],"days":[]}', "Duplicate JSON key"),
+        (b'{"days":[{"cfs":[],"cfs":[]}]}', "Duplicate JSON key"),
+        (b'{"days":NaN}', "Nonfinite"),
+        (b'{"days":1e500}', "Nonfinite"),
+        (b'{"days":{}}', "daily series"),
+        (b"[]", "daily series"),
+        (b" " * (MAX_DATA_BYTES + 1), "exceeds one MiB"),
+    ],
+    ids=["duplicate", "nested", "nan", "overflow", "days", "root", "oversize"],
+)
+def test_cli_rejects_malformed_table(raw, message, tmp_path, capsys):
+    path = tmp_path / "input.json"
+    path.write_bytes(raw)
+    output = tmp_path / "model.json"
+    with pytest.raises(SystemExit) as error:
+        main([str(path), str(output)])
+    assert error.value.code == 1
+    assert message in capsys.readouterr().err
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("digest", ["", "A" * 64, "0" * 63, "g" * 64])
+def test_cli_rejects_malformed_pin(digest, tmp_path, capsys):
+    output = tmp_path / "model.json"
+    with pytest.raises(SystemExit) as error:
+        main(
+            [str(DATA / "discharge.json"), str(output), "--expect-data-sha256", digest]
+        )
+    assert error.value.code == 1
+    assert "lowercase hexadecimal" in capsys.readouterr().err
+    assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [("cfs", [10**400, 1, 2]), ("cfs", {1: 1, 2: 2, 3: 3}), ("estimated", None)],
+)
+def test_rejects_invalid_training_columns(data, key, value):
+    training = deepcopy(data["days"][:CUT])
+    training[0][key] = value
+    with pytest.raises(ValueError, match="Expected three"):
+        fit_gauges(data["stations"], training)
 
 
 def test_no_flagged_value_in_fit_or_transition_across_gap(data):
@@ -381,15 +462,50 @@ def test_plot_replay_is_create_only(tmp_path, replay, sensitivity):
     assert again.returncode == 1
     assert figure.read_bytes() == original
 
+
+@pytest.mark.parametrize("sensitivity", [False, True])
+@pytest.mark.parametrize(
+    ("change", "diagnostic"),
+    [
+        ("rotate", b"forecasts disagree with the rotate Brier score"),
+        ("blind", b"forecasts disagree with the blind Brier score"),
+        ("duplicate", b"Duplicate JSON key in replay"),
+        ("swapped_stations", b"Smith, Redwood, Chetco order"),
+        ("boolean_forecast", b"Invalid chetco forecast"),
+        ("boolean_actual", b"binary high-flow flag"),
+    ],
+)
+def test_plot_rejects_inconsistent_replay(
+    tmp_path, replay, sensitivity, change, diagnostic
+):
+    import subprocess
+    import sys
+
+    changed = deepcopy(replay)
+    if change in {"rotate", "blind"}:
+        changed["scores"][change]["brier"] += 0.01
+    elif change == "swapped_stations":
+        changed["stations"].reverse()
+    elif change == "boolean_forecast":
+        changed["days"][0]["baselines"]["chetco"]["forecast"][0] = True
+    elif change == "boolean_actual":
+        changed["days"][0]["actual"][0] = False
+    report = tmp_path / "report.json"
+    payload = encode_source(changed)
+    if change == "duplicate":
+        payload = payload.replace(b'"brier":', b'"brier": 0.75, "brier":', 1)
+    report.write_bytes(payload)
+    figure = tmp_path / "figure.png"
+    command = [
+        sys.executable,
+        str(DATA.parent / "plot_gauge_replay.py"),
+        str(report),
+        str(figure),
+    ]
     if sensitivity:
-        # The alternate view computes its curves from saved predictions. A
-        # stale headline score must be rejected before creating a new image.
-        changed = deepcopy(replay)
-        changed["scores"]["rotate"]["brier"] += 0.01
-        report.write_bytes(encode_source(changed))
-        rejected = tmp_path / "stale.png"
-        command[3] = str(rejected)
-        result = subprocess.run(command, capture_output=True, check=False, timeout=90)
-        assert result.returncode == 1
-        assert b"Daily forecasts disagree" in result.stderr + result.stdout
-        assert not rejected.exists()
+        command.append("--sensitivity")
+    result = subprocess.run(command, capture_output=True, check=False, timeout=90)
+    assert result.returncode == 1
+    assert diagnostic in result.stderr
+    assert b"Traceback" not in result.stderr
+    assert not figure.exists()

@@ -120,13 +120,13 @@ def failing_check(local_check, tmp_path_factory):
     """A real run in which two reference expectations are wrong, then its results.
 
     The reference home step is changed to 27 and the GNN export record the run
-    reads is replaced by a copy naming another revision. Everything else is the
-    real example, so ``reference_events`` and ``gnn_provenance`` fail while the
-    run itself completes.
+    reads keeps the pinned revision but carries different model digests.
+    Both ``reference_events`` and ``gnn_provenance`` fail while the run completes.
     """
     homing = homing_module()
     tampered = json.loads(COMMITTED_EXPORT.read_text(encoding="utf-8"))
-    tampered["gnn_revision"] = "0" * 40
+    tampered["source_sha256"] = "0" * 64
+    tampered["artifact_canonical_sha256"] = "1" * 64
     output = tmp_path_factory.mktemp("failing") / "run"
     with pytest.MonkeyPatch.context() as patch:
         patch.setitem(local_check.EXPECTED_EVENTS, "reached_home_step", 27)
@@ -325,10 +325,10 @@ def test_failed_stages_still_leave_a_dashboard_that_shows_them(
         in by_name["reference_events"]["problems"][0]
     )
     assert not by_name["gnn_provenance"]["passed"]
-    assert any(
-        "differs from the pinned revision" in problem
-        for problem in by_name["gnn_provenance"]["problems"]
-    )
+    assert by_name["gnn_provenance"]["problems"] == [
+        "GNN export record source_sha256 does not match the run",
+        "GNN export record artifact_canonical_sha256 does not match the run",
+    ]
     for name in ("preflight", "homing", "retained_study"):
         assert by_name[name]["passed"], by_name[name]
     assert not by_name["dashboard"]["passed"]

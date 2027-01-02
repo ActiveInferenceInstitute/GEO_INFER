@@ -273,16 +273,21 @@ def read_export_record(path: Path) -> dict[str, Any] | None:
 
 
 def gnn_pin_report(
-    export_record: Mapping[str, Any] | None, pin_path: Path | None = None
+    export_record: Mapping[str, Any] | None,
+    pin_path: Path | None = None,
+    *,
+    source_sha256: str | None = None,
+    artifact_canonical_sha256: str | None = None,
 ) -> dict[str, Any]:
-    """Compare a GNN export record with the repository pin; the run manifest key.
+    """Compare a GNN export record with the repository pin and supplied model hashes.
 
     ``pin_path`` defaults to ``.github/gnn-pair.json`` under the repository
     root found from this file's location. ``matches`` is true only when the pin
     reads cleanly, the export record exists, names a 40-character revision from
     a clean GNN checkout, and that revision equals the pinned one. Every reason
-    it is false is a sentence in ``problems``. The check compares identities
-    only: it does not authenticate the GNN source that produced the export.
+    it is false is a sentence in ``problems``. Run manifests also supply
+    the source and canonical artifact digests to bind the record to the run.
+    The check does not authenticate the GNN source that produced the export.
     """
     problems: list[str] = []
     pin: GnnPin | None = None
@@ -324,6 +329,12 @@ def gnn_pin_report(
             problems.append("export record does not record gnn_dirty as false")
         recorded_tag = export_record.get("gnn_tag")
         export_tag = recorded_tag if isinstance(recorded_tag, str) else None
+        for field, expected in (
+            ("source_sha256", source_sha256),
+            ("artifact_canonical_sha256", artifact_canonical_sha256),
+        ):
+            if expected is not None and export_record.get(field) != expected:
+                problems.append(f"GNN export record {field} does not match the run")
     if pin is not None and revision is not None and revision != pin.revision:
         problems.append(
             f"GNN export revision {revision} (tag {export_tag or 'none'}) differs "
@@ -1025,6 +1036,8 @@ def run(
         written += write_figures(
             output, config, model, features, result, diagnostics, summary
         )
+    source_sha256 = sha256_bytes(sources["source"].encode("utf-8"))
+    artifact_canonical_sha256 = artifact.digest
     manifest = {
         "schema_version": "geo-infer-act/cascadia-homing-run/1",
         "config": str(config["_path"].name),
@@ -1032,10 +1045,14 @@ def run(
         "config_sha256": config["_sha256"],
         "flowlines": provenance,
         "network_sha256": model.network.digest,
-        "gnn_source_sha256": sha256_bytes(sources["source"].encode("utf-8")),
-        "artifact_canonical_sha256": artifact.digest,
+        "gnn_source_sha256": source_sha256,
+        "artifact_canonical_sha256": artifact_canonical_sha256,
         "gnn_export": recorded_export,
-        "gnn_pin": gnn_pin_report(recorded_export),
+        "gnn_pin": gnn_pin_report(
+            recorded_export,
+            source_sha256=source_sha256,
+            artifact_canonical_sha256=artifact_canonical_sha256,
+        ),
         "fixtures_fresh": not problems,
         # pymdp scores policies in JAX float32, so the JAX build is part of a run's identity.
         "versions": {

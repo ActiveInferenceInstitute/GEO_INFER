@@ -133,7 +133,7 @@ The record for the committed fixtures names revision `20989d4af4b57e8afcce95bf11
 }
 ```
 
-`matches` is true only if the pin file reads cleanly, an export record exists, its `gnn_revision` is a 40-character lowercase commit, `gnn_dirty` is recorded as false, and that revision equals the pinned one. Each reason for false is a sentence in `problems`. A tag difference alone is not a problem, since a checkout between tags is identified by its revision.
+`matches` is true only if the pin file reads cleanly, an export record exists, its `gnn_revision` is a 40-character lowercase commit, `gnn_dirty` is recorded as false, that revision equals the pinned one, and the export record's source and canonical artifact digests match the model used in the run. Each reason for false is a sentence in `problems`. A tag difference alone is not a problem, since a checkout between tags is identified by its revision.
 
 The check compares identities. It does not authenticate the GNN source or the exporter, and a record that passes it is not evidence about the model. This is the same limit the reference page states, and the `gnn_provenance` stage of `local_check.py` reports exactly this field.
 
@@ -200,7 +200,7 @@ A separate repository, called `fep_formal` in some pages and `fep_lean` in other
 - `homing_lower_bound`: no plan of fewer than 13 steps predicts positive mass at home.
 - `homing_bound_tight`: a 13-step plan reaches home with positive mass.
 - `first_posterior_sea`: the exact posterior on the sea cell after the first observation is 18/19.
-- `efe_bridge` and `policy_posterior_bridge`: pymdp's negative expected free energy equals `log Z` minus risk plus ambiguity, and pymdp's policy posterior is the control posterior of risk plus ambiguity.
+- `efe_bridge` and `policy_posterior_bridge`: pymdp's negative expected free energy equals `log Z - (risk + ambiguity)`, and pymdp's policy posterior is the control posterior of risk plus ambiguity.
 - `riverStep_h3Adjacent`: every river move joins cells adjacent in the recorded H3 table.
 
 The verification receipt also compiles four deliberately wrong instances, which Lean must reject: transposed B axes, one adjacency edge removed, an arrival bound one step too strong and a wrong posterior.
@@ -212,7 +212,7 @@ The reference page's own division of ownership applies: GEO-INFER owns the domai
 ## What the provenance chain does not establish
 
 - It does not show that the specification is a correct model of salmon homing.
-- It does not authenticate the GNN source or exporter, only their recorded revision and cleanliness.
+- Matching model digests, revision and cleanliness cannot authenticate the GNN source or exporter.
 - It does not show that the pymdp run is correct beyond the identities the run checks.
 - It gives no native Lean proof for any condition other than the reference instance.
 
