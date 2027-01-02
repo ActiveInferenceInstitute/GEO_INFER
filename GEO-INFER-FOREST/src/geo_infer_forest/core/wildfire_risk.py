@@ -2,9 +2,9 @@
 
 import logging
 import math
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from enum import Enum
 from typing import Any
 
@@ -171,10 +171,15 @@ class WildfireRiskAnalyzer:
 
     @staticmethod
     def _fine_fuel_code(
-        previous: float, temp: float, rh: float, wind: float, rain: float
+        previous: float,
+        temp: float,
+        rh: float,
+        wind: float,
+        rain: float,
+        conversion: float,
     ) -> float:
         """Update the daily fine-fuel moisture code (Van Wagner, 1987)."""
-        moisture = 147.2 * (101 - previous) / (59.5 + previous)
+        moisture = conversion * (101 - previous) / (59.5 + previous)
         if rain > 0.5:
             net = rain - 0.5
             gain = (
@@ -200,11 +205,17 @@ class WildfireRiskAnalyzer:
             )
             rate *= 0.581 * math.exp(0.0365 * temp)
             moisture = equilibrium + (moisture - equilibrium) * 10 ** (-rate)
-        return min(101.0, max(0.0, 59.5 * (250 - moisture) / (147.2 + moisture)))
+        return min(101.0, max(0.0, 59.5 * (250 - moisture) / (conversion + moisture)))
 
     @staticmethod
     def _duff_code(
-        previous: float, temp: float, rh: float, rain: float, month: int
+        previous: float,
+        temp: float,
+        rh: float,
+        rain: float,
+        month: int,
+        *,
+        cffdrs: bool,
     ) -> float:
         """Update DMC using the Canadian monthly effective day lengths."""
         day_length = (6.5, 7.5, 9.0, 12.8, 13.9, 13.9, 12.4, 10.9, 9.4, 8.0, 7.0, 6.0)
@@ -217,9 +228,14 @@ class WildfireRiskAnalyzer:
             else:
                 b = 6.2 * math.log(previous) - 17.2
             # Moisture content above the 20% residual.
-            moisture = math.exp(5.6348 - previous / 43.43)
+            moisture = (
+                280 * math.exp(-0.023 * previous)
+                if cffdrs
+                else math.exp(5.6348 - previous / 43.43)
+            )
             moisture += 1000 * net / (48.77 + b * net)
-            previous = max(0.0, 244.72 - 43.43 * math.log(moisture))
+            intercept = 43.43 * 5.6348 if cffdrs else 244.72
+            previous = max(0.0, intercept - 43.43 * math.log(moisture))
         return (
             previous
             + 1.894e-4 * max(temp + 1.1, 0.0) * (100 - rh) * day_length[month - 1]
@@ -242,6 +258,7 @@ class WildfireRiskAnalyzer:
         *,
         previous_codes: Mapping[str, float] | None = None,
         hemisphere: str = "north",
+        coefficients: str = "van_wagner",
     ) -> dict[str, Any]:
         """Calculate one daily step of the Canadian fire weather equations.
 
@@ -254,6 +271,11 @@ class WildfireRiskAnalyzer:
         six months, the Canadian Forest Service convention for the southern
         hemisphere. Fine fuel has no monthly factor. No overwintering and no
         continuous latitude adjustment of day length are applied.
+
+        The default preserves the original rounded FFMC and DMC coefficients.
+        ``coefficients="cffdrs"`` uses the cffdrs R package's moisture
+        conversion and wet-day DMC constants with the same monthly factors.
+        Keep this choice fixed throughout a station series.
 
         Pass the preceding day's result["components"] for the same station
         as previous_codes. Omitting it starts a new series at FFMC 85,
@@ -293,11 +315,16 @@ class WildfireRiskAnalyzer:
             ):
                 raise ValueError("invalid previous moisture codes")
 
-        ffmc = self._fine_fuel_code(old_ffmc, temp, rh, wind, precip)
-        dmc = self._duff_code(old_dmc, temp, rh, precip, month)
+        if coefficients not in ("van_wagner", "cffdrs"):
+            raise ValueError("coefficients must be 'van_wagner' or 'cffdrs'")
+        # Use the same moisture conversion in both FFMC directions and ISI.
+        cffdrs = coefficients == "cffdrs"
+        conversion = 250 * 59.5 / 101 if cffdrs else 147.2
+        ffmc = self._fine_fuel_code(old_ffmc, temp, rh, wind, precip, conversion)
+        dmc = self._duff_code(old_dmc, temp, rh, precip, month, cffdrs=cffdrs)
         dc = self._drought_code(old_dc, temp, precip, month)
 
-        moisture = 147.2 * (101 - ffmc) / (59.5 + ffmc)
+        moisture = conversion * (101 - ffmc) / (59.5 + ffmc)
         fuel = 91.9 * math.exp(-0.1386 * moisture) * (1 + moisture**5.31 / 4.93e7)
         isi = 0.208 * math.exp(0.05039 * wind) * fuel
 
@@ -351,6 +378,7 @@ class WildfireRiskAnalyzer:
             if previous_codes is None
             else "previous_codes",
             "hemisphere": hemisphere,
+            "coefficients": coefficients,
             "weather_conditions": {
                 "temperature_c": temp,
                 "humidity_pct": rh,
@@ -358,6 +386,52 @@ class WildfireRiskAnalyzer:
                 "precipitation_mm": precip,
             },
         }
+
+    def calculate_fire_weather_series(
+        self,
+        observations: Iterable[FireWeatherObservation],
+        *,
+        previous_codes: Mapping[str, float] | None = None,
+        hemisphere: str = "north",
+        coefficients: str = "van_wagner",
+    ) -> list[dict[str, Any]]:
+        """Evaluate consecutive local standard noons for one station.
+
+        Group by station before calling. Each row must use the same longitude,
+        latitude and UTC offset (or all naive local standard times). Supply the
+        previous day's codes for a continuation. No gaps are filled and no
+        station state is retained between calls.
+        """
+        results = []
+        previous_time = None
+        location = None
+        for index, observation in enumerate(observations):
+            stamp = datetime.fromisoformat(observation.timestamp)
+            if stamp.time() != time(12):
+                raise ValueError(f"row {index} must be at local standard noon")
+            lon, lat = observation.location
+            if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                raise ValueError(f"invalid longitude or latitude at row {index}")
+            if previous_time is not None:
+                if (lon, lat) != location:
+                    raise ValueError(f"station location changed at row {index}")
+                if stamp.utcoffset() != previous_time.utcoffset():
+                    raise ValueError(f"UTC offset changed at row {index}")
+                if stamp.date() - previous_time.date() != timedelta(days=1):
+                    raise ValueError(f"expected consecutive days at row {index}")
+            result = self.calculate_fire_weather_index(
+                observation,
+                previous_codes=previous_codes,
+                hemisphere=hemisphere,
+                coefficients=coefficients,
+            )
+            results.append(result)
+            previous_time = stamp
+            location = (lon, lat)
+            previous_codes = result["components"]
+        if not results:
+            raise ValueError("at least one fire weather observation is required")
+        return results
 
     def predict_fire_spread(
         self,

@@ -174,11 +174,14 @@ class FireRiskAssessor:
     def _calculate_fwi(
         self, temp_c: float, humidity: float, wind_speed: float
     ) -> float:
-        """Calculate simplified fire weather index."""
-        # Simplified FWI calculation
+        """Return the legacy snapshot proxy from temperature, humidity, and wind in mph.
+
+        The proxy uses one observation without rainfall or prior moisture codes.
+        Its field name is retained for compatibility with existing PLACE results.
+        """
         temp_f = temp_c * 9 / 5 + 32
-        fwi = (temp_f - humidity) + (wind_speed * 0.5)
-        return max(0, fwi)
+        proxy = (temp_f - humidity) + (wind_speed * 0.5)
+        return max(0, proxy)
 
     def _load_fuel_moisture_data(self) -> dict[str, Any]:
         """Load configured fuel-moisture observations from an empirical source."""
@@ -211,7 +214,7 @@ class FireRiskAssessor:
         return payload
 
     def _analyze_fire_weather(self, fire_data: dict[str, Any]) -> dict[str, Any]:
-        """Analyze fire weather conditions."""
+        """Summarize weather measurements and group the legacy proxy into PLACE bands."""
         weather_data = fire_data["data_sources"].get("fire_weather", {})
         measurements = weather_data.get("measurements", [])
 

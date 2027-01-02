@@ -167,6 +167,105 @@ class TestFireWeatherIndex:
         assert analyzer.calculate_fire_weather_index(observation) == first
         assert analyzer.calculate_fire_weather_index(next_day)["fwi"] != second["fwi"]
 
+    def test_cffdrs_daily_reference(self, analyzer):
+        # cffdrs/cffdrs_r@4d20a303bf94febccce62f068cc8ffad0fec57c1,
+        # tests/testthat/data/fwi_01.csv, April 13–22, 1985. See the API
+        # reference for the calibration sequence, units and coefficient choice.
+        # Temperature, RH, wind, rain, FFMC, DMC, DC, ISI, BUI, FWI.
+        reference = [
+            (17, 42, 25, 0, 87.65, 8.545, 19.01, 10.78, 8.49, 10.04),
+            (20, 21, 25, 2.4, 86.2, 10.4, 23.57, 8.771, 10.36, 9.22),
+            (8.5, 40, 17, 0, 86.91, 11.8, 26.05, 6.478, 11.74, 7.517),
+            (6.5, 25, 6, 0, 88.76, 13.18, 28.18, 4.851, 13.11, 6.095),
+            (13, 34, 24, 0, 89.04, 15.44, 31.47, 12.51, 15.34, 14.73),
+            (6, 40, 22, 0.4, 88.59, 16.47, 33.5, 10.6, 16.37, 13.36),
+            (5.5, 52, 6, 0, 87.28, 17.24, 35.45, 3.923, 17.14, 5.796),
+            (8.5, 46, 16, 0, 87.28, 18.49, 37.93, 6.494, 18.4, 9.502),
+            (9.5, 54, 20, 0, 86.73, 19.68, 40.6, 7.347, 19.58, 10.88),
+            (7, 93, 14, 9, 29.83, 10.14, 29.52, 0.006623, 10.91, 0.004191),
+        ]
+        observations = (
+            FireWeatherObservation(
+                observation_id=str(day),
+                location=(-100.0, 40.0),
+                timestamp=f"1985-04-{day}T12:00:00",
+                temperature_c=temp,
+                relative_humidity=rh,
+                wind_speed_kmh=wind,
+                wind_direction_deg=0,
+                precipitation_mm=rain,
+            )
+            for day, (temp, rh, wind, rain, *_) in enumerate(reference, 13)
+        )
+        daily = analyzer.calculate_fire_weather_series(
+            observations, coefficients="cffdrs"
+        )
+        for row, expected in zip(daily, reference, strict=True):
+            assert row["coefficients"] == "cffdrs"
+            outputs = {**row["components"], "fwi": row["fwi"]}
+            for key, value in zip(
+                ("ffmc", "dmc", "dc", "isi", "bui", "fwi"), expected[4:], strict=True
+            ):
+                tolerance = (
+                    0.005 if value >= 10 else 0.0005 if value >= 1 else 0.0000005
+                )
+                assert outputs[key] == pytest.approx(value, abs=tolerance)
+
+    def test_series_continuation(self, analyzer, low_risk_observation):
+        first = replace(
+            low_risk_observation,
+            timestamp="2024-12-31T12:00:00+10:00",
+            location=(147.0, -37.0),
+        )
+        second = replace(first, timestamp="2025-01-01T12:00:00+10:00")
+        daily = analyzer.calculate_fire_weather_series(
+            [first, second], hemisphere="south"
+        )
+        assert daily[0] == analyzer.calculate_fire_weather_index(
+            first, hemisphere="south"
+        )
+        assert daily[0]["coefficients"] == "van_wagner"
+        assert daily[1]["initialization"] == "previous_codes"
+        codes = daily[0]["components"].copy()
+        assert (
+            analyzer.calculate_fire_weather_series(
+                [second], hemisphere="south", previous_codes=codes
+            )
+            == daily[1:]
+        )
+        assert codes == daily[0]["components"]
+        assert (
+            analyzer.calculate_fire_weather_series([second], hemisphere="south")
+            != daily[1:]
+        )
+        with pytest.raises(ValueError, match="at least one"):
+            analyzer.calculate_fire_weather_series([])
+        with pytest.raises(ValueError, match="coefficients"):
+            analyzer.calculate_fire_weather_series([first], coefficients="unknown")
+
+    @pytest.mark.parametrize(
+        ("timestamp", "location", "message"),
+        [
+            ("2024-04-01T12:00:00", (-100, 40), "consecutive"),
+            ("2024-03-31T12:00:00", (-100, 40), "consecutive"),
+            ("2024-04-03T12:00:00", (-100, 40), "consecutive"),
+            ("2024-04-02T14:00:00", (-100, 40), "noon"),
+            ("2024-04-02T12:00:00+02:00", (-100, 40), "offset"),
+            ("2024-04-02T12:00:00", (-101, 40), "location"),
+            ("2024-04-02T12:00:00", (-101, 91), "latitude"),
+        ],
+    )
+    def test_series_rejects_broken_history(
+        self, analyzer, low_risk_observation, timestamp, location, message
+    ):
+        first = replace(
+            low_risk_observation, timestamp="2024-04-01T12:00:00", location=(-100, 40)
+        )
+        with pytest.raises(ValueError, match=message):
+            analyzer.calculate_fire_weather_series(
+                [first, replace(first, timestamp=timestamp, location=location)]
+            )
+
     def test_wind_rain_and_seasonal_factors(self, analyzer, high_risk_observation):
         obs = replace(
             high_risk_observation,

@@ -7,6 +7,7 @@ at the GEO_INFER repository root. Choose the result you need.
 | --- | --- | --- |
 | Understand the paper | [Abstract](../manuscript/00_abstract.md), [methods](../manuscript/03_methods.md), [evidence](../manuscript/04_artifacts_and_evidence.md) | The authors' Markdown contains variables. The rendered paper resolves them from the measured checkout. |
 | Reproduce the river study | [Gauge replay](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md) | A separate offline experiment fits daily flow patterns, queries one station per day and scores all three. |
+| Check daily fire weather | [Single-station replay](../../GEO-INFER-FOREST/docs/api_reference.md#daily-fire-weather-at-one-station) | Reproduce a Canadian calibration sequence with prior moisture codes. The Del Norte snapshot proxy uses a different scale. |
 | Preview a change | [Local PDF](#local-pdf) | Pandoc and XeLaTeX lay out the paper. A preview may carry an older or unrun verification record. |
 | Include cover art and contents | [Template PDF](#template-pdf) | The isolated docxology/template interpreter adds the cover, contents and bibliography. |
 | Support an evidence claim | [Measure a revision](#measure-a-revision) | Compare source revision, fingerprint, verification tier and individual outcomes. |

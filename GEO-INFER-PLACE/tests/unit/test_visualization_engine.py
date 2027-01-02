@@ -159,6 +159,30 @@ class TestDashboardGeneration:
         assert '"h3_version": "4.5.0"' in receipt
         assert '"nonempty_html": true' in receipt
 
+    def test_dashboard_labels_legacy_fire_weather_field_as_snapshot_proxy(self, engine):
+        fire_risk = {
+            "fire_weather": {
+                "weather_records": [
+                    {
+                        "station_id": "KCEC",
+                        "lat": 41.78,
+                        "lon": -124.24,
+                        "fire_weather_index": 47.0,
+                    }
+                ]
+            }
+        }
+
+        path = Path(
+            engine.create_comprehensive_dashboard(
+                {"domain_results": {"fire_risk": fire_risk}}
+            )
+        )
+        html = path.read_text(encoding="utf-8")
+
+        assert "Fire weather proxy (snapshot-based):</b></td><td>47.0" in html
+        assert "Fire Weather Index:" not in html
+
     def test_dashboard_receipt_is_deterministic_with_explicit_metadata(self, engine):
         """Explicit run metadata produces a stable, auditable artifact pair."""
         path = Path(
