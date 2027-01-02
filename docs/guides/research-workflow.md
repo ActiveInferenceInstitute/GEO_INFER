@@ -51,7 +51,8 @@ Both commands target the same convenient PDF path.
 For a clean template render, commit the GEO_INFER source and refresh the
 [manuscript metadata](#refresh-source-metadata) first. For publication, also
 run the [full verification procedure](../../GEO-INFER-INTRA/docs/integration/research_artifacts.md#build-and-check-a-clean-publication).
-The [template setup](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#select-a-clean-template-checkout)
+For a hosted build, [download a verified attempt](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#download-a-hosted-template-render).
+For local rendering, the [template setup](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#select-a-clean-template-checkout)
 uses a separate checkout and environment. With those variables and the
 [helper](#set-up-the-python-command), run the following from the GEO_INFER root.
 
@@ -84,6 +85,25 @@ without rebuilding the paper, set `receipt` to the saved `receipt.json` path
 and run `geo_paper scripts/render_manuscript_pdf.py --verify-template-receipt "$receipt"`.
 The check uses the files beside that receipt and runs no rendering tools.
 
+## Check the printed gauge results
+
+After either renderer succeeds, check the PDF in `output/pdf/` before running
+another render. Poppler's `pdftotext` and `pdfinfo` must be on the path.
+
+```bash
+geo_paper -m pytest tests/test_manuscript_pdf_layout.py::TestGaugeEvidence
+```
+
+The check locates the annual Brier comparison, the paired omission rows,
+the Smith River reply and Redwood forecast, the April outage, the February
+exception and the limit on the formal claim. It also checks that the study guide, GNN
+contract, Ontology registry, FEP catalog and notation map, coastal metadata
+and water levels have commit-pinned links in the authored section and that
+their destinations survive as PDF annotations. This check runs offline.
+If a check fails, compare the PDF and [source](../manuscript/04_artifacts_and_evidence.md)
+with the [gauge replay](../../GEO-INFER-INTRA/docs/examples/gauge_replay.md).
+A typesetting check alone cannot establish the accuracy of the predictions.
+
 ## Refresh source metadata
 
 Edit [authored sections](../manuscript/SYNTAX.md) and the bibliography.
@@ -110,8 +130,11 @@ git diff -- docs/manuscript/config.yaml
    It also runs the unit, integration, performance and H3 groups. Preserve
    the original receipts, including any failures or unrun groups.
 
-2. Render from that checkout. Check the resulting PDF immediately, before
-   switching renderers. Poppler supplies pdfinfo, pdftotext and pdfimages.
+2. Run the [local renderer](#local-pdf) from that checkout before the two
+   ROOT profiles below. They include layout checks calibrated for the local
+   PDF. Poppler supplies pdfinfo, pdftotext and pdfimages. For the separate
+   [template render](#template-pdf), use its own receipt and
+   [check the printed gauge results](#check-the-printed-gauge-results).
 
    ```bash
    geo_paper GEO-INFER-TEST/run_unified_tests.py --module ROOT --category manuscript-render --timeout 600 --show-failures

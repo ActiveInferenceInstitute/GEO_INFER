@@ -330,3 +330,77 @@ class TestPreambleDoesNotLeakIntoTheBody:
         assert not found, (
             f"preamble control-sequence names appear in the typeset body: {found}"
         )
+
+
+class TestGaugeEvidence:
+    """Check the typeset claims and destinations, independent of the renderer."""
+
+    def test_gauge_comparisons_survive_typesetting(self, rendered_pdf: Path) -> None:
+        output = subprocess.run(
+            [_tool("pdftotext"), "-layout", str(rendered_pdf), "-"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30,
+        ).stdout
+        # Allow discretionary hyphens and line breaks. Keep decimal points,
+        # percentages and the order of the two policies in each comparison.
+        text = unicodedata.normalize("NFKC", output).replace("\xad", "")
+        text = re.sub(r"(?<=\w)-\s*\n\s*(?=\w)", "", text)
+        text = " ".join(text.split())
+        checks = {
+            "annual Brier": (
+                r"active querying \(Brier 0\.04881\).{1,220}"
+                r"rotation scored 0\.04491"
+            ),
+            "Smith reply": (
+                r"Smith River averaged 333.{1,220}68\.30% to 91\.84%"
+                r".{1,130}Redwood.{1,100}25\.36%.{1,70}6\.32%"
+            ),
+            "April outage": (
+                r"Chetco in April.{1,120}missed 28 replies.{1,90}"
+                r"0\.05564 and 0\.04741"
+            ),
+            "February exception": (
+                r"Active querying won only at Chetco in February 2024"
+                r".{1,70}0\.04426 versus 0\.04493"
+            ),
+            "formal scope": r"no proof of the replay or its predictive performance",
+        }
+        missing = [
+            name for name, pattern in checks.items() if not re.search(pattern, text)
+        ]
+        assert not missing, f"Missing or changed gauge evidence in PDF: {missing}"
+        rows = {" ".join(line.split()) for line in output.splitlines()}
+        for row in ("7 360 0 360", "30 337 12 325", "90 277 31 246"):
+            assert row in rows, f"Missing paired omission row: {row}"
+
+    def test_evidence_links(self, rendered_pdf: Path, repo_root: Path) -> None:
+        source = repo_root / "docs/manuscript/04_artifacts_and_evidence.md"
+        links = dict(
+            re.findall(
+                r"\[([^\]]+)\]\((https://github\.com/ActiveInferenceInstitute/"
+                r"[^/]+/blob/[0-9a-f]{40}/[^)]+)\)",
+                source.read_text(encoding="utf-8"),
+            )
+        )
+        required = {
+            "Study guide and verification",
+            "GNN factored contract",
+            "Ontology role registry",
+            "published FEP catalog",
+            "FEP_Formal notation map",
+            "Coastal station metadata",
+            "Water level archive",
+        }
+        assert required <= links.keys(), f"Missing pins: {required - links.keys()}"
+        urls = subprocess.run(
+            [_tool("pdfinfo"), "-url", str(rendered_pdf)],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30,
+        ).stdout
+        targets = set(urls.split())
+        missing = [label for label, url in links.items() if url not in targets]
+        assert not missing, f"PDF lost evidence link destinations: {missing}"

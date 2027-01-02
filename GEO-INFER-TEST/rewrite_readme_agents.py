@@ -883,6 +883,9 @@ design before running it.
 - Validate workflow syntax with `actionlint`; CI runs the `workflow-lint` job.
 - The manuscript job checks that `pandoc-crossref` was built for the installed
   Pandoc version before it renders the PDF.
+- Use `manuscript-template.yml` for a separate docxology/template PDF.
+  Download `geo-infer-template-attempt` and keep the receipt digest from the
+  job summary for [offline checks](../../GEO-INFER-INTRA/docs/integration/manuscript_rendering.md#verify-an-archived-attempt).
 - Do not add a workflow that weakens the strict repository, test, model, or
   source-hygiene gates.
 """,
@@ -1113,6 +1116,8 @@ services separately before using the optional streaming tools.
 - When updating the manuscript tools, verify both archive digests and the
   Pandoc build reported by `pandoc-crossref --version`. Different builds may
   report the same filter version.
+- Keep the template revision aligned with the rendering guide. Preserve the
+  separate Python environments and verify the copied attempt before upload.
 """,
     "GEO-INFER-PLACE/src/geo_infer_place/locations/cascadia/config": """
 ## Capture Preservation

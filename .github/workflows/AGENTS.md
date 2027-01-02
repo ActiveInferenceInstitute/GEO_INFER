@@ -29,6 +29,7 @@
 - `gnn-interchange.yml`
 - `homeward.yml`
 - `import-probes.yml`
+- `manuscript-template.yml`
 - `place-download-windows.yml`
 - `release.yml`
 
@@ -48,6 +49,8 @@ uv run python GEO-INFER-TEST/validate_repo_contracts.py --skip-import-smoke
 - When updating the manuscript tools, verify both archive digests and the
   Pandoc build reported by `pandoc-crossref --version`. Different builds may
   report the same filter version.
+- Keep the template revision aligned with the rendering guide. Preserve the
+  separate Python environments and verify the copied attempt before upload.
 
 ## Integration Notes
 
